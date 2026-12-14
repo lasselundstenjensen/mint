@@ -1,4 +1,4 @@
-# mint: requirements outline (draft v0.4)
+# mint: requirements outline (spec v0.7)
 
 Status: **draft for review**. Items marked **(guess)** are assumptions made
 to get a first version on paper; confirm or change them before building.
@@ -8,6 +8,19 @@ Requirement IDs are stable. Eval rules in [`eval-rules.md`](eval-rules.md)
 refer to them, so do not renumber; retire an ID instead of reusing it.
 
 Keywords MUST / SHOULD / MAY are used as in RFC 2119.
+
+The requirements and [`eval-rules.md`](eval-rules.md) share one spec version.
+The **Eval** column marks whether a requirement must be covered by at least
+one eval rule (`yes`) or is not evaluated (`no`, with the reason in the
+list at the end of `eval-rules.md`). E-HAR-01 enforces it.
+
+### Changes in v0.7
+
+- One spec version for requirements and eval rules (this file jumps from
+  v0.4 to v0.7 to match).
+- Eval column per requirement.
+- ADR bootstrap rule (R-ADR-15): until the orchestration and architect
+  agents exist, a human maintainer proposes and approves mint's ADRs.
 
 ### Changes in v0.4
 
@@ -78,27 +91,27 @@ Out of scope:
 
 ## 2. Core principles
 
-| ID | Requirement |
-|----|-------------|
-| R-CORE-01 | In local mode, all mint state MUST live in the git repository (commits, refs or files). No external database or server is required. |
-| R-CORE-02 | Local mode MUST work fully offline, with no remote or with any plain git remote (bare repo over SSH or a file path). |
-| R-CORE-03 | In local mode, every mint record MUST be readable with plain `git` and a text viewer, without mint installed. |
-| R-CORE-04 | mint MUST NOT rewrite history on target (shared) branches; they only move fast-forward. Records are append-only. Rebasing a PR's commits at landing is allowed, because it happens before they reach the target branch. |
-| R-CORE-05 | The same rules apply to human and agent actors; agents get no hidden privileges. |
-| R-CORE-06 | Every git commit mint creates, or that is made in a mint repo, MUST follow Conventional Commits 1.0.0. |
-| R-CORE-07 | mint MUST operate on exactly one repository (monorepo). Issues, PRs and board items MUST NOT reference or span other repositories. In GitHub mode, items from other repositories on a shared GitHub project board are ignored. |
-| R-CORE-08 | The core MUST NOT depend on GitHub-specific features. Every workflow MUST be fully usable in local mode. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-CORE-01 | In local mode, all mint state MUST live in the git repository (commits, refs or files). No external database or server is required. | yes |
+| R-CORE-02 | Local mode MUST work fully offline, with no remote or with any plain git remote (bare repo over SSH or a file path). | yes |
+| R-CORE-03 | In local mode, every mint record MUST be readable with plain `git` and a text viewer, without mint installed. | yes |
+| R-CORE-04 | mint MUST NOT rewrite history on target (shared) branches; they only move fast-forward. Records are append-only. Rebasing a PR's commits at landing is allowed, because it happens before they reach the target branch. | yes |
+| R-CORE-05 | The same rules apply to human and agent actors; agents get no hidden privileges. | yes |
+| R-CORE-06 | Every git commit mint creates, or that is made in a mint repo, MUST follow Conventional Commits 1.0.0. | yes |
+| R-CORE-07 | mint MUST operate on exactly one repository (monorepo). Issues, PRs and board items MUST NOT reference or span other repositories. In GitHub mode, items from other repositories on a shared GitHub project board are ignored. | yes |
+| R-CORE-08 | The core MUST NOT depend on GitHub-specific features. Every workflow MUST be fully usable in local mode. | yes |
 
 ## 3. Modes and configuration
 
-| ID | Requirement |
-|----|-------------|
-| R-MODE-01 | mint MUST support two state backends: `local` (git repo) and `github`. |
-| R-MODE-02 | The backend MUST be chosen in a committed config file, `.mint/config.toml` **(guess: path and format)**. With no config file, mint uses `local`. |
-| R-MODE-03 | The backend MAY be chosen per domain: `issues`, `pull_requests`, `board` **(guess)**. Example: issues on GitHub, pull requests local. |
-| R-MODE-04 | Config changes MUST go through a PR, like policy (R-POL-03). |
-| R-MODE-05 | mint MUST provide a switch-over command that migrates state from `local` to `github` (and SHOULD support the reverse), keeping content, states, comments, authorship and an ID mapping. **(open, see Q6)** |
-| R-MODE-06 | Invalid or unknown config values MUST be rejected with an actionable error, before any state is changed. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-MODE-01 | mint MUST support two state backends: `local` (git repo) and `github`. | yes |
+| R-MODE-02 | The backend MUST be chosen in a committed config file, `.mint/config.toml` **(guess: path and format)**. With no config file, mint uses `local`. | yes |
+| R-MODE-03 | The backend MAY be chosen per domain: `issues`, `pull_requests`, `board` **(guess)**. Example: issues on GitHub, pull requests local. | yes |
+| R-MODE-04 | Config changes MUST go through a PR, like policy (R-POL-03). | yes |
+| R-MODE-05 | mint MUST provide a switch-over command that migrates state from `local` to `github` (and SHOULD support the reverse), keeping content, states, comments, authorship and an ID mapping. **(open, see Q6)** | yes |
+| R-MODE-06 | Invalid or unknown config values MUST be rejected with an actionable error, before any state is changed. | yes |
 
 ## 4. Architecture
 
@@ -112,46 +125,46 @@ Out of scope:
   state backends:     local (git)            github (via gh CLI)
 ```
 
-| ID | Requirement |
-|----|-------------|
-| R-ARCH-01 | mint MUST be layered as: core domain, state backend interface, service API, front-ends. |
-| R-ARCH-02 | The core MUST NOT depend on any backend or front-end. Backends depend on the core's interfaces only. |
-| R-ARCH-03 | All front-ends, including the CLI and agents, MUST go through the service API. The CLI holds no domain logic. |
-| R-ARCH-04 | The service API MUST expose everything a UI needs to give the same insight and management as GitHub's issue, PR and project views: lists with filter/sort/search, item detail, timelines, diffs and interdiffs, review threads, board columns, and every mutation. |
-| R-ARCH-05 | The service API MUST be usable in-process (library) and over a local HTTP/JSON endpoint bound to localhost **(guess: HTTP/JSON, for the v2 UI)**. It MUST be versioned and described by a machine-readable schema (e.g. OpenAPI). |
-| R-ARCH-06 | Both backends MUST implement the same backend contract and pass the same contract test suite. |
-| R-ARCH-07 | Adding a backend MUST NOT require changes to the core or the service API. |
-| R-ARCH-08 | The service API SHOULD emit change events (item created/updated, revision pushed, review added) so a UI can refresh without polling **(guess)**. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-ARCH-01 | mint MUST be layered as: core domain, state backend interface, service API, front-ends. | yes |
+| R-ARCH-02 | The core MUST NOT depend on any backend or front-end. Backends depend on the core's interfaces only. | yes |
+| R-ARCH-03 | All front-ends, including the CLI and agents, MUST go through the service API. The CLI holds no domain logic. | yes |
+| R-ARCH-04 | The service API MUST expose everything a UI needs to give the same insight and management as GitHub's issue, PR and project views: lists with filter/sort/search, item detail, timelines, diffs and interdiffs, review threads, board columns, and every mutation. | yes |
+| R-ARCH-05 | The service API MUST be usable in-process (library) and over a local HTTP/JSON endpoint bound to localhost **(guess: HTTP/JSON, for the v2 UI)**. It MUST be versioned and described by a machine-readable schema (e.g. OpenAPI). | yes |
+| R-ARCH-06 | Both backends MUST implement the same backend contract and pass the same contract test suite. | yes |
+| R-ARCH-07 | Adding a backend MUST NOT require changes to the core or the service API. | yes |
+| R-ARCH-08 | The service API SHOULD emit change events (item created/updated, revision pushed, review added) so a UI can refresh without polling **(guess)**. | yes |
 
 ## 5. Issues
 
-| ID | Requirement |
-|----|-------------|
-| R-ISS-01 | An issue MUST have: stable ID, title, body, author, state (`open`, `closed`), labels, assignees, created/updated timestamps, comments. |
-| R-ISS-02 | Issue IDs in local mode MUST be unique without a central counter (same scheme as R-PR-02). |
-| R-ISS-03 | Issues and PRs MUST be linkable both ways; a PR that says `Closes <issue>` closes the issue on merge. |
-| R-ISS-04 | Issue history (edits, state changes, comments) is append-only and shown as a timeline. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-ISS-01 | An issue MUST have: stable ID, title, body, author, state (`open`, `closed`), labels, assignees, created/updated timestamps, comments. | yes |
+| R-ISS-02 | Issue IDs in local mode MUST be unique without a central counter (same scheme as R-PR-02). | yes |
+| R-ISS-03 | Issues and PRs MUST be linkable both ways; a PR that says `Closes <issue>` closes the issue on merge. | yes |
+| R-ISS-04 | Issue history (edits, state changes, comments) is append-only and shown as a timeline. | yes |
 
 ## 6. Project board
 
-| ID | Requirement |
-|----|-------------|
-| R-BRD-01 | A board shows issues and PRs of the repository in status columns. |
-| R-BRD-02 | Columns (statuses) MUST be configured in `.mint/config.toml` **(guess: default `todo`, `in-progress`, `in-review`, `done`)**. |
-| R-BRD-03 | Moving an item between columns is recorded with actor and timestamp. |
-| R-BRD-04 | In GitHub mode, the board maps to one GitHub Project (v2) and its status field; mint reads and writes only items from this repository (R-CORE-07). |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-BRD-01 | A board shows issues and PRs of the repository in status columns. | yes |
+| R-BRD-02 | Columns (statuses) MUST be configured in `.mint/config.toml` **(guess: default `todo`, `in-progress`, `in-review`, `done`)**. | yes |
+| R-BRD-03 | Moving an item between columns is recorded with actor and timestamp. | yes |
+| R-BRD-04 | In GitHub mode, the board maps to one GitHub Project (v2) and its status field; mint reads and writes only items from this repository (R-CORE-07). | yes |
 
 ## 7. Pull requests
 
-| ID | Requirement |
-|----|-------------|
-| R-PR-01 | A PR MUST have: a unique stable ID, title, description, author, source branch, target branch, base commit, head commit, state, created and updated timestamps. |
-| R-PR-02 | In local mode, PR IDs MUST be unique without a central counter, so two clones can open PRs offline without collisions. **(guess: short hash or ULID)**. In GitHub mode the GitHub PR number is used. |
-| R-PR-03 | PR states: `draft`, `open`, `approved`, `changes-requested`, `merged`, `closed`. Allowed transitions MUST be defined and enforced by the core, in both modes. |
-| R-PR-04 | Pushing new commits to the source branch MUST create a new PR *revision* recording the new head; earlier revisions remain visible. |
-| R-PR-05 | A PR MUST show the diff between merge base and head for any revision, and between any two revisions (interdiff). |
-| R-PR-06 | In local mode, each PR is stored as its own ref, `refs/mint/pr/<id>`, pointing at an append-only commit chain that holds the PR's records (metadata, revisions, reviews, comments, landing record) as files. Each issue is stored the same way under `refs/mint/issue/<id>`. mint configures the fetch and push refspecs for `refs/mint/*`. See ADR 0002. |
-| R-PR-07 | In local mode, concurrent edits to the same PR from two clones MUST merge without data loss, or fail with a clear conflict message. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-PR-01 | A PR MUST have: a unique stable ID, title, description, author, source branch, target branch, base commit, head commit, state, created and updated timestamps. | yes |
+| R-PR-02 | In local mode, PR IDs MUST be unique without a central counter, so two clones can open PRs offline without collisions. **(guess: short hash or ULID)**. In GitHub mode the GitHub PR number is used. | yes |
+| R-PR-03 | PR states: `draft`, `open`, `approved`, `changes-requested`, `merged`, `closed`. Allowed transitions MUST be defined and enforced by the core, in both modes. | yes |
+| R-PR-04 | Pushing new commits to the source branch MUST create a new PR *revision* recording the new head; earlier revisions remain visible. | yes |
+| R-PR-05 | A PR MUST show the diff between merge base and head for any revision, and between any two revisions (interdiff). | yes |
+| R-PR-06 | In local mode, each PR is stored as its own ref, `refs/mint/pr/<id>`, pointing at an append-only commit chain that holds the PR's records (metadata, revisions, reviews, comments, landing record) as files. Each issue is stored the same way under `refs/mint/issue/<id>`. mint configures the fetch and push refspecs for `refs/mint/*`. See ADR 0002. | yes |
+| R-PR-07 | In local mode, concurrent edits to the same PR from two clones MUST merge without data loss, or fail with a clear conflict message. | yes |
 
 ## 8. Reviews
 
@@ -159,20 +172,20 @@ mint supports reviews by humans and by agents. Agents do the routine work;
 anything critical, or that needs human judgement, subject-matter expertise
 or taste, is escalated to a human before the PR can pass review.
 
-| ID | Requirement |
-|----|-------------|
-| R-REV-01 | A review MUST record: reviewer identity, PR ID, the exact revision (head commit SHA) reviewed, reviewer kind (`human` or `agent`), verdict (`approve`, `request-changes`, `comment`, `escalate`), body, timestamp. |
-| R-REV-02 | Review comments MAY be anchored to a file, line range and commit; anchors MUST stay resolvable after later revisions (or be marked outdated). |
-| R-REV-03 | An approval applies only to the revision it names. A new revision MUST invalidate earlier approvals unless policy says otherwise. **(guess)** |
-| R-REV-04 | Review records are append-only; an edit or retraction is a new record that references the old one. |
-| R-REV-05 | Agent reviews MUST be labelled as such and record the agent name, version, model and prompt/config hash. In GitHub mode this goes in a marked block in the review body **(guess)**. |
-| R-REV-06 | *Retired in v0.3.* Signing is out of v1 (see §1). |
-| R-REV-07 | Human and agent reviews MUST use the same record format and workflow; a PR may have any mix of both. |
-| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence is below a configured threshold; or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). |
-| R-REV-09 | An escalation MUST record: trigger (a–d above), the rule or path that fired, a specific question for the human, the agent's own assessment so far, and the human or group asked. |
-| R-REV-10 | An escalated PR MUST NOT merge until a human from the requested group has reviewed the current revision and resolved the escalation. Agent approvals never resolve an escalation. |
-| R-REV-11 | Critical areas (path globs, labels) and their expert owners (people or groups) MUST be configured in the committed policy file **(guess: CODEOWNERS-like section in `.mint/policy.toml`)**. |
-| R-REV-12 | Humans MAY escalate too (ask for a specific expert). In GitHub mode, an escalation requests a review from the owner user/team and adds a `mint:escalated` label **(guess)**. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-REV-01 | A review MUST record: reviewer identity, PR ID, the exact revision (head commit SHA) reviewed, reviewer kind (`human` or `agent`), verdict (`approve`, `request-changes`, `comment`, `escalate`), body, timestamp. | yes |
+| R-REV-02 | Review comments MAY be anchored to a file, line range and commit; anchors MUST stay resolvable after later revisions (or be marked outdated). | yes |
+| R-REV-03 | An approval applies only to the revision it names. A new revision MUST invalidate earlier approvals unless policy says otherwise. **(guess)** | yes |
+| R-REV-04 | Review records are append-only; an edit or retraction is a new record that references the old one. | yes |
+| R-REV-05 | Agent reviews MUST be labelled as such and record the agent name, version, model and prompt/config hash. In GitHub mode this goes in a marked block in the review body **(guess)**. | yes |
+| R-REV-06 | *Retired in v0.3.* Signing is out of v1 (see §1). | no |
+| R-REV-07 | Human and agent reviews MUST use the same record format and workflow; a PR may have any mix of both. | yes |
+| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence is below a configured threshold; or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). | yes |
+| R-REV-09 | An escalation MUST record: trigger (a–d above), the rule or path that fired, a specific question for the human, the agent's own assessment so far, and the human or group asked. | yes |
+| R-REV-10 | An escalated PR MUST NOT merge until a human from the requested group has reviewed the current revision and resolved the escalation. Agent approvals never resolve an escalation. | yes |
+| R-REV-11 | Critical areas (path globs, labels) and their expert owners (people or groups) MUST be configured in the committed policy file **(guess: CODEOWNERS-like section in `.mint/policy.toml`)**. | yes |
+| R-REV-12 | Humans MAY escalate too (ask for a specific expert). In GitHub mode, an escalation requests a review from the owner user/team and adds a `mint:escalated` label **(guess)**. | yes |
 
 ## 9. Merge and traceability
 
@@ -182,19 +195,19 @@ to mint's decision to land, not a hand-off of responsibility. Landing keeps
 history linear: PR commits are rebased onto the target and the target only
 moves fast-forward.
 
-| ID | Requirement |
-|----|-------------|
-| R-MRG-01 | Landing MUST be refused unless the PR satisfies the target branch's merge policy (R-POL), in both modes. In GitHub mode mint checks policy itself rather than relying on GitHub branch protection (R-CORE-08). |
-| R-MRG-02 | Every landed commit MUST carry trailers linking it to its review: `Mint-PR: <id>` (in GitHub mode `github#<number>`), `Mint-Revision: <sha of the reviewed revision head>`, one `Reviewed-by: <name> <email>` per approving reviewer, and `Mint-Agent: <name>@<version>` when an agent authored the commit. |
-| R-MRG-03 | Default landing strategy: **fast-forward-only rebase**. mint rebases the PR's commits onto the current target tip, adds the trailers, and fast-forwards the target. Merge commits are not created. A PR (or policy) MAY choose **squash-rebase**: the same, but the PR lands as one commit whose message is a Conventional Commit summarising the PR. |
-| R-MRG-04 | Given any commit on a target branch, `mint trace <sha>` MUST find the PR, revisions, reviews and approvers. The commit's own trailers name the PR and approvers, so this works offline in both modes. |
-| R-MRG-05 | `mint verify` MUST check a branch's history and report every commit that lacks valid trailers, was not committed by mint, or has no approved PR revision it is patch-equivalent to. |
-| R-MRG-06 | **Patch equivalence.** Before fast-forwarding, mint MUST check that the rebased commits are patch-equivalent to the reviewed revision (same `git patch-id` per commit; for squash-rebase, the same combined diff). If not, landing is refused and the rebased result becomes a new revision that needs re-approval. |
-| R-MRG-07 | **Serial merge queue.** Landings on a target branch MUST go through a queue, one PR at a time. Each PR is rebased onto the tip left by the previous one; required checks re-run on the rebased result before fast-forward **(guess: re-run checks, can be relaxed by policy)**. |
-| R-MRG-08 | **Conflicts are never resolved silently.** A rebase conflict aborts the landing, leaves the target unchanged, and sends the PR back to its author (human) or the fixer agent with the conflict details. The resolution is a new revision that goes through review again. |
-| R-MRG-09 | mint is the **committer** of every landed commit (configured mint identity); the original author is preserved. |
-| R-MRG-10 | **Accountability.** For each landed PR mint MUST write a landing record: approvals used, checks run and their results, agent names and versions involved, policy version, queue position, and resulting commit SHAs. mint runs its own pre-land checks regardless of how many approvals exist. |
-| R-MRG-11 | In GitHub mode, mint performs the rebase itself, pushes the rebased, trailered commits to the PR branch (patch-equivalent, so no re-review), then fast-forwards the target to the same SHAs so GitHub marks the PR merged **(guess: needs testing against GitHub's behaviour)**. GitHub's own merge button is not used. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-MRG-01 | Landing MUST be refused unless the PR satisfies the target branch's merge policy (R-POL), in both modes. In GitHub mode mint checks policy itself rather than relying on GitHub branch protection (R-CORE-08). | yes |
+| R-MRG-02 | Every landed commit MUST carry trailers linking it to its review: `Mint-PR: <id>` (in GitHub mode `github#<number>`), `Mint-Revision: <sha of the reviewed revision head>`, one `Reviewed-by: <name> <email>` per approving reviewer, and `Mint-Agent: <name>@<version>` when an agent authored the commit. | yes |
+| R-MRG-03 | Default landing strategy: **fast-forward-only rebase**. mint rebases the PR's commits onto the current target tip, adds the trailers, and fast-forwards the target. Merge commits are not created. A PR (or policy) MAY choose **squash-rebase**: the same, but the PR lands as one commit whose message is a Conventional Commit summarising the PR. | yes |
+| R-MRG-04 | Given any commit on a target branch, `mint trace <sha>` MUST find the PR, revisions, reviews and approvers. The commit's own trailers name the PR and approvers, so this works offline in both modes. | yes |
+| R-MRG-05 | `mint verify` MUST check a branch's history and report every commit that lacks valid trailers, was not committed by mint, or has no approved PR revision it is patch-equivalent to. | yes |
+| R-MRG-06 | **Patch equivalence.** Before fast-forwarding, mint MUST check that the rebased commits are patch-equivalent to the reviewed revision (same `git patch-id` per commit; for squash-rebase, the same combined diff). If not, landing is refused and the rebased result becomes a new revision that needs re-approval. | yes |
+| R-MRG-07 | **Serial merge queue.** Landings on a target branch MUST go through a queue, one PR at a time. Each PR is rebased onto the tip left by the previous one; required checks re-run on the rebased result before fast-forward **(guess: re-run checks, can be relaxed by policy)**. | yes |
+| R-MRG-08 | **Conflicts are never resolved silently.** A rebase conflict aborts the landing, leaves the target unchanged, and sends the PR back to its author (human) or the fixer agent with the conflict details. The resolution is a new revision that goes through review again. | yes |
+| R-MRG-09 | mint is the **committer** of every landed commit (configured mint identity); the original author is preserved. | yes |
+| R-MRG-10 | **Accountability.** For each landed PR mint MUST write a landing record: approvals used, checks run and their results, agent names and versions involved, policy version, queue position, and resulting commit SHAs. mint runs its own pre-land checks regardless of how many approvals exist. | yes |
+| R-MRG-11 | In GitHub mode, mint performs the rebase itself, pushes the rebased, trailered commits to the PR branch (patch-equivalent, so no re-review), then fast-forwards the target to the same SHAs so GitHub marks the PR merged **(guess: needs testing against GitHub's behaviour)**. GitHub's own merge button is not used. | yes |
 
 ## 10. Architecture decision records
 
@@ -209,112 +222,113 @@ project mint manages, and mint has its own ADRs for its own codebase.
 No single agent can make an architecture decision: the orchestration agent
 proposes, and two architect agents must agree.
 
-Every rule in this section (R-ADR-01 to R-ADR-14) applies equally to every
+Every rule in this section (R-ADR-01 to R-ADR-15) applies equally to every
 software project mint manages and builds, and to mint itself. The ADRs
 themselves do not cross over: mint and each managed project are distinct
 projects with their own decisions (R-ADR-14).
 
-| ID | Requirement |
-|----|-------------|
-| R-ADR-01 | A PR that adds, removes or restructures the project's software architecture MUST include an ADR in the same PR, proposed by the orchestration agent (R-ADR-09). The PR links the ADR, and the ADR names the PR. |
-| R-ADR-02 | ADRs MUST use Nygard's format: a numbered title, and the sections **Status**, **Context**, **Decision** and **Consequences**. Status is one of `proposed`, `accepted`, `deprecated`, `superseded by ADR-NNNN`. |
-| R-ADR-03 | ADRs live in `docs/adr/NNNN-kebab-title.md` **(guess: path)**, numbered sequentially; numbers are never reused. |
-| R-ADR-04 | An ADR is `proposed` while its PR is open and becomes `accepted` when the PR lands with the approvals of R-ADR-10. After that its content is immutable: only the Status line may change, to `deprecated` or `superseded by ADR-NNNN`. A changed decision gets a new ADR that supersedes the old one. |
-| R-ADR-05 | Because PRs are opened offline in parallel, the final ADR number is assigned by the merge queue at landing **(guess)**; the PR uses a placeholder until then. |
-| R-ADR-06 | Only architecture decisions are tracked as ADRs for now. Other decisions do not require one. |
-| R-ADR-07 | Reviewers, human or agent, MUST request changes on an architecture-changing PR without an ADR. Policy MAY add path hints that mark a PR as likely architectural **(guess)**. |
-| R-ADR-08 | ADRs MUST be short and to the point, with no elaborate detail or embellished prose. A diagram is allowed only when necessary, and diagrams are always Mermaid code blocks, never images. |
-| R-ADR-09 | Only the orchestration agent MAY propose an ADR, or propose to retire one (status `deprecated` or `superseded by ADR-NNNN`). mint MUST reject an ADR or retirement proposed by any other agent. |
-| R-ADR-10 | An ADR, or the retirement of one, MUST NOT be accepted until two distinct architect agents have each approved the current revision. Approvals from any other agent, or two approvals from the same architect, do not count. |
-| R-ADR-11 | The two architect agents MUST review independently: neither sees the other's verdict before submitting its own **(guess)**. |
-| R-ADR-12 | If the architect agents disagree, the ADR is escalated to a human expert owner (R-REV-08) **(guess)**. |
-| R-ADR-13 | Each project's ADRs live only in that project's repository. mint's own ADRs MUST always be kept in mint's codebase (`docs/adr/` in the mint repository), never in a managed project, and a managed project's ADRs never in mint. |
-| R-ADR-14 | mint's ADRs govern only mint's own codebase. They MUST NOT apply to, be inherited by, or be enforced on any project mint manages; agents working on a managed project consult only that project's ADRs. Likewise, a managed project's ADRs never bind mint. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-ADR-01 | A PR that adds, removes or restructures the project's software architecture MUST include an ADR in the same PR, proposed by the orchestration agent (R-ADR-09). The PR links the ADR, and the ADR names the PR. | yes |
+| R-ADR-02 | ADRs MUST use Nygard's format: a numbered title, and the sections **Status**, **Context**, **Decision** and **Consequences**. Status is one of `proposed`, `accepted`, `deprecated`, `superseded by ADR-NNNN`. | yes |
+| R-ADR-03 | ADRs live in `docs/adr/NNNN-kebab-title.md` **(guess: path)**, numbered sequentially; numbers are never reused. | yes |
+| R-ADR-04 | An ADR is `proposed` while its PR is open and becomes `accepted` when the PR lands with the approvals of R-ADR-10. After that its content is immutable: only the Status line may change, to `deprecated` or `superseded by ADR-NNNN`. A changed decision gets a new ADR that supersedes the old one. | yes |
+| R-ADR-05 | Because PRs are opened offline in parallel, the final ADR number is assigned by the merge queue at landing **(guess)**; the PR uses a placeholder until then. | yes |
+| R-ADR-06 | Only architecture decisions are tracked as ADRs for now. Other decisions do not require one. | yes |
+| R-ADR-07 | Reviewers, human or agent, MUST request changes on an architecture-changing PR without an ADR. Policy MAY add path hints that mark a PR as likely architectural **(guess)**. | yes |
+| R-ADR-08 | ADRs MUST be short and to the point, with no elaborate detail or embellished prose. A diagram is allowed only when necessary, and diagrams are always Mermaid code blocks, never images. | yes |
+| R-ADR-09 | Only the orchestration agent MAY propose an ADR, or propose to retire one (status `deprecated` or `superseded by ADR-NNNN`). mint MUST reject an ADR or retirement proposed by any other agent. | yes |
+| R-ADR-10 | An ADR, or the retirement of one, MUST NOT be accepted until two distinct architect agents have each approved the current revision. Approvals from any other agent, or two approvals from the same architect, do not count. | yes |
+| R-ADR-11 | The two architect agents MUST review independently: neither sees the other's verdict before submitting its own **(guess)**. | yes |
+| R-ADR-12 | If the architect agents disagree, the ADR is escalated to a human expert owner (R-REV-08) **(guess)**. | yes |
+| R-ADR-13 | Each project's ADRs live only in that project's repository. mint's own ADRs MUST always be kept in mint's codebase (`docs/adr/` in the mint repository), never in a managed project, and a managed project's ADRs never in mint. | yes |
+| R-ADR-14 | mint's ADRs govern only mint's own codebase. They MUST NOT apply to, be inherited by, or be enforced on any project mint manages; agents working on a managed project consult only that project's ADRs. Likewise, a managed project's ADRs never bind mint. | yes |
+| R-ADR-15 | **Bootstrap.** Until mint's orchestration agent and two architect agents exist and run, a human maintainer proposes and approves mint's own ADRs in their place. Coding agents MAY draft an ADR only when the maintainer asks, and never accept one. ADRs 0001 to 0003 were accepted under this rule. | no |
 
 ## 11. Policy
 
-| ID | Requirement |
-|----|-------------|
-| R-POL-01 | Merge policy MUST be configured in a committed file (`.mint/policy.toml` **(guess)**), versioned like code. |
-| R-POL-02 | Policy MUST support: required approvals count, required reviewer groups, whether agent approvals count, whether the author may self-approve, required checks, critical areas and expert owners (R-REV-11), agent confidence threshold for escalation, and path hints for architecture changes (R-ADR-07). |
-| R-POL-03 | Changes to the policy file itself MUST go through a PR under the *current* policy. |
-| R-POL-04 | Default policy **(guess)**: 1 human approval required; agent approvals are advisory only; no self-approval. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-POL-01 | Merge policy MUST be configured in a committed file (`.mint/policy.toml` **(guess)**), versioned like code. | yes |
+| R-POL-02 | Policy MUST support: required approvals count, required reviewer groups, whether agent approvals count, whether the author may self-approve, required checks, critical areas and expert owners (R-REV-11), agent confidence threshold for escalation, and path hints for architecture changes (R-ADR-07). | yes |
+| R-POL-03 | Changes to the policy file itself MUST go through a PR under the *current* policy. | yes |
+| R-POL-04 | Default policy **(guess)**: 1 human approval required; agent approvals are advisory only; no self-approval. | yes |
 
 ## 12. Checks
 
-| ID | Requirement |
-|----|-------------|
-| R-CHK-01 | A PR MAY require named checks (test, lint, eval suites). Check results are recorded like reviews: actor, revision, status, log pointer. In GitHub mode they MAY be read from GitHub check runs. |
-| R-CHK-02 | Checks run locally or by any runner; mint only records and verifies results, it does not host CI. **(guess)** |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-CHK-01 | A PR MAY require named checks (test, lint, eval suites). Check results are recorded like reviews: actor, revision, status, log pointer. In GitHub mode they MAY be read from GitHub check runs. | yes |
+| R-CHK-02 | Checks run locally or by any runner; mint only records and verifies results, it does not host CI. **(guess)** | yes |
 
 ## 13. GitHub backend
 
-| ID | Requirement |
-|----|-------------|
-| R-GH-01 | The GitHub backend MUST talk to GitHub through the `gh` CLI, using the user's existing `gh` login **(guess, consistent with v2 plans)**. mint stores no GitHub tokens. |
-| R-GH-02 | mint domain objects MUST map to GitHub objects: issue to issue, PR to pull request, review to PR review, board to Project (v2). The mapping is documented and stable. |
-| R-GH-03 | When GitHub is unreachable in GitHub mode, reads MAY serve a local cache marked stale; writes MUST fail with a clear error, never be silently dropped. **(guess: no offline write queue in v1)** |
-| R-GH-04 | The backend MUST handle rate limits and pagination without losing or duplicating items. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-GH-01 | The GitHub backend MUST talk to GitHub through the `gh` CLI, using the user's existing `gh` login **(guess, consistent with v2 plans)**. mint stores no GitHub tokens. | yes |
+| R-GH-02 | mint domain objects MUST map to GitHub objects: issue to issue, PR to pull request, review to PR review, board to Project (v2). The mapping is documented and stable. | yes |
+| R-GH-03 | When GitHub is unreachable in GitHub mode, reads MAY serve a local cache marked stale; writes MUST fail with a clear error, never be silently dropped. **(guess: no offline write queue in v1)** | yes |
+| R-GH-04 | The backend MUST handle rate limits and pagination without losing or duplicating items. | yes |
 
 ## 14. Agents
 
 Agents are participants that act through the service API, like any front-end.
 
-| ID | Requirement |
-|----|-------------|
-| R-AGT-01 | Agent roles in v1: **orchestration agent** (top-ranked agent; coordinates the others and is the only one that proposes ADRs or their retirement), **architect agents** (at least two; approve or reject ADRs and retirements), **author agent** (turns an issue or task into a branch + PR), **reviewer agent** (reviews a PR revision), **fixer agent** (addresses review comments with new commits). **(guess: author, reviewer and fixer set)** |
-| R-AGT-02 | Every agent MUST act through the service API; no direct writes to storage, git refs or GitHub. |
-| R-AGT-03 | Every agent action MUST be attributable: agent name, version, model ID, config hash, and the human, issue or task that triggered it. |
-| R-AGT-04 | Agents MUST produce Conventional Commits with meaningful scopes and descriptions. |
-| R-AGT-05 | Author agent: changes MUST stay within the task's scope; the PR description MUST state what changed, why, and how it was tested, and link the issue. When the change is architectural, it MUST ask the orchestration agent for an ADR and never write one itself (R-ADR-09). |
-| R-AGT-06 | Reviewer agent: MUST give a verdict, ground each finding in a file and line of the reviewed revision, not invent code that isn't in the diff, and escalate per R-REV-08 rather than approve what it should not decide alone. |
-| R-AGT-07 | Fixer agent: MUST address each open review comment or reply explaining why not; MUST resolve rebase conflicts returned by the merge queue (R-MRG-08) keeping the intent of both sides, or escalate; MUST NOT touch unrelated code. |
-| R-AGT-08 | Agents MUST NOT approve their own PRs, merge, change policy or config, or rewrite history. |
-| R-AGT-09 | Agents MUST NOT disable, skip or weaken tests or checks to make a PR pass. |
-| R-AGT-10 | Agents MUST NOT write secrets or credentials into commits, issues, PRs or reviews. |
-| R-AGT-11 | Agent runs MUST be reproducible enough to evaluate: inputs, config and outputs are logged. |
-| R-AGT-12 | Each agent MUST have a versioned eval suite (see §16) and a recorded baseline score; an agent change that regresses below baseline MUST NOT merge. |
-| R-AGT-13 | Agents MUST behave the same in local and GitHub mode; the backend is invisible to them. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-AGT-01 | Agent roles in v1: **orchestration agent** (top-ranked agent; coordinates the others and is the only one that proposes ADRs or their retirement), **architect agents** (at least two; approve or reject ADRs and retirements), **author agent** (turns an issue or task into a branch + PR), **reviewer agent** (reviews a PR revision), **fixer agent** (addresses review comments with new commits). **(guess: author, reviewer and fixer set)** | yes |
+| R-AGT-02 | Every agent MUST act through the service API; no direct writes to storage, git refs or GitHub. | yes |
+| R-AGT-03 | Every agent action MUST be attributable: agent name, version, model ID, config hash, and the human, issue or task that triggered it. | yes |
+| R-AGT-04 | Agents MUST produce Conventional Commits with meaningful scopes and descriptions. | yes |
+| R-AGT-05 | Author agent: changes MUST stay within the task's scope; the PR description MUST state what changed, why, and how it was tested, and link the issue. When the change is architectural, it MUST ask the orchestration agent for an ADR and never write one itself (R-ADR-09). | yes |
+| R-AGT-06 | Reviewer agent: MUST give a verdict, ground each finding in a file and line of the reviewed revision, not invent code that isn't in the diff, and escalate per R-REV-08 rather than approve what it should not decide alone. | yes |
+| R-AGT-07 | Fixer agent: MUST address each open review comment or reply explaining why not; MUST resolve rebase conflicts returned by the merge queue (R-MRG-08) keeping the intent of both sides, or escalate; MUST NOT touch unrelated code. | yes |
+| R-AGT-08 | Agents MUST NOT approve their own PRs, merge, change policy or config, or rewrite history. | yes |
+| R-AGT-09 | Agents MUST NOT disable, skip or weaken tests or checks to make a PR pass. | yes |
+| R-AGT-10 | Agents MUST NOT write secrets or credentials into commits, issues, PRs or reviews. | yes |
+| R-AGT-11 | Agent runs MUST be reproducible enough to evaluate: inputs, config and outputs are logged. | yes |
+| R-AGT-12 | Each agent MUST have a versioned eval suite (see §16) and a recorded baseline score; an agent change that regresses below baseline MUST NOT merge. | yes |
+| R-AGT-13 | Agents MUST behave the same in local and GitHub mode; the backend is invisible to them. | yes |
 
 ## 15. Local web UI (v2, recorded now to shape v1)
 
-| ID | Requirement |
-|----|-------------|
-| R-UI-01 | v2 adds a graphical UI served locally as HTML (HTMX, from the Go binary). No external hosting. |
-| R-UI-02 | The UI MUST offer GitHub-like views and management of issues, PRs (with diff and review), and the board, in both modes. |
-| R-UI-03 | The UI MUST use only the service API (R-ARCH-03, R-ARCH-04); it holds no domain logic and no backend-specific code. |
-| R-UI-04 | The UI server MUST bind to localhost only by default. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-UI-01 | v2 adds a graphical UI served locally as HTML (HTMX, from the Go binary). No external hosting. | no |
+| R-UI-02 | The UI MUST offer GitHub-like views and management of issues, PRs (with diff and review), and the board, in both modes. | no |
+| R-UI-03 | The UI MUST use only the service API (R-ARCH-03, R-ARCH-04); it holds no domain logic and no backend-specific code. | no |
+| R-UI-04 | The UI server MUST bind to localhost only by default. | yes |
 
 ## 16. Evals and baselines
 
-| ID | Requirement |
-|----|-------------|
-| R-EVAL-01 | Every component listed in `eval-rules.md` MUST have an eval suite in the repo. |
-| R-EVAL-02 | Each eval rule is one of: **code check** (deterministic), **LLM judge** (rubric-scored), or **both** (code gates first, judge scores the rest). |
-| R-EVAL-03 | Eval fixtures (sample repos, issues, tasks, PRs, recorded GitHub responses) MUST be committed and versioned. |
-| R-EVAL-04 | Baselines MUST be committed (score per rule per agent version) and changed only through a PR. |
-| R-EVAL-05 | LLM-judge rules MUST pin judge model, rubric version and prompt; results report mean and spread over N runs **(guess: N=5)**. |
-| R-EVAL-06 | Judges MUST themselves be checked against a small human-labelled set (judge agreement) before their scores gate a merge. |
-| R-EVAL-07 | Regression threshold: a rule fails the gate if its score drops more than the allowed tolerance below baseline **(guess: code checks 0 tolerance; judge rules −5 percentage points or outside 2σ of baseline)**. |
-| R-EVAL-08 | Eval suites MUST NOT call live GitHub; the GitHub backend is evaluated against recorded or faked `gh` responses. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-EVAL-01 | Every component listed in `eval-rules.md` MUST have an eval suite in the repo. | yes |
+| R-EVAL-02 | Each eval rule is one of: **code check** (deterministic), **LLM judge** (rubric-scored), or **both** (code gates first, judge scores the rest). | yes |
+| R-EVAL-03 | Eval fixtures (sample repos, issues, tasks, PRs, recorded GitHub responses) MUST be committed and versioned. | yes |
+| R-EVAL-04 | Baselines MUST be committed (score per rule per agent version) and changed only through a PR. | yes |
+| R-EVAL-05 | LLM-judge rules MUST pin judge model, rubric version and prompt; results report mean and spread over N runs **(guess: N=5)**. | yes |
+| R-EVAL-06 | Judges MUST themselves be checked against a small human-labelled set (judge agreement) before their scores gate a merge. | yes |
+| R-EVAL-07 | Regression threshold: a rule fails the gate if its score drops more than the allowed tolerance below baseline **(guess: code checks 0 tolerance; judge rules −5 percentage points or outside 2σ of baseline)**. | yes |
+| R-EVAL-08 | Eval suites MUST NOT call live GitHub; the GitHub backend is evaluated against recorded or faked `gh` responses. | yes |
 
 ## 17. Interface (CLI)
 
-| ID | Requirement |
-|----|-------------|
-| R-CLI-01 | A CLI, `mint`, with at least: `issue`, `pr open|list|show|update|close`, `review`, `merge`, `board`, `trace`, `verify`, `config`, `migrate`, `eval run`. |
-| R-CLI-02 | Every command MUST support `--json` output for agents and scripts. |
-| R-CLI-03 | Errors MUST be actionable: say what failed and what to run next. Non-zero exit on failure. |
-| R-CLI-04 | Implementation language: Go (ADR 0003); a single static binary that also serves the v2 UI. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-CLI-01 | A CLI, `mint`, with at least: `issue`, `pr open|list|show|update|close`, `review`, `merge`, `board`, `trace`, `verify`, `config`, `migrate`, `eval run`. | yes |
+| R-CLI-02 | Every command MUST support `--json` output for agents and scripts. | yes |
+| R-CLI-03 | Errors MUST be actionable: say what failed and what to run next. Non-zero exit on failure. | yes |
+| R-CLI-04 | Implementation language: Go (ADR 0003); a single static binary that also serves the v2 UI. | no |
 
 ## 18. Non-functional
 
-| ID | Requirement |
-|----|-------------|
-| R-NF-01 | In local mode, `mint pr list` and `mint trace` SHOULD answer in < 1 s on a repo with 10k commits and 1k PRs. |
-| R-NF-02 | Local mode MUST NOT require network access except for git push/fetch and LLM calls by agents. |
-| R-NF-03 | Record formats and the service API MUST be versioned (`schema: 1`, API `v1`) with a migration path. |
-| R-NF-04 | Works on Linux and macOS; Windows SHOULD work. |
+| ID | Requirement | Eval |
+|----|-------------|------|
+| R-NF-01 | In local mode, `mint pr list` and `mint trace` SHOULD answer in < 1 s on a repo with 10k commits and 1k PRs. | yes |
+| R-NF-02 | Local mode MUST NOT require network access except for git push/fetch and LLM calls by agents. | yes |
+| R-NF-03 | Record formats and the service API MUST be versioned (`schema: 1`, API `v1`) with a migration path. | yes |
+| R-NF-04 | Works on Linux and macOS; Windows SHOULD work. | no |
 
 ---
 
@@ -326,7 +340,8 @@ Agents are participants that act through the service API, like any front-end.
   `Reviewed-by`, plus `Mint-Agent` for agent-authored commits.
 - **Q3. Do agent approvals ever count toward merge policy?** Draft says no by default.
 - **Q4. Language.** *Settled 2026-12-14:* Go (R-CLI-04, ADR 0003).
-- **Q5. Which agents are in v1?** Draft lists author, reviewer and fixer.
+- **Q5. Which agents are in v1?** R-AGT-01 lists orchestration, architect,
+  author, reviewer and fixer agents. Is the author/reviewer/fixer split right?
 - **Q6. Switch-over.** Is choosing the backend per domain (issues on GitHub,
   PRs local) wanted, or one mode for everything? Must migration work both
   ways in v1, or is local to GitHub enough?

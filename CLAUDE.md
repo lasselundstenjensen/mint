@@ -4,9 +4,10 @@ Guidance for Claude (and other coding agents) working in this repository.
 
 ## Project
 
-mint is a lightweight software factory anchored in git: local pull requests
-and reviews that are committed to the repository, so review history works
-without GitHub. The spec lives in `docs/spec/`:
+mint is a lightweight software factory anchored in git: issues, pull
+requests, reviews and a project board, kept either fully offline in the
+repository (local mode) or on GitHub (GitHub mode), chosen by a config file
+in the repo. The spec lives in `docs/spec/`:
 
 - `docs/spec/requirements.md`: requirements, with stable IDs (`R-...`).
 - `docs/spec/eval-rules.md`: eval rules (`E-...`) per component, each tagged
@@ -61,7 +62,7 @@ to get around a commit-message hook.
 
 Any change that adds, removes or restructures mint's software architecture
 MUST include an architecture decision record (ADR) in the same PR (see
-R-ADR-01 to R-ADR-14). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
+R-ADR-01 to R-ADR-15). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
 Michael Nygard's format: a numbered title, then **Status**, **Context**,
 **Decision** and **Consequences**. Once accepted, an ADR is not edited
 except for its Status line; a changed decision gets a new ADR that
@@ -75,7 +76,7 @@ Keep ADRs short and precise:
   decision. Diagrams are always written in Mermaid (a fenced `mermaid`
   block), never as images.
 
-Who decides (R-ADR-09 to R-ADR-14):
+Who decides (R-ADR-09 to R-ADR-15):
 
 - Only the orchestration agent (the top-ranked agent) may propose an ADR,
   or propose to retire one.
@@ -86,6 +87,10 @@ Who decides (R-ADR-09 to R-ADR-14):
   `docs/adr/`; a managed project's ADRs stay in that project's repository.
 - mint's ADRs govern mint's codebase only. They do not apply to any project
   mint manages; those are distinct projects with their own ADRs.
+- **Until mint's orchestration and architect agents exist**, a human
+  maintainer proposes and approves mint's ADRs (R-ADR-15). Coding agents,
+  including Claude, do not write an ADR on their own: draft one only when the
+  maintainer asks, and never mark one Accepted.
 
 ## Working rules
 
