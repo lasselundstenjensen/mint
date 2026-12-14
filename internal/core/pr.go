@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -29,6 +30,7 @@ type PR struct {
 	TargetBranch string
 	State        State
 	Draft        bool
+	Closed       bool
 	Created      time.Time
 	Updated      time.Time
 	Revisions    []Revision
@@ -36,12 +38,15 @@ type PR struct {
 	Records      []Record
 }
 
-// ReviewEntry is a review together with who gave it and when.
+// ReviewEntry is a review together with who gave it and when. Body and
+// Retracted reflect later amendments (R-REV-04).
 type ReviewEntry struct {
 	Review
-	ID       string
-	Reviewer Actor
-	At       time.Time
+	ID         string
+	Reviewer   Actor
+	At         time.Time
+	Retracted  bool
+	Amendments []string // IDs of review.amended records, oldest first
 }
 
 // Current returns the latest revision.
@@ -81,6 +86,25 @@ func Replay(records []Record) (*PR, error) {
 			p.Revisions = append(p.Revisions, *r.Revision)
 		case RecordReviewed:
 			p.Reviews = append(p.Reviews, ReviewEntry{Review: *r.Review, ID: r.ID, Reviewer: r.Actor, At: r.At})
+		case RecordAmended:
+			rv := p.review(r.Amend.Review)
+			if rv == nil {
+				return nil, fmt.Errorf("record %s amends unknown review %s", r.ID, r.Amend.Review)
+			}
+			rv.Amendments = append(rv.Amendments, r.ID)
+			if r.Amend.Retracted {
+				rv.Retracted = true
+			} else {
+				rv.Body = r.Amend.Body
+			}
+		case RecordClosed:
+			p.Closed = true
+		case RecordReopened:
+			p.Closed = false
+		case RecordReady:
+			p.Draft = false
+		case RecordDrafted:
+			p.Draft = true
 		default:
 			return nil, fmt.Errorf("record %s: unknown type %q", r.ID, r.Type)
 		}
@@ -94,16 +118,19 @@ func Replay(records []Record) (*PR, error) {
 // a new revision drops earlier approvals (R-REV-03). Each reviewer's latest
 // approve or request-changes counts.
 func (p *PR) derive() State {
-	if p.Draft {
+	switch {
+	case p.Closed:
+		return StateClosed
+	case p.Draft:
 		return StateDraft
 	}
 	cur := p.Current().Number
-	latest := map[string]Verdict{}
+	latest := map[Actor]Verdict{}
 	for _, r := range p.Reviews {
-		if r.Revision != cur || (r.Verdict != Approve && r.Verdict != RequestChanges) {
+		if r.Revision != cur || r.Retracted || (r.Verdict != Approve && r.Verdict != RequestChanges) {
 			continue
 		}
-		latest[r.Reviewer.Email] = r.Verdict
+		latest[r.Reviewer] = r.Verdict
 	}
 	state := StateOpen
 	for _, v := range latest {
@@ -113,6 +140,15 @@ func (p *PR) derive() State {
 		state = StateApproved
 	}
 	return state
+}
+
+func (p *PR) review(id string) *ReviewEntry {
+	for i := range p.Reviews {
+		if p.Reviews[i].ID == id {
+			return &p.Reviews[i]
+		}
+	}
+	return nil
 }
 
 // Terminal reports whether the PR accepts no more changes.
@@ -149,8 +185,16 @@ func (p *PR) Revise(id string, at time.Time, actor Actor, base, head string) (Re
 	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordRevised, At: at, Actor: actor, Revision: &rev}, nil
 }
 
-// SubmitReview validates a review of the current revision.
+// SubmitReview validates a review of the current revision without
+// anchored comments.
 func (p *PR) SubmitReview(id string, at time.Time, reviewer Actor, v Verdict, body string) (Record, error) {
+	return p.ReviewWithComments(id, at, reviewer, v, body, nil, nil)
+}
+
+// ReviewWithComments validates a review of the current revision with
+// comments anchored to it. diff is the current revision's diff (base to
+// head); every comment must point to lines inside it (R-REV-02).
+func (p *PR) ReviewWithComments(id string, at time.Time, reviewer Actor, v Verdict, body string, comments []LineComment, diff []FileDiff) (Record, error) {
 	switch v {
 	case Approve, RequestChanges, Comment, Escalate:
 	default:
@@ -166,12 +210,108 @@ func (p *PR) SubmitReview(id string, at time.Time, reviewer Actor, v Verdict, bo
 	if v == Approve && reviewer.Email == p.Author.Email {
 		return Record{}, ruleErr("authors cannot approve their own PR")
 	}
-	if (v == RequestChanges || v == Escalate) && body == "" {
+	if (v == RequestChanges || v == Escalate) && body == "" && len(comments) == 0 {
 		return Record{}, ruleErr("a %s review needs a body", v)
 	}
+	if err := CheckSameRepo(body); err != nil {
+		return Record{}, err
+	}
+	for _, c := range comments {
+		if err := checkComment(c, diff); err != nil {
+			return Record{}, err
+		}
+	}
 	cur := p.Current()
-	rev := Review{Revision: cur.Number, Head: cur.Head, Verdict: v, Body: body}
+	rev := Review{Revision: cur.Number, Head: cur.Head, Verdict: v, Body: body, Comments: comments}
 	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordReviewed, At: at, Actor: reviewer, Review: &rev}, nil
+}
+
+func checkComment(c LineComment, diff []FileDiff) error {
+	switch {
+	case strings.TrimSpace(c.Body) == "":
+		return ruleErr("a comment on %s needs a body", c.Path)
+	case c.StartLine < 1 || c.EndLine < c.StartLine:
+		return ruleErr("comment on %s: lines %d-%d are not a valid range", c.Path, c.StartLine, c.EndLine)
+	}
+	if err := CheckSameRepo(c.Body); err != nil {
+		return err
+	}
+	for _, f := range diff {
+		if f.NewPath == c.Path {
+			if f.Commentable(c.StartLine, c.EndLine) {
+				return nil
+			}
+			return ruleErr("comment on %s: lines %d-%d are not in this revision's diff; comment on changed lines or their context", c.Path, c.StartLine, c.EndLine)
+		}
+	}
+	return ruleErr("comment on %s: the file is not changed in this revision; comment on a changed file", c.Path)
+}
+
+// AmendReview changes the body of, or retracts, an earlier review. Only its
+// reviewer may do so (R-REV-04).
+func (p *PR) AmendReview(id string, at time.Time, actor Actor, review string, body string, retract bool) (Record, error) {
+	rv := p.review(review)
+	switch {
+	case rv == nil:
+		return Record{}, fmt.Errorf("review %s of PR %s: %w", review, p.ID, ErrNotFound)
+	case rv.Reviewer != actor:
+		return Record{}, ruleErr("only %s can amend their review", rv.Reviewer.Name)
+	case rv.Retracted:
+		return Record{}, ruleErr("review %s is already retracted", review)
+	case p.Terminal():
+		return Record{}, ruleErr("PR %s is %s", p.ID, p.State)
+	case !retract && body == rv.Body:
+		return Record{}, ruleErr("the review already has this body")
+	case !retract && body == "" && (rv.Verdict == RequestChanges || rv.Verdict == Escalate):
+		return Record{}, ruleErr("a %s review needs a body: retract it instead", rv.Verdict)
+	}
+	if err := CheckSameRepo(body); err != nil {
+		return Record{}, err
+	}
+	a := &Amend{Review: review, Retracted: retract}
+	if !retract {
+		a.Body = body
+	}
+	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordAmended, At: at, Actor: actor, Amend: a}, nil
+}
+
+// Action is a change of PR state that is not a review or a revision.
+type Action string
+
+const (
+	ActionClose  Action = "close"
+	ActionReopen Action = "reopen"
+	ActionReady  Action = "ready" // draft to ready for review
+	ActionDraft  Action = "draft" // back to draft
+)
+
+// Transitions lists, for each state, the actions allowed in it (R-PR-03).
+// Approve, request-changes and new revisions move between open, approved
+// and changes-requested; merged is reached only by landing (M5).
+var Transitions = map[State][]Action{
+	StateDraft:            {ActionReady, ActionClose},
+	StateOpen:             {ActionDraft, ActionClose},
+	StateApproved:         {ActionDraft, ActionClose},
+	StateChangesRequested: {ActionDraft, ActionClose},
+	StateClosed:           {ActionReopen},
+	StateMerged:           {},
+}
+
+// Act validates a state change and returns its record.
+func (p *PR) Act(id string, at time.Time, actor Actor, a Action) (Record, error) {
+	types := map[Action]RecordType{ActionClose: RecordClosed, ActionReopen: RecordReopened, ActionReady: RecordReady, ActionDraft: RecordDrafted}
+	t, known := types[a]
+	if !known {
+		return Record{}, ruleErr("unknown action %q: use close, reopen, ready or draft", a)
+	}
+	allowed := false
+	for _, x := range Transitions[p.State] {
+		allowed = allowed || x == a
+	}
+	if !allowed {
+		return Record{}, ruleErr("cannot %s PR %s: it is %s", a, p.ID, p.State)
+	}
+	return Record{Schema: Schema, ID: id, PR: p.ID, Type: t, At: at, Actor: actor}, nil
 }
 
 func short(sha string) string {

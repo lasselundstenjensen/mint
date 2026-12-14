@@ -27,6 +27,11 @@
         "pr.opened",
         "pr.revised",
         "review.submitted",
+        "review.amended",
+        "pr.closed",
+        "pr.reopened",
+        "pr.ready",
+        "pr.drafted",
         "issue.opened",
         "issue.edited",
         "issue.labelled",
@@ -146,6 +151,37 @@
         },
         "body": {
           "type": "string"
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "start_line",
+              "end_line",
+              "body"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "end_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "body": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       }
     },
@@ -200,6 +236,24 @@
     },
     "link": {
       "$ref": "#/$defs/ulid"
+    },
+    "amend": {
+      "type": "object",
+      "required": [
+        "review"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/ulid"
+        },
+        "body": {
+          "type": "string"
+        },
+        "retracted": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "allOf": [
@@ -243,6 +297,20 @@
       "then": {
         "required": [
           "review"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "review.amended"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "amend"
         ]
       }
     },

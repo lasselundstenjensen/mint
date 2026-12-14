@@ -48,14 +48,84 @@ type Revision struct {
 
 // Review is one review of one revision.
 type Review struct {
-	ID       string    `json:"id"`
-	Reviewer Actor     `json:"reviewer"`
-	Revision int       `json:"revision"`
-	Head     string    `json:"head"`
-	Verdict  string    `json:"verdict"`
-	Body     string    `json:"body,omitempty"`
-	Current  bool      `json:"current"`
-	At       time.Time `json:"at"`
+	ID         string          `json:"id"`
+	Reviewer   Actor           `json:"reviewer"`
+	Revision   int             `json:"revision"`
+	Head       string          `json:"head"`
+	Verdict    string          `json:"verdict"`
+	Body       string          `json:"body,omitempty"`
+	Current    bool            `json:"current"` // of the current revision
+	Retracted  bool            `json:"retracted"`
+	Amendments []string        `json:"amendments"` // IDs of edits and retractions
+	Comments   []ReviewComment `json:"comments"`
+	At         time.Time       `json:"at"`
+}
+
+// ReviewComment is a comment anchored to lines of a file at the reviewed
+// commit (R-REV-02). On the current revision it is either placed at its
+// lines there, which may have shifted, or marked outdated when those lines
+// changed; it is never moved silently.
+type ReviewComment struct {
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"` // at Commit
+	EndLine   int    `json:"end_line"`
+	Body      string `json:"body"`
+	Commit    string `json:"commit"`
+	Revision  int    `json:"revision"`
+	Outdated  bool   `json:"outdated"`
+	// Where the lines are in the current revision's head; 0 when outdated.
+	CurrentStartLine int `json:"current_start_line"`
+	CurrentEndLine   int `json:"current_end_line"`
+}
+
+// CommentInput is a comment anchored to lines of the current revision's
+// head. EndLine defaults to StartLine.
+type CommentInput struct {
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line,omitempty"`
+	Body      string `json:"body"`
+}
+
+// AmendInput edits the body of, or retracts, one of the caller's reviews.
+type AmendInput struct {
+	PR        string `json:"pr"`
+	Review    string `json:"review"`
+	Body      string `json:"body"`
+	Retract   bool   `json:"retract"`
+	AgentName string `json:"agent,omitempty"`
+}
+
+// Diff is the change between two commits of a PR (R-PR-05).
+type Diff struct {
+	PR           string     `json:"pr"`
+	FromRevision int        `json:"from_revision"` // 0: the revision's merge base
+	ToRevision   int        `json:"to_revision"`
+	From         string     `json:"from"`
+	To           string     `json:"to"`
+	Files        []DiffFile `json:"files"`
+	Patch        string     `json:"patch"` // exactly git diff From To
+}
+
+// DiffFile is one changed file. Additions and deletions are -1 for binary
+// files.
+type DiffFile struct {
+	Path      string `json:"path"`
+	OldPath   string `json:"old_path,omitempty"`
+	Status    string `json:"status"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
+}
+
+// SyncResult reports a sync of records with a remote (R-PR-07).
+type SyncResult struct {
+	Remote    string   `json:"remote"`
+	Fetched   int      `json:"fetched"`
+	Created   []string `json:"created"`
+	Forwarded []string `json:"forwarded"`
+	Merged    []string `json:"merged"`
+	Conflicts []string `json:"conflicts"`
+	Pushed    bool     `json:"pushed"`
 }
 
 // TimelineEvent is one entry in a PR's history, oldest first.
@@ -79,10 +149,11 @@ type OpenPRInput struct {
 
 // ReviewInput are the fields for submitting a review.
 type ReviewInput struct {
-	PR        string `json:"pr"`
-	Verdict   string `json:"verdict"`
-	Body      string `json:"body"`
-	AgentName string `json:"agent,omitempty"`
+	PR        string         `json:"pr"`
+	Verdict   string         `json:"verdict"`
+	Body      string         `json:"body"`
+	Comments  []CommentInput `json:"comments,omitempty"`
+	AgentName string         `json:"agent,omitempty"`
 }
 
 // InitResult reports what mint init did.

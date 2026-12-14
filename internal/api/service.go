@@ -127,6 +127,9 @@ func (s *Service) GetPR(ctx context.Context, id string) (*PR, error) {
 	if out.Issues, err = s.linkedIssues(ctx, p.ID); err != nil {
 		return nil, err
 	}
+	if err := s.placeComments(ctx, p, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -196,7 +199,26 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	if err != nil {
 		return nil, err
 	}
-	rec, err := p.SubmitReview(rid, now, who, core.Verdict(in.Verdict), in.Body)
+	var comments []core.LineComment
+	var diff []core.FileDiff
+	if len(in.Comments) > 0 {
+		cur := p.Current()
+		patch, err := s.repo.Diff(ctx, cur.Base, cur.Head, 3)
+		if err != nil {
+			return nil, err
+		}
+		if diff, err = core.ParseDiff(patch); err != nil {
+			return nil, err
+		}
+		for _, c := range in.Comments {
+			end := c.EndLine
+			if end == 0 {
+				end = c.StartLine
+			}
+			comments = append(comments, core.LineComment{Path: c.Path, StartLine: c.StartLine, EndLine: end, Body: c.Body})
+		}
+	}
+	rec, err := p.ReviewWithComments(rid, now, who, core.Verdict(in.Verdict), in.Body, comments, diff)
 	if err != nil {
 		return nil, err
 	}
@@ -266,8 +288,14 @@ func detail(p *core.PR) *PR {
 	}
 	cur := p.Current().Number
 	for _, r := range p.Reviews {
-		out.Reviews = append(out.Reviews, Review{ID: r.ID, Reviewer: actor(r.Reviewer), Revision: r.Revision,
-			Head: r.Head, Verdict: string(r.Verdict), Body: r.Body, Current: r.Revision == cur, At: r.At})
+		rv := Review{ID: r.ID, Reviewer: actor(r.Reviewer), Revision: r.Revision,
+			Head: r.Head, Verdict: string(r.Verdict), Body: r.Body, Current: r.Revision == cur, At: r.At,
+			Retracted: r.Retracted, Amendments: append([]string{}, r.Amendments...), Comments: []ReviewComment{}}
+		for _, c := range r.Comments {
+			rv.Comments = append(rv.Comments, ReviewComment{Path: c.Path, StartLine: c.StartLine, EndLine: c.EndLine,
+				Body: c.Body, Commit: r.Head, Revision: r.Revision})
+		}
+		out.Reviews = append(out.Reviews, rv)
 	}
 	for _, r := range p.Records {
 		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At}
@@ -278,6 +306,23 @@ func detail(p *core.PR) *PR {
 			ev.Summary = fmt.Sprintf("pushed revision %d (%s)", r.Revision.Number, r.Revision.Head[:12])
 		case core.RecordReviewed:
 			ev.Summary = fmt.Sprintf("%s on revision %d", r.Review.Verdict, r.Review.Revision)
+			if n := len(r.Review.Comments); n > 0 {
+				ev.Summary += fmt.Sprintf(" with %d line comment(s)", n)
+			}
+		case core.RecordAmended:
+			if r.Amend.Retracted {
+				ev.Summary = "retracted review " + r.Amend.Review
+			} else {
+				ev.Summary = "edited review " + r.Amend.Review
+			}
+		case core.RecordClosed:
+			ev.Summary = "closed the PR"
+		case core.RecordReopened:
+			ev.Summary = "reopened the PR"
+		case core.RecordReady:
+			ev.Summary = "marked the PR ready for review"
+		case core.RecordDrafted:
+			ev.Summary = "converted the PR to a draft"
 		}
 		out.Timeline = append(out.Timeline, ev)
 	}
