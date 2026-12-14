@@ -63,6 +63,35 @@ classDiagram
         pr.opened
         pr.revised
         review.submitted
+        issue.opened
+        issue.edited
+        issue.labelled
+        issue.unlabelled
+        issue.assigned
+        issue.unassigned
+        issue.commented
+        issue.closed
+        issue.reopened
+        issue.linked
+    }
+    class Issue {
+        ULID ID
+        string Title
+        string Body
+        IssueState State
+        string[] Labels
+        string[] Assignees
+        time Created
+        time Updated
+    }
+    class IssueState {
+        <<enumeration>>
+        open
+        closed
+    }
+    class Comment {
+        string Body
+        time At
     }
 
     PR "1" *-- "1..*" Revision : revisions
@@ -75,6 +104,11 @@ classDiagram
     Record --> RecordType
     PR --> State
     Review --> Verdict
+    Issue "1" *-- "1..*" Record : history (append-only)
+    Issue "1" *-- "0..*" Comment : comments
+    Issue --> Actor : author
+    Issue --> IssueState
+    Issue "0..*" --> "0..*" PR : links
 ```
 
 - `Base` is the merge base of the source and target branch when the
@@ -84,6 +118,12 @@ classDiagram
   the PR's timeline.
 - `pr.opened` carries the PR fields and revision 1, `pr.revised` a new
   revision, `review.submitted` a review.
+- Issues are stored like PRs, as records on `refs/mint/issue/<id>`, and
+  derived by `core.ReplayIssue`. Labels must be listed in
+  `.mint/labels.yaml`. A link is an `issue.linked` record on the issue; the
+  PR shows it by looking up the issues that link to it.
+- Text that refers to another repository (`owner/repo#12`, a forge issue
+  or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
 - **State** comes from the reviews of the current revision only: any
   reviewer's latest `request-changes` gives `changes-requested`, otherwise any
   `approve` gives `approved`, otherwise `open`. A draft stays `draft`.
@@ -125,7 +165,13 @@ factory (M7).
 | Entry point | Record written | Rules checked |
 |-------------|----------------|---------------|
 | `mint init` / `api.Init` | none; commits `.mint/` files, adds `refs/mint/*` refspecs | `.mint/` clean before migrating; step writes the layout it promises |
-| `mint add`, `label`, `status` (M2), `run` (M7), `review` (M6) | none yet | layout and config valid |
+| `mint add` / `Service.AddIssue` | `issue.opened` | title set, one line; no labels; same repository only |
+| `mint label` / `Service.LabelView` | none | lists open issues and the options in `labels.yaml` |
+| `mint label ID LABEL [--remove]` / `Service.SetLabel` | `issue.labelled`, `issue.unlabelled` | label in `labels.yaml`; not already added or removed |
+| `mint status` / `Service.Status` | none | counts: issues open, in progress (open with a linked active PR), done (closed); PRs open, awaiting human review (no human approval of the current revision, not a draft), merged |
+| `mint run` (M7), `mint review` (M6) | none yet | layout and config valid |
+| `Service.EditIssue`, `SetAssignee`, `CommentIssue`, `SetIssueState`, `LinkIssue` | `issue.edited`, `issue.assigned`/`unassigned`, `issue.commented`, `issue.closed`/`reopened`, `issue.linked` | a real change; non-empty comment; link to an existing PR of this repository |
+| `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened` | title set; source and target differ; source has commits not on target |
 | `Service.ListPRs`, `Service.GetPR` | none | |
@@ -145,7 +191,7 @@ flowchart LR
     local --> core
     local --> git["internal/git"]
     ws --> git
-    local --> refs[("refs/mint/pr/ID")]
+    local --> refs[("refs/mint/pr/ID, refs/mint/issue/ID")]
     ws --> mintdir[(".mint/")]
 ```
 
