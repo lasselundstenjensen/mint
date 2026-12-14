@@ -26,7 +26,7 @@ func New(store core.Store, repo core.Repo) *Service {
 }
 
 // OpenLocal returns a service on the local git backend for the repository at
-// dir. Choosing the backend from .mint/config.toml (R-MODE-02) goes here.
+// dir. Choosing the backend from .mint/config.yaml (R-MODE-02) goes here.
 func OpenLocal(ctx context.Context, dir string) (*Service, error) {
 	st, err := local.Open(ctx, dir)
 	if err != nil {

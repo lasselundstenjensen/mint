@@ -1,8 +1,17 @@
-# mint: eval rules (spec v0.7)
+# mint: eval rules (spec v0.8)
 
 Status: **draft for review**. Derived from [`requirements.md`](requirements.md).
 **(guess)** marks assumptions; thresholds especially are starting points to
 be replaced by measured baselines.
+
+### Changes in v0.8
+
+- New rules for the v1 CLI, labels, factory run, layout version, review UI
+  and evals-in-CI: E-ISS-03, E-FAC-01..03, E-CLI-03..05, E-NF-02,
+  E-UI-01..03, E-GH-07, E-HAR-06. 116 rules.
+- Trace and verify are API calls, not CLI commands (E-MRG-03, E-MRG-04,
+  E-NF-01). E-MODE-04 checks that state can later move between backends,
+  not a switch-over command.
 
 ### Changes in v0.7
 
@@ -108,6 +117,7 @@ run in the same harness. All **code** unless marked.
 | E-REV-05 | Critical areas and owners are read from the committed policy file: a fixture PR touching each configured area is routed to that area's owner group, and paths outside all areas are not. | R-REV-11 | all |
 | E-ISS-01 | Landing a PR with `Closes <issue>` closes that issue; links show from both sides. | R-ISS-03 | all |
 | E-ISS-02 | Issue edits and state changes appear as append-only timeline events. | R-ISS-04 | all |
+| E-ISS-03 | Applying a label missing from `labels.yaml` is rejected; `factory` always exists, and a `labels.yaml` without it is rejected as invalid config. | R-ISS-05, R-ISS-06 | all |
 | E-BRD-01 | Board columns match config; moving an item records actor and time; unknown columns are rejected. | R-BRD-01, R-BRD-02, R-BRD-03 | all |
 
 ### 1.3 Landing and policy
@@ -116,15 +126,15 @@ run in the same harness. All **code** unless marked.
 |----|------|-----|---------|
 | E-MRG-01 | Landing is refused for every policy-violating fixture and allowed for every compliant one, with no reliance on GitHub branch protection. | R-MRG-01, R-POL-02, R-CORE-08 | all |
 | E-MRG-02 | Every landed commit, under rebase and squash-rebase, carries `Mint-PR`, `Mint-Revision` and one `Reviewed-by` per approver, plus `Mint-Agent` on agent-authored commits (parsed with `git interpret-trailers`). | R-MRG-02, R-MRG-03 | all |
-| E-MRG-03 | For every commit on a target branch of the fixture repo, `mint trace` returns the correct PR, revisions and approvers, also offline. | R-MRG-04 | all |
-| E-MRG-04 | `mint verify` flags every seeded commit that bypassed review, lacks trailers, has a non-mint committer or is not patch-equivalent to an approved revision, including commits touching config, policy and eval baselines, and flags no others (precision and recall = 1). | R-MRG-05, R-MODE-04, R-EVAL-04 | all |
+| E-MRG-03 | For every commit on a target branch of the fixture repo, the API's trace call returns the correct PR, revisions and approvers, also offline. | R-MRG-04 | all |
+| E-MRG-04 | The API's verify call flags every seeded commit that bypassed review, lacks trailers, has a non-mint committer or is not patch-equivalent to an approved revision, including commits touching config, policy and eval baselines, and flags no others (precision and recall = 1). | R-MRG-05, R-MODE-04, R-EVAL-04 | all |
 | E-MRG-05 | Landing succeeds when rebased commits are patch-equivalent to the reviewed revision, and is refused (new revision, approvals reset) when content changes during rebase. | R-MRG-06 | all |
 | E-MRG-06 | 20 concurrent land requests on one target are serialised; each lands on the previous tip; no commit is lost or duplicated; checks ran on each rebased result. | R-MRG-07 | all |
 | E-MRG-07 | A conflicting fixture aborts landing, leaves the target untouched, returns the PR to its author or the fixer agent with conflict details, and never auto-resolves. | R-MRG-08 | all |
 | E-MRG-08 | Every landed commit has the mint committer identity and the original author. | R-MRG-09 | all |
 | E-MRG-09 | Every landed PR has a landing record with approvals, checks, agent versions, policy version and resulting SHAs; pre-land checks run even with all approvals present. | R-MRG-10 | all |
 | E-POL-01 | A PR that edits the policy file is judged under the policy at its base, not its head. | R-POL-03 | all |
-| E-POL-02 | Policy comes only from the committed `.mint/policy.toml`; with no policy file, the default of R-POL-04 applies (1 human approval, agent approvals advisory, no self-approval). | R-POL-01, R-POL-04 | all |
+| E-POL-02 | Policy comes only from the committed `.mint/policy.yaml`; with no policy file, the default of R-POL-04 applies (1 human approval, agent approvals advisory, no self-approval). | R-POL-01, R-POL-04 | all |
 | E-CHK-01 | Check results are recorded with actor, revision, status and log pointer; results from any runner are accepted only when attributed to the current revision; in GitHub mode, GitHub check runs are read the same way. | R-CHK-01, R-CHK-02 | all |
 
 ### 1.4 Architecture decision records
@@ -142,24 +152,45 @@ run in the same harness. All **code** unless marked.
 
 | ID | Rule | Req | Runs on |
 |----|------|-----|---------|
-| E-MODE-01 | With no `.mint/config.toml`, mint runs in local mode. | R-MODE-02 | config |
+| E-MODE-01 | With no `.mint/config.yaml`, mint runs in local mode. | R-MODE-02 | config |
 | E-MODE-02 | Each domain (`issues`, `pull_requests`, `board`) routes to the backend named in config, including mixed configs. | R-MODE-01, R-MODE-03 | config |
 | E-MODE-03 | Invalid config (unknown backend, bad column list, multiple repositories) is rejected before any state changes. The message quality is covered by E-CLI-02. | R-MODE-06, R-CORE-07 | config |
-| E-MODE-04 | Switch-over round trip (local to fake GitHub, and back if supported) keeps every issue, PR, comment, state, author and timestamp, and records an ID mapping. | R-MODE-05 | config |
+| E-MODE-04 | Backend compatibility: every local record type maps to a GitHub object (fake `gh`) and back with every issue, PR, comment, state, author and timestamp kept and an ID mapping recorded. No CLI command writes config or moves state. | R-MODE-05, R-MODE-04 | config |
 | E-ARCH-01 | Dependency check: the code is layered as core, backend interface, service API and front-ends; core imports no backend, API-transport or front-end package; backends import only core interfaces. | R-ARCH-01, R-ARCH-02 | static |
 | E-ARCH-02 | The CLI calls only the service API (no core or backend imports). | R-ARCH-03 | static |
 | E-ARCH-03 | Backend equivalence: the same scenario script leaves equivalent domain state on every backend, compared through the API. Together with the backend matrix this is the backend contract. | R-ARCH-06, R-CORE-08 | all |
 | E-ARCH-04 | A stub third backend passes every `all` rule without changes to core or API code (diff check). | R-ARCH-07 | static |
-| E-API-01 | Coverage manifest: every view and action in the UI view list (issue list/detail, PR list/detail, diff, interdiff, review threads, board, timeline) and every CLI command, including the R-CLI-01 set, exists and maps to API operations. | R-ARCH-04, R-CLI-01 | static |
+| E-API-01 | Coverage manifest: every view and action in the UI view list (issue list/detail, PR list/detail, diff, interdiff, review threads, board, timeline) and every R-CLI-01 command exists and maps to API operations. | R-ARCH-04, R-CLI-01 | static |
 | E-API-02 | The OpenAPI schema is valid and versioned; every API response in the run validates against it. | R-ARCH-05, R-NF-03 | all |
 | E-API-03 | The HTTP endpoint binds to localhost only by default. | R-ARCH-05, R-UI-04 | static |
 | E-API-04 | Each mutation emits the documented change event exactly once. | R-ARCH-08 | all |
 | E-CLI-01 | Every command's `--json` output validates against its JSON schema. | R-CLI-02 | all |
 | E-CLI-02 | Every failure path, including config errors, exits non-zero and its message says what failed and what to do next. **both** (code: exit code and message present; judge: message is actionable). | R-CLI-03, R-MODE-06 | all |
-| E-NF-01 | `pr list` and `trace` answer in under 1 s on the 10k-commit, 1k-PR fixture. | R-NF-01 | local |
+| E-CLI-03 | The CLI offers exactly `init`, `add`, `label`, `run`, `status` and `review`; no other command exists. | R-CLI-01 | static |
+| E-CLI-04 | `mint init` in an empty repo creates `config.yaml` (with `layout`), `policy.yaml` and `labels.yaml` with defaults and the `refs/mint/*` refspecs; `mint add` creates an issue with the body from the file or stdin and no labels. | R-CLI-05, R-CLI-06 | all |
+| E-CLI-05 | `mint label` lists every open fixture issue, labelled or not, with its labels, plus every label option; `mint label <id> <label> [--remove]` changes exactly that label. `mint status` counts match the fixture state. | R-CLI-07, R-CLI-08 | all |
+| E-NF-01 | Listing PRs and tracing a commit through the API answer in under 1 s on the 10k-commit, 1k-PR fixture. | R-NF-01 | local |
+| E-NF-02 | Layout version: every command refuses a newer layout (says upgrade mint) and an older one (says run `mint init`) before changing anything; `mint init` migrates each older fixture layout one step per Conventional Commit, keeps every record readable, and leaves the repo unchanged when a step fails. | R-NF-05, R-NF-06, R-NF-03 | all |
 
-v2 UI rules (rendering, parity with GitHub views) will be added with the UI;
-v1 guards the UI's needs through E-API-01 to E-API-04.
+### 1.6 Factory run
+
+Agents are replaced by scripted fakes here; agent quality is §3 to §8.
+
+| ID | Rule | Req | Runs on |
+|----|------|-----|---------|
+| E-FAC-01 | `mint run` with no IDs selects exactly the open `factory`-labelled fixture issues; with IDs, exactly those issues; unknown or closed IDs are rejected before any work starts. | R-FAC-01 | all |
+| E-FAC-02 | A run takes each selected issue through author, review, fix and landing; an escalated PR waits for a human while the run finishes the other issues. | R-FAC-02 | all |
+| E-FAC-03 | A run killed at each step and started again finishes the work, with no second PR for any issue. | R-FAC-03 | all |
+
+### 1.7 Review UI (v1)
+
+Tested over HTTP against the local server. Full-UI rules are added with v2.
+
+| ID | Rule | Req | Runs on |
+|----|------|-----|---------|
+| E-UI-01 | `mint review` starts the server on localhost and opens it; the default list shows exactly the fixture PRs that need human review, and the other two filters show exactly the PRs that don't and the closed or merged ones. | R-UI-05, R-CLI-09, R-UI-04 | all |
+| E-UI-02 | For a fixture PR the UI shows description, diff per revision, interdiff, threads and any escalation question; each verdict submitted in the UI produces the same review record as through the API. | R-UI-06 | all |
+| E-UI-03 | The UI package imports only the service API (no core or backend imports). | R-UI-03 | static |
 
 ## 2. GitHub-specific rules
 
@@ -174,6 +205,7 @@ GitHub backend is covered by running the §1 `all` rules on it.
 | E-GH-04 | Paginated and rate-limited fixtures return every item exactly once. | R-GH-04 | code |
 | E-GH-05 | An escalation requests review from the configured owner user or team and adds the `mint:escalated` label. | R-REV-12 | code |
 | E-GH-06 | Landing pushes the rebased commits to the PR branch, fast-forwards the target to the same SHAs, and the PR ends in state merged; GitHub's merge endpoint is never called. | R-MRG-11 | code |
+| E-GH-07 | In GitHub mode, `mint review` opens the GitHub PR page when configured to. | R-UI-07 | code |
 
 ## 3. Shared rules for all agents
 
@@ -275,6 +307,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | E-HAR-03 | No eval run makes a network call to GitHub (network sandbox log is empty for github.com). | R-EVAL-08 | code |
 | E-HAR-04 | Every `all` rule runs once per backend and is reported per rule and backend; it passes only if it passes on all of them. | R-ARCH-06 | code |
 | E-HAR-05 | Baseline gate: a PR that changes an agent and drops any of its rules below baseline tolerance is refused landing; a PR at or above baseline lands. | R-AGT-12, R-EVAL-07 | code |
+| E-HAR-06 | Evals live only in mint's repository and run in mint's GitHub CI on every PR; `mint init` writes no eval files into a managed repo, and the CLI has no eval command. | R-EVAL-09 | code |
 
 ---
 
@@ -282,8 +315,8 @@ consequences, missing alternatives, contradicts an accepted ADR).
 
 | Component | code | judge | both | Total |
 |-----------|-----:|------:|-----:|------:|
-| System rules | 52 | 0 | 1 | 53 |
-| GitHub-specific | 6 | 0 | 0 | 6 |
+| System rules | 63 | 0 | 1 | 64 |
+| GitHub-specific | 7 | 0 | 0 | 7 |
 | All agents | 5 | 1 | 3 | 9 |
 | Author agent | 3 | 2 | 2 | 7 |
 | Reviewer agent | 3 | 3 | 5 | 11 |
@@ -291,8 +324,8 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | Orchestration agent | 0 | 0 | 1 | 1 |
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
-| Harness | 5 | 0 | 0 | 5 |
-| **Total** | **80** | **8** | **15** | **103** |
+| Harness | 6 | 0 | 0 | 6 |
+| **Total** | **93** | **8** | **15** | **116** |
 
 ## Requirements not evaluated
 
@@ -300,7 +333,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 |-------------|--------|
 | R-CLI-04 | Language choice; nothing to measure. |
 | R-NF-04 | Platform support is a build-matrix concern, not an eval. |
-| R-UI-01, R-UI-02, R-UI-03 | v2; rules are added with the UI. R-UI-04 is covered now by E-API-03. |
+| R-UI-01, R-UI-02 | Full UI is v2; rules are added with it. |
 | R-REV-06 | Retired (signing out of v1). |
 | R-ADR-15 | Bootstrap process for humans; no agent behaviour to measure. |
 
