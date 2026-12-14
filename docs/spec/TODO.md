@@ -27,3 +27,13 @@ E-REV-03, E-REV-04 and E-REVA-08 to E-REVA-10.
 - [ ] What should the default confidence threshold for trigger (c) be, and how
   does an agent report confidence?
 - [ ] Who are the default expert owners when the policy names none?
+
+## Repository without `.mint/config.yaml` (R-MODE-02 vs R-NF-05)
+
+Added 2026-12-14 with M1.
+
+- [ ] R-MODE-02 says that with no config file mint uses `local`; R-NF-05
+  says every command checks the layout first. M1 refuses every command
+  except `mint init` when `.mint/config.yaml` is missing ("mint is not set
+  up in this repository: run mint init"). Keep that and reword R-MODE-02,
+  or let commands run on defaults without `.mint/`?

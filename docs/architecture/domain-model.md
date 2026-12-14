@@ -89,15 +89,48 @@ classDiagram
   `approve` gives `approved`, otherwise `open`. A draft stays `draft`.
   `merged` and `closed` are defined but not reachable yet.
 
-## Commands and what they record
+## Config (`.mint/`)
 
-| Command | Record written | Rules checked |
-|---------|----------------|---------------|
-| `mint init` | none; adds `refs/mint/*` fetch and push refspecs | |
-| `mint pr open` | `pr.opened` | title set; source and target differ; source has commits not on target |
-| `mint pr list`, `mint pr show` | none | |
-| `mint pr update` | `pr.revised` | PR not merged or closed; source branch moved |
-| `mint review` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval; drafts not approvable; body required for `request-changes` and `escalate` |
+```mermaid
+classDiagram
+    direction LR
+    class Config {
+        int Layout
+        string Backend
+    }
+    class Policy {
+        int RequiredApprovals
+        bool AgentApprovalsCount
+        bool AllowSelfApproval
+        string[] RequiredChecks
+    }
+    class Label {
+        string Name
+        string Description
+    }
+    Config .. Policy : .mint/policy.yaml
+    Config .. Label : .mint/labels.yaml (factory built in)
+```
+
+- `layout` is the `.mint/` layout version. Every call except `mint init`
+  refuses a missing, newer or older layout before doing anything.
+- `mint init` migrates step by step (`N -> N+1`), one commit per step.
+
+## CLI commands and service API
+
+The v1 CLI has six commands (R-CLI-01). PR and review actions are service
+API calls only; front-ends for them come with the review UI (M6) and the
+factory (M7).
+
+| Entry point | Record written | Rules checked |
+|-------------|----------------|---------------|
+| `mint init` / `api.Init` | none; commits `.mint/` files, adds `refs/mint/*` refspecs | `.mint/` clean before migrating; step writes the layout it promises |
+| `mint add`, `label`, `status` (M2), `run` (M7), `review` (M6) | none yet | layout and config valid |
+| `api.Open` | none | layout current; config valid; backend built |
+| `Service.OpenPR` | `pr.opened` | title set; source and target differ; source has commits not on target |
+| `Service.ListPRs`, `Service.GetPR` | none | |
+| `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
+| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval; drafts not approvable; body required for `request-changes` and `escalate` |
 
 ## Layers
 
@@ -106,8 +139,15 @@ flowchart LR
     cli["cmd/mint (CLI)"] --> api["internal/api (service API)"]
     api --> core["internal/core (model + rules)"]
     api --> local["internal/backend/local (git refs)"]
+    api --> ws["internal/workspace (.mint/ files)"]
+    api --> cfg["internal/config (parse, defaults, migrations)"]
+    ws --> cfg
     local --> core
-    local --> git[("refs/mint/pr/ID")]
+    local --> git["internal/git"]
+    ws --> git
+    local --> refs[("refs/mint/pr/ID")]
+    ws --> mintdir[(".mint/")]
 ```
 
-`internal/arch_test.go` enforces these import rules.
+`internal/arch_test.go` enforces these import rules. `internal/eval` (the
+eval harness, ADR 0004) is imported only by tests.
