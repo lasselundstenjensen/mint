@@ -51,6 +51,10 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Check formatting
+        if: steps.changes.outputs.go == 'true'
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+
       - name: Build
         if: steps.changes.outputs.go == 'true'
         run: |
