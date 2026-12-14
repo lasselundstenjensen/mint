@@ -13,7 +13,7 @@ agents are not built yet.
 
 ## Build and test
 
-Needs Go 1.24+ and git.
+Needs Go 1.27.5 or later and git.
 
 ```sh
 go build -o mint ./cmd/mint
