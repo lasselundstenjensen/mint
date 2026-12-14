@@ -8,40 +8,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lasselundstenjensen/mint/internal/backend/local"
+	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/core"
 )
 
 // Service is the in-process service API (R-ARCH-05). An HTTP/JSON transport
 // for the v2 UI will wrap the same methods.
 type Service struct {
-	store core.Store
-	repo  core.Repo
-	now   func() time.Time
+	store  core.Store
+	repo   core.Repo
+	now    func() time.Time
+	config *config.Set
 }
 
-// New returns a service on any backend.
+// New returns a service on any backend with the default config. Use Open
+// for a repository's own config and backend.
 func New(store core.Store, repo core.Repo) *Service {
-	return &Service{store: store, repo: repo, now: func() time.Time { return time.Now().UTC() }}
-}
-
-// OpenLocal returns a service on the local git backend for the repository at
-// dir. Choosing the backend from .mint/config.yaml (R-MODE-02) goes here.
-func OpenLocal(ctx context.Context, dir string) (*Service, error) {
-	st, err := local.Open(ctx, dir)
-	if err != nil {
-		return nil, err
-	}
-	return New(st, st), nil
-}
-
-// Init prepares the repository's remotes to carry mint records.
-func Init(ctx context.Context, dir string) ([]string, error) {
-	st, err := local.Open(ctx, dir)
-	if err != nil {
-		return nil, err
-	}
-	return st.Init(ctx)
+	return &Service{store: store, repo: repo, now: func() time.Time { return time.Now().UTC() },
+		config: &config.Set{Config: config.Config{Layout: config.Layout, Backend: "local"}, Policy: config.DefaultPolicy(),
+			Labels: config.Labels{Labels: []config.Label{{Name: config.FactoryLabel}}}}}
 }
 
 // ErrRule marks errors caused by mint's rules rather than by failures.
@@ -196,7 +181,7 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	}
 	// A review must be of what is on the branch now, not a stale revision.
 	if head, err := s.repo.Resolve(ctx, p.SourceBranch); err == nil && head != p.Current().Head {
-		return nil, fmt.Errorf("%w: %s moved since revision %d was recorded: run mint pr update %s first",
+		return nil, fmt.Errorf("%w: %s moved since revision %d was recorded: record a new revision of %s first",
 			core.ErrRule, p.SourceBranch, p.Current().Number, ShortID(full))
 	}
 	who, err := s.actor(ctx, in.AgentName)
@@ -229,7 +214,7 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) {
 	p := strings.ToUpper(prefix)
 	if p == "" {
-		return "", errors.New("no PR id given: run mint pr list to find one")
+		return "", errors.New("no PR id given: give a PR id")
 	}
 	ids, err := s.store.List(ctx)
 	if err != nil {
@@ -243,7 +228,7 @@ func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) 
 	}
 	switch len(match) {
 	case 0:
-		return "", fmt.Errorf("PR %s: %w: run mint pr list to see PRs", prefix, core.ErrNotFound)
+		return "", fmt.Errorf("PR %s: %w: list PRs to see their ids", prefix, core.ErrNotFound)
 	case 1:
 		return match[0], nil
 	}

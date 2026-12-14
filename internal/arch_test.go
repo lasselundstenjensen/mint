@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 const mod = "github.com/lasselundstenjensen/mint/"
@@ -20,9 +22,16 @@ func imports(t *testing.T, pkg string) []string {
 }
 
 func TestLayering(t *testing.T) {
+	eval.Rule(t, "E-ARCH-01", "E-ARCH-02")
+	front := []string{"internal/api", "cmd/"}
 	rules := map[string][]string{
-		"internal/core":          {"internal/backend", "internal/api", "cmd/"},
-		"internal/backend/local": {"internal/api", "cmd/"},
+		// The core depends on nothing else in mint.
+		"internal/core": {"internal/backend", "internal/api", "internal/config", "internal/workspace", "internal/git", "cmd/"},
+		// Backends see the core's interfaces, never config or front-ends.
+		"internal/backend/local": append([]string{"internal/config", "internal/workspace"}, front...),
+		"internal/config":        append([]string{"internal/core", "internal/backend", "internal/workspace", "internal/git"}, front...),
+		"internal/workspace":     append([]string{"internal/core", "internal/backend"}, front...),
+		"internal/adr":           append([]string{"internal/backend", "internal/workspace"}, front...),
 		"cmd/mint":               {}, // checked below: only direct imports matter
 	}
 	for pkg, banned := range rules {
