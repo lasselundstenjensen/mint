@@ -1,3 +1,6 @@
+// Package local is the git backend: it keeps every PR as its own ref,
+// refs/mint/pr/<id>, pointing at an append-only chain of commits whose
+// trees hold one JSON file per record (R-PR-06, ADR 0002).
 package local
 
 import (
@@ -10,17 +13,18 @@ import (
 	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/lasselundstenjensen/mint/internal/git"
 )
 
 // RefPrefix is where PR refs live.
 const RefPrefix = "refs/mint/pr/"
 
 // Store implements core.Store and core.Repo on a git repository.
-type Store struct{ git *Git }
+type Store struct{ git *git.Git }
 
 // Open returns a store for the repository at dir.
 func Open(ctx context.Context, dir string) (*Store, error) {
-	g := &Git{Dir: dir}
+	g := &git.Git{Dir: dir}
 	if _, err := g.Run(ctx, "", "rev-parse", "--git-dir"); err != nil {
 		return nil, fmt.Errorf("%s is not a git repository: run mint inside a git repository", dir)
 	}

@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/lasselundstenjensen/mint/internal/git"
 )
 
 // newRepo makes a throwaway repository with main and feat/x.
-func newRepo(t *testing.T) (*Store, *Git) {
+func newRepo(t *testing.T) (*Store, *git.Git) {
 	t.Helper()
 	dir := t.TempDir()
-	g := &Git{Dir: dir}
+	g := &git.Git{Dir: dir}
 	ctx := context.Background()
 	for _, args := range [][]string{
 		{"init", "-q", "-b", "main"},
