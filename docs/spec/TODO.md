@@ -18,7 +18,7 @@ E-REV-03, E-REV-04 and E-REVA-08 to E-REVA-10.
 - [ ] Which critical areas should be on by default? Draft candidates:
   - security and auth code
   - secrets and credentials handling
-  - mint policy and config (`.mint/policy.toml`, `.mint/config.toml`)
+  - mint policy and config (`.mint/policy.yaml`, `.mint/config.yaml`)
   - data migrations and schema changes
   - anything that deletes data
   - public API surface
