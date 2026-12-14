@@ -1,3 +1,5 @@
+[![CI](https://github.com/lasselundstenjensen/mint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lasselundstenjensen/mint/actions/workflows/ci.yml)
+
 # mint
 
 Software Factory: git-native pull requests and reviews. mint keeps PRs and
