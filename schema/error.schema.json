@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/error.schema.json",
+  "title": "mint error with --json, written to stderr",
+  "type": "object",
+  "required": ["error", "kind"],
+  "additionalProperties": false,
+  "properties": {
+    "error": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["error", "rule", "not_found", "config", "usage", "not_built"]}
+  }
+}
