@@ -36,6 +36,10 @@ record types in `internal/core` and `schema/record.schema.json`.
 | `review.submitted`, verdict `request-changes` | revision, head, body | PR review, `event: REQUEST_CHANGES`, `commit_id: head` | |
 | `review.submitted`, verdict `comment` | revision, head, body | PR review, `event: COMMENT`, `commit_id: head` | |
 | `review.submitted`, verdict `escalate` | revision, head, body | PR review, `event: COMMENT`, with marker `<!-- mint:verdict=escalate -->`, plus a review request to the owner and the label `mint:escalated` | GitHub has no escalate verdict (R-REV-12). Escalation details come in M4. |
+| `review.submitted` line comments | path, start and end line at the reviewed head | PR review comments: `commit_id`, `path`, `start_line`, `line`, `side: RIGHT` | GitHub marks a comment outdated (`position: null`) when its lines change; mint does the same. |
+| `review.amended` | review ID, new body or retracted | Review body update; retraction is a dismissed review | GitHub only lets maintainers dismiss; mint records the reviewer's own retraction in a marker if dismissal is refused. |
+| `pr.closed`, `pr.reopened` | none | Pull request `state: closed` / `open` | |
+| `pr.ready`, `pr.drafted` | none | Pull request "ready for review" / "convert to draft" | |
 | `issue.opened` | title, body | Issue: `title`, `body` | New issues carry no labels. |
 | `issue.edited` | new title and body | Issue edit (`PATCH title, body`); timeline `renamed` event | GitHub keeps only the latest body; mint reads it as the latest edit. |
 | `issue.labelled`, `issue.unlabelled` | label | Issue label added or removed; timeline `labeled`, `unlabeled` | Labels come from `.mint/labels.yaml` and are created on GitHub when missing. |
@@ -48,9 +52,13 @@ Planned record types, mapped now so their formats fit both backends:
 
 | Record (local) | Milestone | GitHub object |
 |----------------|-----------|---------------|
-| `pr.closed` | M3 | Pull request `state: closed` without merge |
-| `review.comment` anchored to commit, path and line range | M3 | PR review comment: `commit_id`, `path`, `line`, `start_line`, `side: RIGHT`; outdated comments match GitHub's `position: null` |
 | `pr.landed` | M5 | mint lands by pushing the target fast-forward; GitHub marks the PR merged (R-MRG-11) |
+
+## Sync
+
+Local clones merge diverged record refs with `Service.Sync` (union of
+records). On GitHub there is one copy of each object, so there is nothing
+to sync.
 
 ## Config files
 
