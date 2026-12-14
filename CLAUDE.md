@@ -100,3 +100,8 @@ Who decides (R-ADR-09 to R-ADR-16):
   mint record refs). Target branches only move fast-forward.
 - Never skip, delete or weaken tests or eval checks to make something pass.
 - Keep mint state readable with plain `git` (see R-CORE-03).
+- Keep the domain model diagram in
+  [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md)
+  up to date: any change to the CLI, the service API or the core domain
+  (entities, states, verdicts, record types, commands or their rules) updates
+  it in the same PR.

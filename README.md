@@ -46,7 +46,8 @@ shows the last 8 characters. Every command takes `--json`, `-C DIR` and
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
 
-`internal/arch_test.go` enforces these import rules.
+`internal/arch_test.go` enforces these import rules. The domain model is
+drawn in [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md).
 
 ## How records are stored
 
