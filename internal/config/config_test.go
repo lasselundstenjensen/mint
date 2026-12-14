@@ -94,7 +94,9 @@ func TestCheckLayout(t *testing.T) {
 
 func TestPlan(t *testing.T) {
 	eval.Rule(t, "E-NF-02")
-	step := func(n int) Step { return Step{From: n, Title: "x", Apply: func(f Files) (Files, error) { return f, nil }} }
+	step := func(n int) Step {
+		return Step{From: n, Title: "x", Apply: func(f Files) (Files, error) { return f, nil }}
+	}
 	m := Migrator{Layout: 4, Steps: []Step{step(3), step(1), step(2)}}
 	plan, err := m.Plan(1)
 	if err != nil || len(plan) != 3 || plan[0].From != 1 || plan[2].From != 3 {
