@@ -1,0 +1,54 @@
+# Builds the mint binary and runs the Go tests (which include the
+# code-check eval rules, R-EVAL-09).
+#
+# The workflow always starts, on every push to main and every pull request,
+# so that the "Build and test" check always reports and can be a required
+# status check on main. A workflow-level `paths:` filter would leave that
+# check pending on docs-only PRs and block them from merging. Instead the
+# first step diffs Go files against the PR base (or the previous main commit)
+# and the build and test steps run only when they changed; otherwise the job
+# passes without building.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect Go changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # Exit code 1 (changes) or 128 (no usable base, e.g. a new branch) both build.
+        run: git diff --quiet "$BASE" HEAD -- '*.go' go.mod go.sum .github/workflows/ci.yml || echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v7
+        if: steps.changes.outputs.go == 'true'
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        if: steps.changes.outputs.go == 'true'
+        run: |
+          go build ./...
+          go build -o mint ./cmd/mint
+
+      - name: Test
+        if: steps.changes.outputs.go == 'true'
+        run: go test ./...
