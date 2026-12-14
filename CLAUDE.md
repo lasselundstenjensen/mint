@@ -103,6 +103,10 @@ Who decides (R-ADR-09 to R-ADR-16):
   mint record refs). Target branches only move fast-forward.
 - Never skip, delete or weaken tests or eval checks to make something pass.
 - Keep mint state readable with plain `git` (see R-CORE-03).
+- The `Build and test` CI check (`.github/workflows/ci.yml`) must pass before
+  a PR merges into `main`. If you add Go-relevant files outside `*.go`,
+  `go.mod` and `go.sum` (for example `testdata/`), extend the workflow's
+  change pattern so they trigger the build.
 - Keep the domain model diagram in
   [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md)
   up to date: any change to the CLI, the service API or the core domain

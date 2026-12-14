@@ -20,6 +20,11 @@ go build -o mint ./cmd/mint
 go test ./...
 ```
 
+CI (`.github/workflows/ci.yml`) runs the same build and tests on every push
+to `main` and every pull request. It skips them when no Go file, `go.mod`,
+`go.sum` or the workflow itself changed, but the `Build and test` check
+still reports, so docs-only PRs stay mergeable while it is a required check.
+
 ## Try the review loop
 
 ```sh
