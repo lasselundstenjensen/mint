@@ -1,10 +1,14 @@
-# mint: implementation plan (draft v0.4)
+# mint: implementation plan (draft v0.5)
 
 Draft, 2026-12-14. Built on spec v0.8 (`docs/spec/`) and the merged Go
 skeleton. Each milestone ships with its code-check eval rules green in
 mint's GitHub CI and the domain model diagram updated. Milestones marked
 **ADR** add architecture and need an ADR that the maintainer proposes and approves
 (R-ADR-15).
+
+A milestone may land as several small PRs; it is done when all of them
+have merged and its eval rules are green. Once M5 and M6 are done, mint
+develops itself through its own factory, checks and landing (dogfooding).
 
 v1 CLI (R-CLI-01): `init`, `add`, `label`, `run`, `status`, `review`.
 Everything else is service API, used by agents and the UI.
@@ -77,6 +81,8 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
   rebase and squash-rebase; trailers; patch-equivalence; conflicts back to
   the author; landing record; trace and verify as API calls; ADR numbering
   at landing; `Closes` closes issues.
+- **Decided:** with M6, this is where mint starts landing its own PRs
+  through its own checks and merge queue (cross-cutting answer 1).
 - **Closes:** R-CHK-01/02, R-MRG-01..10, R-CORE-04, R-ADR-04/05,
   R-ISS-03 · E-CHK-01, E-MRG-01..09, E-ADR-02/03, E-ISS-01, E-NF-01.
 - **Blocks on:** Q9 (re-run checks on every rebase?); does mint run checks
@@ -87,6 +93,9 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 - **Delivers:** localhost HTTP/JSON API with OpenAPI schema and change
   events; `mint review` opening an HTMX review UI: PR list with the three
   filters, diff, interdiff, threads, verdicts, escalation questions.
+- **Decided:** once M5 and M6 are done, mint's own PRs are reviewed in
+  `mint review` and landed by mint; later milestones (M7 onward) are built
+  this way (cross-cutting answer 1).
 - **Closes:** R-ARCH-04/05/08, R-UI-03..06, R-CLI-09 · E-API-01..04,
   E-UI-01..03.
 - **Blocks on:** events over SSE (fits HTMX)? OpenAPI generated from code
@@ -147,5 +156,12 @@ To confirm later: HTMX vendored into the binary (M6).
 
 ## Cross-cutting questions
 
+Answered by the maintainer, 2026-12-14.
+
 1. Once M5 and M6 are done, should mint land its own PRs through mint?
-2. One PR per milestone, or several small PRs?
+   **Yes.** From then on mint develops itself through its own factory,
+   checks and landing (see M5, M6). As each later milestone lands (M7
+   factory loop, M8 to M10 agents), mint's own development uses it too.
+2. One PR per milestone, or several small PRs? **Several small PRs.** A
+   milestone may be split into as many small PRs as fit; each keeps CI
+   green and cites the requirement and eval IDs it covers.
