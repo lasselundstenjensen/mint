@@ -1,0 +1,143 @@
+package local
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/lasselundstenjensen/mint/internal/core"
+)
+
+// newRepo makes a throwaway repository with main and feat/x.
+func newRepo(t *testing.T) (*Store, *Git) {
+	t.Helper()
+	dir := t.TempDir()
+	g := &Git{Dir: dir}
+	ctx := context.Background()
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"config", "user.name", "Alice"},
+		{"config", "user.email", "alice@example.com"},
+		{"commit", "-q", "--allow-empty", "-m", "chore: init"},
+		{"checkout", "-q", "-b", "feat/x"},
+		{"commit", "-q", "--allow-empty", "-m", "feat: x"},
+	} {
+		if _, err := g.Run(ctx, "", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, g
+}
+
+func opened(t *testing.T) core.Record {
+	t.Helper()
+	now := time.Now().UTC()
+	id, _ := core.NewID(now)
+	r, err := core.Open(id, now, core.Actor{Name: "Alice", Email: "alice@example.com", Kind: core.Human},
+		core.Opened{Title: "feat: x", SourceBranch: "feat/x", TargetBranch: "main"}, core.Revision{Base: "b", Head: "h"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestAppendAndRead(t *testing.T) {
+	ctx := context.Background()
+	s, g := newRepo(t)
+	r := opened(t)
+	if err := s.Append(ctx, r.PR, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(ctx, r.PR, r); err == nil {
+		t.Fatal("opening the same PR twice must fail")
+	}
+	ids, err := s.List(ctx)
+	if err != nil || len(ids) != 1 || ids[0] != r.PR {
+		t.Fatalf("list: %v %v", ids, err)
+	}
+	recs, err := s.Records(ctx, r.PR)
+	if err != nil || len(recs) != 1 || recs[0].Opened.Title != "feat: x" {
+		t.Fatalf("records: %+v %v", recs, err)
+	}
+
+	// Records are readable with plain git (R-CORE-03).
+	out, err := g.Run(ctx, "", "show", RefPrefix+r.PR+":records/"+r.ID+".json")
+	if err != nil || !strings.Contains(out, `"type": "pr.opened"`) {
+		t.Fatalf("git show: %s %v", out, err)
+	}
+	// Record commits are Conventional Commits (R-CORE-06) and the branch is untouched.
+	msg, _ := g.Run(ctx, "", "log", "-1", "--format=%s", RefPrefix+r.PR)
+	if !strings.HasPrefix(msg, "chore(pr): open ") {
+		t.Fatalf("commit message %q", msg)
+	}
+	if out, _ := g.Run(ctx, "", "status", "--porcelain"); out != "" {
+		t.Fatalf("working tree changed: %s", out)
+	}
+	if _, err := s.Records(ctx, "01ZZZZZZZZZZZZZZZZZZZZZZZZ"); !errors.Is(err, core.ErrNotFound) {
+		t.Fatalf("missing PR: %v", err)
+	}
+}
+
+func TestConcurrentAppendsKeepEveryRecord(t *testing.T) { // R-PR-07, in one clone
+	ctx := context.Background()
+	s, g := newRepo(t)
+	r := opened(t)
+	if err := s.Append(ctx, r.PR, r); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := core.Replay([]core.Record{r})
+	const n = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			now := time.Now().UTC()
+			id, _ := core.NewID(now)
+			rec, err := p.SubmitReview(id, now, core.Actor{Name: "Bob", Email: "bob@example.com", Kind: core.Human}, core.Comment, "c")
+			if err == nil {
+				err = s.Append(ctx, r.PR, rec)
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	recs, _ := s.Records(ctx, r.PR)
+	if len(recs) != n+1 {
+		t.Fatalf("got %d records, want %d", len(recs), n+1)
+	}
+	if out, err := exec.Command("git", "-C", g.Dir, "fsck", "--no-progress").CombinedOutput(); err != nil {
+		t.Fatalf("fsck: %s", out)
+	}
+}
+
+func TestInitConfiguresRefspecs(t *testing.T) {
+	ctx := context.Background()
+	s, g := newRepo(t)
+	g.Run(ctx, "", "remote", "add", "origin", t.TempDir())
+	for i := 0; i < 2; i++ { // idempotent
+		if _, err := s.Init(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fetch, _ := g.Run(ctx, "", "config", "--get-all", "remote.origin.fetch")
+	push, _ := g.Run(ctx, "", "config", "--get-all", "remote.origin.push")
+	if strings.Count(fetch, "refs/mint/*:refs/mint/*") != 1 || strings.Count(push, "refs/mint/*:refs/mint/*") != 1 {
+		t.Fatalf("fetch %q push %q", fetch, push)
+	}
+}

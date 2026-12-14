@@ -1,0 +1,281 @@
+package local
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/lasselundstenjensen/mint/internal/core"
+)
+
+// RefPrefix is where PR refs live.
+const RefPrefix = "refs/mint/pr/"
+
+// Store implements core.Store and core.Repo on a git repository.
+type Store struct{ git *Git }
+
+// Open returns a store for the repository at dir.
+func Open(ctx context.Context, dir string) (*Store, error) {
+	g := &Git{Dir: dir}
+	if _, err := g.Run(ctx, "", "rev-parse", "--git-dir"); err != nil {
+		return nil, fmt.Errorf("%s is not a git repository: run mint inside a git repository", dir)
+	}
+	return &Store{git: g}, nil
+}
+
+var (
+	_ core.Store = (*Store)(nil)
+	_ core.Repo  = (*Store)(nil)
+)
+
+// Append writes records as new files on top of the PR's ref, one commit per
+// call. The ref is moved with a compare-and-swap, so a concurrent writer is
+// never overwritten: on a race we rebuild on the new tip and retry. Records
+// have unique file names, so two writers never touch the same file.
+func (s *Store) Append(ctx context.Context, pr string, recs ...core.Record) error {
+	if !core.ValidID(pr) {
+		return fmt.Errorf("invalid PR id %q", pr)
+	}
+	ref := RefPrefix + pr
+	for attempt := 0; attempt < 20; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt*attempt) * time.Millisecond)
+		}
+		parent, err := s.tip(ctx, ref)
+		if err != nil {
+			return err
+		}
+		if parent != "" && len(recs) > 0 && recs[0].Type == core.RecordOpened {
+			return fmt.Errorf("%w: PR %s already exists", core.ErrRule, pr)
+		}
+		if parent == "" && (len(recs) == 0 || recs[0].Type != core.RecordOpened) {
+			return fmt.Errorf("PR %s: %w", pr, core.ErrNotFound)
+		}
+		commit, err := s.commit(ctx, parent, recs)
+		if err != nil {
+			return err
+		}
+		old := parent
+		if old == "" {
+			old = strings.Repeat("0", 40) // ref must not exist yet
+		}
+		if _, err := s.git.Run(ctx, "", "update-ref", ref, commit, old); err == nil {
+			return nil
+		} else if parent == "" {
+			return fmt.Errorf("PR %s already exists: %w", pr, err)
+		}
+	}
+	return fmt.Errorf("PR %s: gave up after repeated concurrent updates; try again", pr)
+}
+
+func (s *Store) tip(ctx context.Context, ref string) (string, error) {
+	out, err := s.git.Run(ctx, "", "for-each-ref", "--format=%(objectname)", ref)
+	if err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// commit builds a tree of parent's files plus recs, then a commit on parent.
+func (s *Store) commit(ctx context.Context, parent string, recs []core.Record) (string, error) {
+	idx, err := os.CreateTemp("", "mint-index-*")
+	if err != nil {
+		return "", err
+	}
+	idx.Close()
+	os.Remove(idx.Name()) // git wants to create it itself
+	defer os.Remove(idx.Name())
+	env := []string{"GIT_INDEX_FILE=" + idx.Name()}
+
+	if parent != "" {
+		if _, err := s.git.RunEnv(ctx, env, "", "read-tree", parent+"^{tree}"); err != nil {
+			return "", err
+		}
+	} else if _, err := s.git.RunEnv(ctx, env, "", "read-tree", "--empty"); err != nil {
+		return "", err
+	}
+	for _, r := range recs {
+		data, err := json.MarshalIndent(r, "", "  ")
+		if err != nil {
+			return "", err
+		}
+		blob, err := s.git.Run(ctx, string(data)+"\n", "hash-object", "-w", "--stdin")
+		if err != nil {
+			return "", err
+		}
+		path := fmt.Sprintf("records/%s.json", r.ID)
+		if _, err := s.git.RunEnv(ctx, env, "", "update-index", "--add", "--cacheinfo", "100644,"+blob+","+path); err != nil {
+			return "", err
+		}
+	}
+	tree, err := s.git.RunEnv(ctx, env, "", "write-tree")
+	if err != nil {
+		return "", err
+	}
+	args := []string{"commit-tree", tree}
+	if parent != "" {
+		args = append(args, "-p", parent)
+	}
+	a := recs[0].Actor
+	author := []string{"GIT_AUTHOR_NAME=" + a.Name, "GIT_AUTHOR_EMAIL=" + a.Email,
+		"GIT_AUTHOR_DATE=" + recs[0].At.Format("2006-01-02T15:04:05Z07:00")}
+	return s.git.RunEnv(ctx, author, commitMessage(recs), args...)
+}
+
+// commitMessage describes the records as a Conventional Commit (R-CORE-06).
+func commitMessage(recs []core.Record) string {
+	r := recs[0]
+	switch r.Type {
+	case core.RecordOpened:
+		return fmt.Sprintf("chore(pr): open %s\n\n%s\n", r.PR, r.Opened.Title)
+	case core.RecordRevised:
+		return fmt.Sprintf("chore(pr): add revision %d to %s\n\nHead: %s\n", r.Revision.Number, r.PR, r.Revision.Head)
+	case core.RecordReviewed:
+		return fmt.Sprintf("chore(review): %s revision %d of %s\n", r.Review.Verdict, r.Review.Revision, r.PR)
+	}
+	return fmt.Sprintf("chore(pr): update %s\n", r.PR)
+}
+
+// Records reads every record file on the PR's ref.
+func (s *Store) Records(ctx context.Context, pr string) ([]core.Record, error) {
+	ref := RefPrefix + pr
+	tip, err := s.tip(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if tip == "" {
+		return nil, fmt.Errorf("PR %s: %w", pr, core.ErrNotFound)
+	}
+	names, err := s.git.Run(ctx, "", "ls-tree", "--name-only", tip, "records/")
+	if err != nil {
+		return nil, err
+	}
+	var specs []string
+	for _, n := range strings.Split(names, "\n") {
+		if n != "" {
+			specs = append(specs, tip+":"+n)
+		}
+	}
+	// One cat-file process for all records.
+	out, err := s.git.RunRaw(ctx, nil, strings.Join(specs, "\n")+"\n", "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	return parseBatch(out, len(specs))
+}
+
+func parseBatch(out string, n int) ([]core.Record, error) {
+	var recs []core.Record
+	rest := out
+	for i := 0; i < n; i++ {
+		header, body, ok := strings.Cut(rest, "\n")
+		if !ok {
+			return nil, errors.New("truncated cat-file output")
+		}
+		var sha, typ string
+		var size int
+		if _, err := fmt.Sscanf(header, "%s %s %d", &sha, &typ, &size); err != nil {
+			return nil, fmt.Errorf("cat-file header %q: %w", header, err)
+		}
+		if size+1 > len(body) {
+			return nil, errors.New("truncated cat-file output")
+		}
+		var r core.Record
+		if err := json.Unmarshal([]byte(body[:size]), &r); err != nil {
+			return nil, fmt.Errorf("record %s: %w", sha, err)
+		}
+		recs = append(recs, r)
+		rest = body[size+1:] // each object is followed by a newline
+	}
+	return recs, nil
+}
+
+// List returns all PR IDs, oldest first.
+func (s *Store) List(ctx context.Context) ([]string, error) {
+	out, err := s.git.Run(ctx, "", "for-each-ref", "--sort=refname", "--format=%(refname)", RefPrefix)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, l := range strings.Split(out, "\n") {
+		if id := strings.TrimPrefix(l, RefPrefix); id != "" && id != l {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// Resolve implements core.Repo.
+func (s *Store) Resolve(ctx context.Context, rev string) (string, error) {
+	out, err := s.git.Run(ctx, "", "rev-parse", "--verify", "--quiet", rev+"^{commit}")
+	if err != nil || out == "" {
+		return "", fmt.Errorf("cannot resolve %q to a commit: check the branch name", rev)
+	}
+	return out, nil
+}
+
+// MergeBase implements core.Repo.
+func (s *Store) MergeBase(ctx context.Context, a, b string) (string, error) {
+	out, err := s.git.Run(ctx, "", "merge-base", a, b)
+	if err != nil {
+		return "", fmt.Errorf("%s and %s share no history", a, b)
+	}
+	return out, nil
+}
+
+// CurrentBranch implements core.Repo.
+func (s *Store) CurrentBranch(ctx context.Context) (string, error) {
+	out, err := s.git.Run(ctx, "", "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil {
+		return "", errors.New("HEAD is detached: check out a branch or pass --source")
+	}
+	return out, nil
+}
+
+// Identity implements core.Repo.
+func (s *Store) Identity(ctx context.Context) (string, string, error) {
+	name, _ := s.git.Run(ctx, "", "config", "user.name")
+	email, _ := s.git.Run(ctx, "", "config", "user.email")
+	if name == "" || email == "" {
+		return "", "", errors.New("git user.name and user.email are not set: run git config user.name and git config user.email")
+	}
+	return name, email, nil
+}
+
+// Init adds fetch and push refspecs for refs/mint/* to every remote, so
+// records travel with plain git fetch and push (R-PR-06).
+func (s *Store) Init(ctx context.Context) ([]string, error) {
+	out, err := s.git.Run(ctx, "", "remote")
+	if err != nil {
+		return nil, err
+	}
+	// No leading "+": record refs are append-only, so a non-fast-forward
+	// update is refused rather than forced (R-CORE-04, R-PR-07).
+	const spec = "refs/mint/*:refs/mint/*"
+	var configured []string
+	for _, remote := range strings.Fields(out) {
+		for _, key := range []string{"fetch", "push"} {
+			k := "remote." + remote + "." + key
+			existing, _ := s.git.Run(ctx, "", "config", "--get-all", k)
+			if strings.Contains(existing, spec) {
+				continue
+			}
+			if key == "push" && existing == "" {
+				// An explicit push refspec replaces the default; keep pushing
+				// the current branch as git does without one.
+				if _, err := s.git.Run(ctx, "", "config", "--add", k, "HEAD"); err != nil {
+					return nil, err
+				}
+			}
+			if _, err := s.git.Run(ctx, "", "config", "--add", k, spec); err != nil {
+				return nil, err
+			}
+		}
+		configured = append(configured, remote)
+	}
+	return configured, nil
+}
