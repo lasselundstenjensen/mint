@@ -54,17 +54,17 @@ func TestAppendAndRead(t *testing.T) {
 	ctx := context.Background()
 	s, g := newRepo(t)
 	r := opened(t)
-	if err := s.Append(ctx, r.PR, r); err != nil {
+	if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Append(ctx, r.PR, r); err == nil {
+	if err := s.Append(ctx, core.KindPR, r.PR, r); err == nil {
 		t.Fatal("opening the same PR twice must fail")
 	}
-	ids, err := s.List(ctx)
+	ids, err := s.List(ctx, core.KindPR)
 	if err != nil || len(ids) != 1 || ids[0] != r.PR {
 		t.Fatalf("list: %v %v", ids, err)
 	}
-	recs, err := s.Records(ctx, r.PR)
+	recs, err := s.Records(ctx, core.KindPR, r.PR)
 	if err != nil || len(recs) != 1 || recs[0].Opened.Title != "feat: x" {
 		t.Fatalf("records: %+v %v", recs, err)
 	}
@@ -82,7 +82,7 @@ func TestAppendAndRead(t *testing.T) {
 	if out, _ := g.Run(ctx, "", "status", "--porcelain"); out != "" {
 		t.Fatalf("working tree changed: %s", out)
 	}
-	if _, err := s.Records(ctx, "01ZZZZZZZZZZZZZZZZZZZZZZZZ"); !errors.Is(err, core.ErrNotFound) {
+	if _, err := s.Records(ctx, core.KindPR, "01ZZZZZZZZZZZZZZZZZZZZZZZZ"); !errors.Is(err, core.ErrNotFound) {
 		t.Fatalf("missing PR: %v", err)
 	}
 }
@@ -91,7 +91,7 @@ func TestConcurrentAppendsKeepEveryRecord(t *testing.T) { // R-PR-07, in one clo
 	ctx := context.Background()
 	s, g := newRepo(t)
 	r := opened(t)
-	if err := s.Append(ctx, r.PR, r); err != nil {
+	if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := core.Replay([]core.Record{r})
@@ -106,7 +106,7 @@ func TestConcurrentAppendsKeepEveryRecord(t *testing.T) { // R-PR-07, in one clo
 			id, _ := core.NewID(now)
 			rec, err := p.SubmitReview(id, now, core.Actor{Name: "Bob", Email: "bob@example.com", Kind: core.Human}, core.Comment, "c")
 			if err == nil {
-				err = s.Append(ctx, r.PR, rec)
+				err = s.Append(ctx, core.KindPR, r.PR, rec)
 			}
 			errs <- err
 		}()
@@ -118,7 +118,7 @@ func TestConcurrentAppendsKeepEveryRecord(t *testing.T) { // R-PR-07, in one clo
 			t.Fatal(err)
 		}
 	}
-	recs, _ := s.Records(ctx, r.PR)
+	recs, _ := s.Records(ctx, core.KindPR, r.PR)
 	if len(recs) != n+1 {
 		t.Fatalf("got %d records, want %d", len(recs), n+1)
 	}

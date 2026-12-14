@@ -5,19 +5,20 @@ import (
 	"errors"
 )
 
-// ErrNotFound is returned when a PR does not exist.
+// ErrNotFound is returned when a PR or issue does not exist.
 var ErrNotFound = errors.New("not found")
 
 // Store is the state backend contract (R-ARCH-01, R-ARCH-06). Every backend
 // implements it; the core and service API know nothing else about storage.
 type Store interface {
-	// Append adds records to a PR's history, creating the PR when the first
-	// record is RecordOpened. Records are never changed or removed.
-	Append(ctx context.Context, pr string, recs ...Record) error
-	// Records returns all records of a PR, or ErrNotFound.
-	Records(ctx context.Context, pr string) ([]Record, error)
-	// List returns the IDs of all PRs.
-	List(ctx context.Context) ([]string, error)
+	// Append adds records to an item's history, creating the item when the
+	// first record creates it (Record.Creates). Records are never changed or
+	// removed.
+	Append(ctx context.Context, kind Kind, id string, recs ...Record) error
+	// Records returns all records of an item, or ErrNotFound.
+	Records(ctx context.Context, kind Kind, id string) ([]Record, error)
+	// List returns the IDs of all items of a kind, oldest first.
+	List(ctx context.Context, kind Kind) ([]string, error)
 }
 
 // Repo answers questions about the code repository the PRs are about.

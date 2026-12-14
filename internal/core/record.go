@@ -14,7 +14,46 @@ const (
 	RecordOpened   RecordType = "pr.opened"
 	RecordRevised  RecordType = "pr.revised"
 	RecordReviewed RecordType = "review.submitted"
+
+	RecordIssueOpened     RecordType = "issue.opened"
+	RecordIssueEdited     RecordType = "issue.edited"
+	RecordIssueLabelled   RecordType = "issue.labelled"
+	RecordIssueUnlabelled RecordType = "issue.unlabelled"
+	RecordIssueAssigned   RecordType = "issue.assigned"
+	RecordIssueUnassigned RecordType = "issue.unassigned"
+	RecordIssueCommented  RecordType = "issue.commented"
+	RecordIssueClosed     RecordType = "issue.closed"
+	RecordIssueReopened   RecordType = "issue.reopened"
+	RecordIssueLinked     RecordType = "issue.linked"
 )
+
+// Kind is the kind of item a record belongs to. Each item is stored on its
+// own, e.g. refs/mint/<kind>/<id> in local mode (ADR 0002).
+type Kind string
+
+const (
+	KindPR    Kind = "pr"
+	KindIssue Kind = "issue"
+)
+
+// Kind returns the kind of item the record belongs to.
+func (r Record) Kind() Kind {
+	if r.Issue != "" {
+		return KindIssue
+	}
+	return KindPR
+}
+
+// Item returns the ID of the PR or issue the record belongs to.
+func (r Record) Item() string {
+	if r.Issue != "" {
+		return r.Issue
+	}
+	return r.PR
+}
+
+// Creates reports whether the record creates its item.
+func (r Record) Creates() bool { return r.Type == RecordOpened || r.Type == RecordIssueOpened }
 
 // Actor is a person or agent acting on mint (R-CORE-05).
 type Actor struct {
@@ -37,13 +76,27 @@ const (
 type Record struct {
 	Schema   int        `json:"schema"`
 	ID       string     `json:"id"`
-	PR       string     `json:"pr"`
+	PR       string     `json:"pr,omitempty"`
+	Issue    string     `json:"issue,omitempty"`
 	Type     RecordType `json:"type"`
 	At       time.Time  `json:"at"`
 	Actor    Actor      `json:"actor"`
 	Opened   *Opened    `json:"opened,omitempty"`
 	Revision *Revision  `json:"revision,omitempty"`
 	Review   *Review    `json:"review,omitempty"`
+
+	IssueOpened *IssueText `json:"issue_opened,omitempty"` // issue.opened
+	Edit        *IssueText `json:"edit,omitempty"`         // issue.edited: the new title and body
+	Label       string     `json:"label,omitempty"`        // issue.labelled, issue.unlabelled
+	Assignee    string     `json:"assignee,omitempty"`     // issue.assigned, issue.unassigned (email)
+	Comment     string     `json:"comment,omitempty"`      // issue.commented
+	Link        string     `json:"link,omitempty"`         // issue.linked: a PR ID
+}
+
+// IssueText is an issue's title and body (R-ISS-01).
+type IssueText struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
 }
 
 // Opened holds the fields set when a PR is opened (R-PR-01).

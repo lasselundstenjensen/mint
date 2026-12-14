@@ -130,6 +130,9 @@ func Open(id string, at time.Time, author Actor, o Opened, rev Revision) (Record
 	case rev.Head == rev.Base:
 		return Record{}, ruleErr("%s has no commits that are not on %s", o.SourceBranch, o.TargetBranch)
 	}
+	if err := CheckSameRepo(o.Title + "\n" + o.Description); err != nil {
+		return Record{}, err
+	}
 	rev.Number = 1
 	return Record{Schema: Schema, ID: id, PR: id, Type: RecordOpened, At: at, Actor: author, Opened: &o, Revision: &rev}, nil
 }
