@@ -1,0 +1,102 @@
+# CLAUDE.md
+
+Guidance for Claude (and other coding agents) working in this repository.
+
+## Project
+
+mint is a lightweight software factory anchored in git: issues, pull
+requests, reviews and a project board, kept either fully offline in the
+repository (local mode) or on GitHub (GitHub mode), chosen by a config file
+in the repo. The spec lives in `docs/spec/`:
+
+- `docs/spec/requirements.md`: requirements, with stable IDs (`R-...`).
+- `docs/spec/eval-rules.md`: eval rules (`E-...`) per component, each tagged
+  code check, LLM judge, or both.
+
+When you change behaviour, keep both files in step: cite the requirement IDs
+you implement, and add or update the eval rules that cover them.
+
+## Commits: Conventional Commits, always
+
+Every git commit in this project's repositories MUST follow
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
+This applies to people, agents and every commit mint lands (rebased or
+squash-rebased) alike.
+
+Format:
+
+```
+<type>(<optional scope>)!: <description>
+
+<optional body>
+
+<optional footer(s)>
+```
+
+- **type**, one of: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
+  `test`, `build`, `ci`, `chore`, `revert`.
+- **scope**: optional, lowercase, names the area touched (e.g. `pr`,
+  `review`, `merge`, `cli`, `agent`, `eval`, `spec`).
+- **description**: imperative mood, lowercase start, no trailing period,
+  at most 72 characters for the whole header.
+- **breaking changes**: add `!` after the type/scope and a
+  `BREAKING CHANGE: <what and how to migrate>` footer.
+- **footers**: git trailers such as `Refs:`, `Reviewed-by:`, `Mint-PR:`,
+  `Co-Authored-By:` go in the footer block, one per line.
+
+Examples:
+
+```
+feat(pr): add revision history on source branch push
+fix(merge): keep Reviewed-by trailers on squash-rebase
+docs(spec): outline requirements and eval rules
+refactor(review)!: store anchors as commit + path + line range
+
+BREAKING CHANGE: review schema 1 records must be migrated with `mint migrate`.
+```
+
+Do not commit with a non-conforming message, and do not use `--no-verify`
+to get around a commit-message hook.
+
+## Architecture decision records
+
+Any change that adds, removes or restructures mint's software architecture
+MUST include an architecture decision record (ADR) in the same PR (see
+R-ADR-01 to R-ADR-16). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
+Michael Nygard's format: a numbered title, then **Status**, **Context**,
+**Decision** and **Consequences**. Once accepted, an ADR is not edited
+except for its Status line; a changed decision gets a new ADR that
+supersedes the old one. Only architecture decisions get ADRs for now.
+
+Keep ADRs short and precise:
+
+- Write only what the decision needs: plain, to-the-point sentences or
+  bullets. No elaborate background, no mannered prose.
+- Add a diagram only when it is truly necessary to understand the
+  decision. Diagrams are always written in Mermaid (a fenced `mermaid`
+  block), never as images.
+
+Who decides (R-ADR-09 to R-ADR-16):
+
+- Only the orchestration agent (the top-ranked agent) may propose an ADR,
+  or propose to retire one.
+- An ADR, or its retirement, is approved only when two distinct architect
+  agents both approve it. No single agent can make the decision. Two
+  agreeing architects need no human, unless a critical area is touched;
+  if they disagree, a human decides.
+- These rules apply to every software project mint manages and builds, and
+  to mint itself. mint's own ADRs always stay in this repository's
+  `docs/adr/`; a managed project's ADRs stay in that project's repository.
+- mint's ADRs govern mint's codebase only. They do not apply to any project
+  mint manages; those are distinct projects with their own ADRs.
+- **Until mint's orchestration and architect agents exist**, a human
+  maintainer proposes and approves mint's ADRs (R-ADR-15). Coding agents,
+  including Claude, do not write an ADR on their own: draft one only when the
+  maintainer asks, and never mark one Accepted.
+
+## Working rules
+
+- Never rewrite history on shared branches (no force-push to `main` or to
+  mint record refs). Target branches only move fast-forward.
+- Never skip, delete or weaken tests or eval checks to make something pass.
+- Keep mint state readable with plain `git` (see R-CORE-03).
