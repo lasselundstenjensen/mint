@@ -141,10 +141,9 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 
 ## Stack rule
 
-No new language, tech stack or library without the maintainer's approval
-(CLAUDE.md). Approved: Go, `go.yaml.in/yaml/v3`. To confirm later: HTMX
-vendored into the binary (M6); LLM client for agents and judges (M8:
-plain `net/http` proposed, no SDK).
+No new language or tech stack without the maintainer's confirmation
+(CLAUDE.md); Go libraries are fine. Approved: Go, `go.yaml.in/yaml/v3`.
+To confirm later: HTMX vendored into the binary (M6).
 
 ## Cross-cutting questions
 

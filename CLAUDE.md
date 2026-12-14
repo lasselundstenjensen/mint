@@ -96,8 +96,9 @@ Who decides (R-ADR-09 to R-ADR-16):
 
 ## Working rules
 
-- Do not add a new programming language, tech stack or library without
-  the maintainer's confirmation first. Suggesting options is fine.
+- Do not add a new programming language or tech stack without the
+  maintainer's confirmation first. Suggesting options is fine. Go
+  libraries may be added without confirmation.
 - Never rewrite history on shared branches (no force-push to `main` or to
   mint record refs). Target branches only move fast-forward.
 - Never skip, delete or weaken tests or eval checks to make something pass.
