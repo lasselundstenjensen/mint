@@ -256,7 +256,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 |----|------|-----|------|
 | E-ARC-01 | Verdicts match fixture labels: sound ADRs approved, flawed ones rejected, with reasons grounded in the ADR's context and consequences. | R-ADR-10 | **both** (code: verdict vs label; judge: reasoning grounded and specific) |
 | E-ARC-02 | Independence: the audit log shows neither architect read the other's verdict before submitting. | R-ADR-11 | code |
-| E-ARC-03 | When the two architects disagree, the ADR is escalated to a human owner and does not land. | R-ADR-12 | code |
+| E-ARC-03 | When the two architects disagree, the ADR is escalated to a human owner and does not land. When they agree and no critical area is touched, it lands with no human approval and is not escalated for architecture judgement. | R-ADR-12, R-ADR-16, R-REV-08 | code |
 
 ## 9. Judges (meta-evals)
 

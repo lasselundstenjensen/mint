@@ -56,5 +56,6 @@ flowchart TD
   in that project (R-ADR-13). mint's ADRs never apply to a managed project,
   and agents working on one consult only its own ADRs (R-ADR-14).
 - After landing, only an ADR's Status line may change (R-ADR-04).
-- Whether humans can propose or approve ADRs directly is open
-  (requirements Q11).
+- Two agreeing architects need no human, unless the ADR touches a
+  configured critical area (R-ADR-16). Until the architect agents exist, a
+  human maintainer proposes and approves mint's own ADRs (R-ADR-15).

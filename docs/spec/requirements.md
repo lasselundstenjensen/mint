@@ -19,6 +19,8 @@ list at the end of `eval-rules.md`). E-HAR-01 enforces it.
 - One spec version for requirements and eval rules (this file jumps from
   v0.4 to v0.7 to match).
 - Eval column per requirement.
+- ADRs: two agreeing architect agents suffice, no human needed unless they
+  disagree or a critical area is touched (R-ADR-16).
 - ADR bootstrap rule (R-ADR-15): until the orchestration and architect
   agents exist, a human maintainer proposes and approves mint's ADRs.
 
@@ -181,7 +183,7 @@ or taste, is escalated to a human before the PR can pass review.
 | R-REV-05 | Agent reviews MUST be labelled as such and record the agent name, version, model and prompt/config hash. In GitHub mode this goes in a marked block in the review body **(guess)**. | yes |
 | R-REV-06 | *Retired in v0.3.* Signing is out of v1 (see §1). | no |
 | R-REV-07 | Human and agent reviews MUST use the same record format and workflow; a PR may have any mix of both. | yes |
-| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence is below a configured threshold; or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). | yes |
+| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence is below a configured threshold; or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). The architecture decision itself, once captured in an ADR, is not escalated under (d): two agreeing architect agents decide it (R-ADR-10, R-ADR-16). | yes |
 | R-REV-09 | An escalation MUST record: trigger (a–d above), the rule or path that fired, a specific question for the human, the agent's own assessment so far, and the human or group asked. | yes |
 | R-REV-10 | An escalated PR MUST NOT merge until a human from the requested group has reviewed the current revision and resolved the escalation. Agent approvals never resolve an escalation. | yes |
 | R-REV-11 | Critical areas (path globs, labels) and their expert owners (people or groups) MUST be configured in the committed policy file **(guess: CODEOWNERS-like section in `.mint/policy.toml`)**. | yes |
@@ -222,7 +224,7 @@ project mint manages, and mint has its own ADRs for its own codebase.
 No single agent can make an architecture decision: the orchestration agent
 proposes, and two architect agents must agree.
 
-Every rule in this section (R-ADR-01 to R-ADR-15) applies equally to every
+Every rule in this section (R-ADR-01 to R-ADR-16) applies equally to every
 software project mint manages and builds, and to mint itself. The ADRs
 themselves do not cross over: mint and each managed project are distinct
 projects with their own decisions (R-ADR-14).
@@ -240,10 +242,11 @@ projects with their own decisions (R-ADR-14).
 | R-ADR-09 | Only the orchestration agent MAY propose an ADR, or propose to retire one (status `deprecated` or `superseded by ADR-NNNN`). mint MUST reject an ADR or retirement proposed by any other agent. | yes |
 | R-ADR-10 | An ADR, or the retirement of one, MUST NOT be accepted until two distinct architect agents have each approved the current revision. Approvals from any other agent, or two approvals from the same architect, do not count. | yes |
 | R-ADR-11 | The two architect agents MUST review independently: neither sees the other's verdict before submitting its own **(guess)**. | yes |
-| R-ADR-12 | If the architect agents disagree, the ADR is escalated to a human expert owner (R-REV-08) **(guess)**. | yes |
+| R-ADR-12 | If the architect agents disagree, the ADR is escalated to a human expert owner (R-REV-08). | yes |
 | R-ADR-13 | Each project's ADRs live only in that project's repository. mint's own ADRs MUST always be kept in mint's codebase (`docs/adr/` in the mint repository), never in a managed project, and a managed project's ADRs never in mint. | yes |
 | R-ADR-14 | mint's ADRs govern only mint's own codebase. They MUST NOT apply to, be inherited by, or be enforced on any project mint manages; agents working on a managed project consult only that project's ADRs. Likewise, a managed project's ADRs never bind mint. | yes |
 | R-ADR-15 | **Bootstrap.** Until mint's orchestration agent and two architect agents exist and run, a human maintainer proposes and approves mint's own ADRs in their place. Coding agents MAY draft an ADR only when the maintainer asks, and never accept one. ADRs 0001 to 0003 were accepted under this rule. | no |
+| R-ADR-16 | When two architect agents approve an ADR or its retirement, no human approval is required. A human is involved only when the architects disagree (R-ADR-12) or the change touches a configured critical area (R-REV-08 a). | yes |
 
 ## 11. Policy
 
@@ -355,7 +358,6 @@ Agents are participants that act through the service API, like any front-end.
 - **Q10. Spotting architecture changes.** How does mint decide a PR is
   architectural: reviewer judgement only, path hints in policy, or an
   explicit label the author sets?
-- **Q11. Humans and ADRs.** May a human propose or approve an ADR directly,
-  or do humans only step in when architect agents disagree (R-ADR-12)?
-  Does the architecture judgement trigger (R-REV-08 d) still send every
-  ADR to a human, or do two agreeing architects suffice?
+- **Q11. Humans and ADRs.** *Settled 2026-12-14:* two agreeing architect
+  agents suffice; a human steps in only on disagreement or a critical area
+  (R-ADR-12, R-ADR-16). Bootstrap: R-ADR-15.

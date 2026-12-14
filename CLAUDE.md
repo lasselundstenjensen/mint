@@ -62,7 +62,7 @@ to get around a commit-message hook.
 
 Any change that adds, removes or restructures mint's software architecture
 MUST include an architecture decision record (ADR) in the same PR (see
-R-ADR-01 to R-ADR-15). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
+R-ADR-01 to R-ADR-16). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
 Michael Nygard's format: a numbered title, then **Status**, **Context**,
 **Decision** and **Consequences**. Once accepted, an ADR is not edited
 except for its Status line; a changed decision gets a new ADR that
@@ -76,12 +76,14 @@ Keep ADRs short and precise:
   decision. Diagrams are always written in Mermaid (a fenced `mermaid`
   block), never as images.
 
-Who decides (R-ADR-09 to R-ADR-15):
+Who decides (R-ADR-09 to R-ADR-16):
 
 - Only the orchestration agent (the top-ranked agent) may propose an ADR,
   or propose to retire one.
 - An ADR, or its retirement, is approved only when two distinct architect
-  agents both approve it. No single agent can make the decision.
+  agents both approve it. No single agent can make the decision. Two
+  agreeing architects need no human, unless a critical area is touched;
+  if they disagree, a human decides.
 - These rules apply to every software project mint manages and builds, and
   to mint itself. mint's own ADRs always stay in this repository's
   `docs/adr/`; a managed project's ADRs stay in that project's repository.
