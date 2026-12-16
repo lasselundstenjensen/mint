@@ -61,8 +61,9 @@ to get around a commit-message hook.
 ## Architecture decision records
 
 Any change that adds, removes or restructures mint's software architecture
-MUST include an architecture decision record (ADR) in the same PR (see
-R-ADR-01 to R-ADR-16). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
+MUST be backed by an architecture decision record (ADR), added in its own
+PR that holds nothing but that ADR (see R-ADR-01 to R-ADR-16, and "One ADR
+per PR" below). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
 Michael Nygard's format: a numbered title, then **Status**, **Context**,
 **Decision** and **Consequences**. Once accepted, an ADR is not edited
 except for its Status line; a changed decision gets a new ADR that
