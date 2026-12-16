@@ -105,6 +105,8 @@ Who decides (R-ADR-09 to R-ADR-16):
 - **Easy to understand and change.** Prefer plain, obvious code over clever
   code: clear names, small functions, no speculative abstractions. Leave
   the code easier to change than you found it.
+- **One ADR per PR, and nothing else.** Add ADRs one at a time. A PR that
+  adds an ADR contains only that ADR: no code, no other docs, no second ADR.
 
 ## Working rules
 
