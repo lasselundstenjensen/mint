@@ -94,6 +94,18 @@ Who decides (R-ADR-09 to R-ADR-16):
   including Claude, do not write an ADR on their own: draft one only when the
   maintainer asks, and never mark one Accepted.
 
+## How we build
+
+- **Small PRs.** One feature per PR, small enough to review in one sitting
+  and cheap to reject or change. Split a milestone into several such PRs;
+  each one has its own tests, cites its requirement and eval IDs, and keeps
+  CI green on its own.
+- **Test first.** Work with a TDD mindset: write or extend a failing test
+  that states the behaviour, then make it pass, then tidy up.
+- **Easy to understand and change.** Prefer plain, obvious code over clever
+  code: clear names, small functions, no speculative abstractions. Leave
+  the code easier to change than you found it.
+
 ## Working rules
 
 - Do not add a new programming language or tech stack without the
