@@ -8,6 +8,10 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/core"
 )
 
+// diffContext is the number of unchanged lines shown around each change.
+// Reviewers can comment on these lines too, as on GitHub.
+const diffContext = 3
+
 // ActOnPR closes, reopens, readies or drafts a PR (R-PR-03). action is one
 // of close, reopen, ready or draft; core.Transitions lists where each is
 // allowed.
@@ -85,7 +89,7 @@ func (s *Service) Interdiff(ctx context.Context, pr string, from, to int) (*Diff
 }
 
 func (s *Service) diff(ctx context.Context, pr string, fromRev, toRev int, from, to string) (*Diff, error) {
-	patch, err := s.repo.Diff(ctx, from, to, 3)
+	patch, err := s.repo.Diff(ctx, from, to, diffContext)
 	if err != nil {
 		return nil, fmt.Errorf("diff %s..%s: %w: fetch the PR's branches so both commits are present", from, to, err)
 	}
