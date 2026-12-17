@@ -302,3 +302,64 @@ func (s *Store) Init(ctx context.Context) ([]string, error) {
 	}
 	return configured, nil
 }
+
+// Diff implements core.Repo.
+func (s *Store) Diff(ctx context.Context, from, to string, context int) (string, error) {
+	return s.git.RunRaw(ctx, nil, "", "diff", "--no-color", "--no-ext-diff", "--find-renames",
+		"--src-prefix=a/", "--dst-prefix=b/", fmt.Sprintf("-U%d", context), from, to, "--")
+}
+
+// DiffFiles implements core.Repo.
+func (s *Store) DiffFiles(ctx context.Context, from, to string) ([]core.FileChange, error) {
+	status, err := s.git.RunRaw(ctx, nil, "", "diff", "--no-ext-diff", "--find-renames", "--name-status", "-z", from, to, "--")
+	if err != nil {
+		return nil, err
+	}
+	nums, err := s.git.RunRaw(ctx, nil, "", "diff", "--no-ext-diff", "--find-renames", "--numstat", "-z", from, to, "--")
+	if err != nil {
+		return nil, err
+	}
+	var out []core.FileChange
+	f := strings.Split(strings.TrimSuffix(status, "\x00"), "\x00")
+	for i := 0; i < len(f) && f[i] != ""; {
+		c := core.FileChange{}
+		code := f[i]
+		switch code[0] {
+		case 'R', 'C':
+			c.Status, c.OldPath, c.Path = "renamed", f[i+1], f[i+2]
+			i += 3
+		default:
+			c.Path = f[i+1]
+			c.Status = map[byte]string{'A': "added", 'D': "deleted", 'M': "modified", 'T': "modified"}[code[0]]
+			if c.Status == "" {
+				c.Status = "modified"
+			}
+			i += 2
+		}
+		out = append(out, c)
+	}
+	// numstat -z: "add\tdel\tpath\0", or "add\tdel\t\0old\0new\0" for renames.
+	n := strings.Split(strings.TrimSuffix(nums, "\x00"), "\x00")
+	for i, k := 0, 0; i < len(n) && k < len(out); k++ {
+		parts := strings.SplitN(n[i], "\t", 3)
+		if len(parts) < 3 {
+			return nil, fmt.Errorf("unexpected numstat output %q", n[i])
+		}
+		out[k].Additions, out[k].Deletions = count(parts[0]), count(parts[1])
+		if parts[2] == "" {
+			i += 3
+		} else {
+			i++
+		}
+	}
+	return out, nil
+}
+
+func count(s string) int {
+	if s == "-" {
+		return -1
+	}
+	var n int
+	fmt.Sscanf(s, "%d", &n)
+	return n
+}

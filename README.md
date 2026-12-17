@@ -9,10 +9,12 @@ for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
 ## Status
 
-Milestones M1 and M2 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
+Milestones M1 to M3 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
 `.mint/` and the record refspecs. Issues work end to end (`mint add`,
-`mint label`, `mint status`, M2). The service API (local backend) opens
-PRs, records revisions and reviews them; the CLI front-ends for that come
+`mint label`, `mint status`, M2). The service API (local backend) opens,
+revises, reviews (with line comments), closes and reopens PRs, shows
+diffs and interdiffs, and syncs records between clones (M3); the
+front-ends for that come
 with the review UI (M6) and the factory (M7). Landing, policy, the GitHub
 backend and agents are not built yet.
 
@@ -103,7 +105,13 @@ mapping is in [`docs/architecture/github-mapping.md`](docs/architecture/github-m
 ```
 
 PR record types: `pr.opened` (with `opened` and `revision`), `pr.revised`
-(with `revision`) and `review.submitted` (with `review`). Issue records
+(with `revision`), `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted`,
+`review.submitted` (with `review`, optionally with line `comments`) and
+`review.amended` (with `amend`).
+
+When two clones changed the same item, plain `git fetch` reports the mint
+ref as rejected (non-fast-forward). `Service.Sync` merges them: every
+record is its own file, so the merge commit holds the union of both sides. Issue records
 carry `issue` instead of `pr`: `issue.opened`, `issue.edited`,
 `issue.labelled`, `issue.unlabelled`, `issue.assigned`, `issue.unassigned`,
 `issue.commented`, `issue.closed`, `issue.reopened` and `issue.linked`.

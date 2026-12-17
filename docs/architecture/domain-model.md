@@ -30,6 +30,13 @@ classDiagram
         SHA Head
         Verdict Verdict
         string Body
+        bool Retracted
+    }
+    class LineComment {
+        string Path
+        int StartLine
+        int EndLine
+        string Body
     }
     class Actor {
         string Name
@@ -62,7 +69,12 @@ classDiagram
         <<enumeration>>
         pr.opened
         pr.revised
+        pr.closed
+        pr.reopened
+        pr.ready
+        pr.drafted
         review.submitted
+        review.amended
         issue.opened
         issue.edited
         issue.labelled
@@ -100,6 +112,7 @@ classDiagram
     PR --> Actor : author
     Review --> Actor : reviewer
     Review --> Revision : reviews exactly one
+    Review "1" *-- "0..*" LineComment : anchored to Head
     Record --> Actor : actor
     Record --> RecordType
     PR --> State
@@ -124,10 +137,44 @@ classDiagram
   PR shows it by looking up the issues that link to it.
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
-- **State** comes from the reviews of the current revision only: any
-  reviewer's latest `request-changes` gives `changes-requested`, otherwise any
-  `approve` gives `approved`, otherwise `open`. A draft stays `draft`.
-  `merged` and `closed` are defined but not reachable yet.
+- **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
+  from the reviews of the current revision only, leaving out retracted
+  ones: any reviewer's latest `request-changes` gives `changes-requested`,
+  otherwise any `approve` gives `approved`, otherwise `open`. `merged` is
+  reached only by landing (M5).
+- `review.amended` edits a review's body or retracts it; the original
+  record stays (R-REV-04). Only the reviewer can amend.
+- A `LineComment` points to lines of the new file at the reviewed head,
+  inside the revision's diff. On a later revision the API follows those
+  lines through the diff; if they changed, the comment is outdated
+  (R-REV-02).
+
+## PR state transitions
+
+```mermaid
+stateDiagram-v2
+    [*] --> open : pr.opened
+    [*] --> draft : pr.opened (draft)
+    draft --> open : ready
+    open --> draft : draft
+    approved --> draft : draft
+    changes_requested --> draft : draft
+    open --> approved : approve
+    open --> changes_requested : request-changes
+    approved --> changes_requested : request-changes
+    changes_requested --> approved : approve / retract
+    approved --> open : new revision
+    changes_requested --> open : new revision
+    draft --> closed : close
+    open --> closed : close
+    approved --> closed : close
+    changes_requested --> closed : close
+    closed --> open : reopen
+    approved --> merged : landing (M5)
+```
+
+`core.Transitions` holds the allowed actions per state; everything else is
+rejected (E-PR-01).
 
 ## Config (`.mint/`)
 
@@ -174,9 +221,13 @@ factory (M7).
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened` | title set; source and target differ; source has commits not on target |
-| `Service.ListPRs`, `Service.GetPR` | none | |
+| `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated |
+| `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
+| `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
+| `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
+| `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
-| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval; drafts not approvable; body required for `request-changes` and `escalate` |
+| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval; drafts not approvable; body or line comments required for `request-changes` and `escalate`; line comments inside the revision's diff |
 
 ## Layers
 

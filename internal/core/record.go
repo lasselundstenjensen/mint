@@ -14,6 +14,11 @@ const (
 	RecordOpened   RecordType = "pr.opened"
 	RecordRevised  RecordType = "pr.revised"
 	RecordReviewed RecordType = "review.submitted"
+	RecordAmended  RecordType = "review.amended"
+	RecordClosed   RecordType = "pr.closed"
+	RecordReopened RecordType = "pr.reopened"
+	RecordReady    RecordType = "pr.ready"
+	RecordDrafted  RecordType = "pr.drafted"
 
 	RecordIssueOpened     RecordType = "issue.opened"
 	RecordIssueEdited     RecordType = "issue.edited"
@@ -84,6 +89,7 @@ type Record struct {
 	Opened   *Opened    `json:"opened,omitempty"`
 	Revision *Revision  `json:"revision,omitempty"`
 	Review   *Review    `json:"review,omitempty"`
+	Amend    *Amend     `json:"amend,omitempty"` // review.amended
 
 	IssueOpened *IssueText `json:"issue_opened,omitempty"` // issue.opened
 	Edit        *IssueText `json:"edit,omitempty"`         // issue.edited: the new title and body
@@ -125,11 +131,30 @@ const (
 	Escalate       Verdict = "escalate"
 )
 
-// Review is one review of one revision (R-REV-01). Anchored comments
-// (R-REV-02) and escalation details (R-REV-09) are not modelled yet.
+// Review is one review of one revision (R-REV-01), with comments anchored
+// to lines of that revision (R-REV-02).
 type Review struct {
-	Revision int     `json:"revision"`
-	Head     string  `json:"head"`
-	Verdict  Verdict `json:"verdict"`
-	Body     string  `json:"body"`
+	Revision int           `json:"revision"`
+	Head     string        `json:"head"`
+	Verdict  Verdict       `json:"verdict"`
+	Body     string        `json:"body"`
+	Comments []LineComment `json:"comments,omitempty"`
+}
+
+// LineComment is a review comment anchored to a line range of a file at the
+// reviewed head commit (R-REV-02). Lines count from 1 in the new version of
+// the file and must lie in the revision's diff.
+type LineComment struct {
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+	Body      string `json:"body"`
+}
+
+// Amend changes or retracts an earlier review by its reviewer (R-REV-04).
+// The earlier record is never changed.
+type Amend struct {
+	Review    string `json:"review"`              // ID of the review.submitted record
+	Body      string `json:"body,omitempty"`      // the new body, when not retracted
+	Retracted bool   `json:"retracted,omitempty"` // the review's verdict no longer counts
 }

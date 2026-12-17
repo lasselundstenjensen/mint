@@ -31,4 +31,40 @@ type Repo interface {
 	CurrentBranch(ctx context.Context) (string, error)
 	// Identity returns the configured user.
 	Identity(ctx context.Context) (name, email string, err error)
+	// Diff returns the unified diff from one commit to another with the
+	// given lines of context, exactly as git diff prints it (R-PR-05).
+	Diff(ctx context.Context, from, to string, context int) (string, error)
+	// DiffFiles lists the files changed from one commit to another.
+	DiffFiles(ctx context.Context, from, to string) ([]FileChange, error)
 }
+
+// FileChange is one changed file in a diff.
+type FileChange struct {
+	Path      string // the new path; the old one for a deletion
+	OldPath   string // set for renames
+	Status    string // added, modified, deleted or renamed
+	Additions int    // -1 for binary files
+	Deletions int    // -1 for binary files
+}
+
+// Syncer is implemented by backends whose records live in clones that must
+// be synced, such as the local backend (R-PR-07).
+type Syncer interface {
+	// Sync fetches the remote's records, merges diverged items by taking
+	// the union of their records, and pushes the result.
+	Sync(ctx context.Context, remote string) (*SyncResult, error)
+}
+
+// SyncResult reports what a sync did.
+type SyncResult struct {
+	Remote    string
+	Fetched   int      // items on the remote
+	Created   []string // items new to this clone, as kind/id
+	Forwarded []string // items fast-forwarded
+	Merged    []string // diverged items merged by union of records
+	Conflicts []string // items not merged: the same record differs
+	Pushed    bool
+}
+
+// ErrConflict is wrapped when a sync finds records that cannot be merged.
+var ErrConflict = errors.New("conflict")
