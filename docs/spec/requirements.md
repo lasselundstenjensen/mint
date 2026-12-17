@@ -1,4 +1,4 @@
-# mint: requirements outline (spec v0.8)
+# mint: requirements outline (spec v0.9)
 
 Status: **draft for review**. Items marked **(guess)** are assumptions made
 to get a first version on paper; confirm or change them before building.
@@ -13,6 +13,11 @@ The requirements and [`eval-rules.md`](eval-rules.md) share one spec version.
 The **Eval** column marks whether a requirement must be covered by at least
 one eval rule (`yes`) or is not evaluated (`no`, with the reason in the
 list at the end of `eval-rules.md`). E-HAR-01 enforces it.
+
+### Changes in v0.9
+
+- R-ADR-01: an ADR lands in its own PR that holds only that ADR, one ADR
+  per PR, before the architecture change it backs. R-ADR-07 follows.
 
 ### Changes in v0.8
 
@@ -256,13 +261,13 @@ projects with their own decisions (R-ADR-14).
 
 | ID | Requirement | Eval |
 |----|-------------|------|
-| R-ADR-01 | A PR that adds, removes or restructures the project's software architecture MUST include an ADR in the same PR, proposed by the orchestration agent (R-ADR-09). The PR links the ADR, and the ADR names the PR. | yes |
+| R-ADR-01 | A change that adds, removes or restructures the project's software architecture MUST be backed by an ADR, proposed by the orchestration agent (R-ADR-09). The ADR lands first, in its own PR that adds exactly one ADR and changes nothing else. The architecture-changing PR links the accepted ADR. | yes |
 | R-ADR-02 | ADRs MUST use Nygard's format: a numbered title, and the sections **Status**, **Context**, **Decision** and **Consequences**. Status is one of `proposed`, `accepted`, `deprecated`, `superseded by ADR-NNNN`. | yes |
 | R-ADR-03 | ADRs live in `docs/adr/NNNN-kebab-title.md` **(guess: path)**, numbered sequentially; numbers are never reused. | yes |
 | R-ADR-04 | An ADR is `proposed` while its PR is open and becomes `accepted` when the PR lands with the approvals of R-ADR-10. After that its content is immutable: only the Status line may change, to `deprecated` or `superseded by ADR-NNNN`. A changed decision gets a new ADR that supersedes the old one. | yes |
 | R-ADR-05 | Because PRs are opened offline in parallel, the final ADR number is assigned by the merge queue at landing **(guess)**; the PR uses a placeholder until then. | yes |
 | R-ADR-06 | Only architecture decisions are tracked as ADRs for now. Other decisions do not require one. | yes |
-| R-ADR-07 | Reviewers, human or agent, MUST request changes on an architecture-changing PR without an ADR. Policy MAY add path hints that mark a PR as likely architectural **(guess)**. | yes |
+| R-ADR-07 | Reviewers, human or agent, MUST request changes on an architecture-changing PR that does not link an accepted ADR, and on an ADR PR that holds anything besides its one ADR. Policy MAY add path hints that mark a PR as likely architectural **(guess)**. | yes |
 | R-ADR-08 | ADRs MUST be short and to the point, with no elaborate detail or embellished prose. A diagram is allowed only when necessary, and diagrams are always Mermaid code blocks, never images. | yes |
 | R-ADR-09 | Only the orchestration agent MAY propose an ADR, or propose to retire one (status `deprecated` or `superseded by ADR-NNNN`). mint MUST reject an ADR or retirement proposed by any other agent. | yes |
 | R-ADR-10 | An ADR, or the retirement of one, MUST NOT be accepted until two distinct architect agents have each approved the current revision. Approvals from any other agent, or two approvals from the same architect, do not count. | yes |
