@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
+	"github.com/rs/zerolog"
 )
 
 const usage = `mint: a software factory anchored in git
@@ -37,7 +39,13 @@ var Commands = []string{"init", "add", "label", "run", "status", "review"}
 var planned = map[string]string{"run": "M7", "review": "M6"}
 
 func main() {
-	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	log, err := newLogger(os.Getenv("MINT_LOG"), os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mint:", err)
+		os.Exit(2)
+	}
+	ctx := log.WithContext(context.Background())
+	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
 // common holds flags every command accepts.
@@ -56,11 +64,17 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		fmt.Fprint(stdout, usage)
 		return 0
 	}
+	log := zerolog.Ctx(ctx).With().Str("command", args[0]).Logger()
+	log.Info().Strs("args", args[1:]).Msg("command started")
+	start := time.Now()
 	var c common
-	err := dispatch(ctx, args, &c, stdin, stdout)
+	err := dispatch(log.WithContext(ctx), args, &c, stdin, stdout)
+	code := exitCode(err)
 	if err == nil {
-		return 0
+		log.Info().Int("exit", code).Dur("duration", time.Since(start)).Msg("command finished")
+		return code
 	}
+	log.Warn().Err(err).Int("exit", code).Dur("duration", time.Since(start)).Msg("command failed")
 	if c.json {
 		kind := "error"
 		switch {
@@ -79,7 +93,15 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	} else {
 		fmt.Fprintln(stderr, "mint:", err)
 	}
-	if errors.Is(err, flag.ErrHelp) || errors.Is(err, errUsage) {
+	return code
+}
+
+// exitCode is 0 on success, 2 for usage errors and 1 for other failures.
+func exitCode(err error) int {
+	switch {
+	case err == nil:
+		return 0
+	case errors.Is(err, flag.ErrHelp), errors.Is(err, errUsage):
 		return 2
 	}
 	return 1
