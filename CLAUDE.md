@@ -97,8 +97,9 @@ Who decides (R-ADR-09 to R-ADR-16):
 
 ## How we build
 
-- **Small PRs.** One feature per PR, small enough to review in one sitting
-  and cheap to reject or change. Split a milestone into several such PRs;
+- **Small PRs.** One feature per PR, touching only as much code and as many
+  files as can be reviewed in 5 to 10 minutes, and cheap to reject or
+  change. Split a milestone into several such PRs;
   each one has its own tests, cites its requirement and eval IDs, and keeps
   CI green on its own.
 - **Test first.** Work with a TDD mindset: write or extend a failing test
@@ -108,6 +109,9 @@ Who decides (R-ADR-09 to R-ADR-16):
   the code easier to change than you found it.
 - **One ADR per PR, and nothing else.** Add ADRs one at a time. A PR that
   adds an ADR contains only that ADR: no code, no other docs, no second ADR.
+- **Constructive reviews, no style opinions.** Whenever mint reviews its own
+  PRs (for example with reviewer agents), a review gives constructive
+  feedback on what the change does. It holds no opinions on style.
 
 ## Working rules
 
