@@ -36,15 +36,18 @@ record types in `internal/core` and `schema/record.schema.json`.
 | `review.submitted`, verdict `request-changes` | revision, head, body | PR review, `event: REQUEST_CHANGES`, `commit_id: head` | |
 | `review.submitted`, verdict `comment` | revision, head, body | PR review, `event: COMMENT`, `commit_id: head` | |
 | `review.submitted`, verdict `escalate` | revision, head, body | PR review, `event: COMMENT`, with marker `<!-- mint:verdict=escalate -->`, plus a review request to the owner and the label `mint:escalated` | GitHub has no escalate verdict (R-REV-12). Escalation details come in M4. |
+| `issue.opened` | title, body | Issue: `title`, `body` | New issues carry no labels. |
+| `issue.edited` | new title and body | Issue edit (`PATCH title, body`); timeline `renamed` event | GitHub keeps only the latest body; mint reads it as the latest edit. |
+| `issue.labelled`, `issue.unlabelled` | label | Issue label added or removed; timeline `labeled`, `unlabeled` | Labels come from `.mint/labels.yaml` and are created on GitHub when missing. |
+| `issue.assigned`, `issue.unassigned` | assignee email | Issue assignee added or removed | GitHub assigns logins: mint maps email to login through the commit author of the login, or asks for a login. |
+| `issue.commented` | comment | Issue comment | |
+| `issue.closed`, `issue.reopened` | none | Issue `state: closed` / `open` | |
+| `issue.linked` | PR ID | A line `Refs #<issue>` in the PR body (GitHub shows the link on both sides) | `Closes #<issue>` is used once landing exists (M5). |
 
 Planned record types, mapped now so their formats fit both backends:
 
 | Record (local) | Milestone | GitHub object |
 |----------------|-----------|---------------|
-| `issue.opened` (title, body) | M2 | Issue: `title`, `body` |
-| `issue.labelled`, `issue.unlabelled` | M2 | Issue labels (add or remove one label). Labels come from `.mint/labels.yaml` and are created on GitHub when missing. |
-| `issue.closed`, `issue.reopened` | M2 | Issue `state` and `state_reason` |
-| `issue.commented` | M2 | Issue comment |
 | `pr.closed` | M3 | Pull request `state: closed` without merge |
 | `review.comment` anchored to commit, path and line range | M3 | PR review comment: `commit_id`, `path`, `line`, `start_line`, `side: RIGHT`; outdated comments match GitHub's `position: null` |
 | `pr.landed` | M5 | mint lands by pushing the target fast-forward; GitHub marks the PR merged (R-MRG-11) |

@@ -9,11 +9,12 @@ for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
 ## Status
 
-Milestone M1 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
-`.mint/` and the record refspecs. The service API (local backend) opens
+Milestones M1 and M2 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
+`.mint/` and the record refspecs. Issues work end to end (`mint add`,
+`mint label`, `mint status`, M2). The service API (local backend) opens
 PRs, records revisions and reviews them; the CLI front-ends for that come
-with the review UI (M6) and the factory (M7). Issues, labels, landing,
-policy, the GitHub backend and agents are not built yet.
+with the review UI (M6) and the factory (M7). Landing, policy, the GitHub
+backend and agents are not built yet.
 
 ## Build and test
 
@@ -42,10 +43,11 @@ job summary.
 
 ```sh
 mint init      # set up or migrate .mint/ and fetch/push refs/mint/*
-mint add       # add an issue (M2)
-mint label     # list or change issue labels (M2)
+mint add "TITLE" [-f FILE]     # add an issue; body from FILE or stdin
+mint label                     # open issues with their labels, and label options
+mint label ID LABEL [--remove] # add or remove one label (from .mint/labels.yaml)
 mint run       # run the factory on issues (M7)
-mint status    # counts of issues and PRs (M2)
+mint status    # counts of issues and PRs
 mint review    # open the review UI (M6)
 ```
 
@@ -69,7 +71,8 @@ drawn in [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md
 
 ## How records are stored
 
-Each PR is a ref, `refs/mint/pr/<id>` (ADR 0002), pointing at an
+Each PR is a ref, `refs/mint/pr/<id>`, and each issue
+`refs/mint/issue/<id>` (ADR 0002), pointing at an
 append-only chain of commits. Every commit adds one JSON file,
 `records/<record-id>.json`, and never changes an existing one. IDs are
 ULIDs, so records sort by creation time and clones never collide. A PR's
@@ -99,5 +102,8 @@ mapping is in [`docs/architecture/github-mapping.md`](docs/architecture/github-m
 }
 ```
 
-Types so far: `pr.opened` (with `opened` and `revision`), `pr.revised`
-(with `revision`) and `review.submitted` (with `review`).
+PR record types: `pr.opened` (with `opened` and `revision`), `pr.revised`
+(with `revision`) and `review.submitted` (with `review`). Issue records
+carry `issue` instead of `pr`: `issue.opened`, `issue.edited`,
+`issue.labelled`, `issue.unlabelled`, `issue.assigned`, `issue.unassigned`,
+`issue.commented`, `issue.closed`, `issue.reopened` and `issue.linked`.

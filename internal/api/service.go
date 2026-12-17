@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -86,7 +85,7 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, id, rec); err != nil {
+	if err := s.store.Append(ctx, core.KindPR, id, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, id)
@@ -95,7 +94,7 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 // ListPRs returns all PRs, newest first. Filtering and search come later
 // (R-ARCH-04).
 func (s *Service) ListPRs(ctx context.Context, state string) ([]PRSummary, error) {
-	ids, err := s.store.List(ctx)
+	ids, err := s.store.List(ctx, core.KindPR)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +123,11 @@ func (s *Service) GetPR(ctx context.Context, id string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	return detail(p), nil
+	out := detail(p)
+	if out.Issues, err = s.linkedIssues(ctx, p.ID); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // UpdatePR records the source branch's current head as a new revision
@@ -163,7 +166,7 @@ func (s *Service) UpdatePR(ctx context.Context, id, agent string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, full, rec); err != nil {
+	if err := s.store.Append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)
@@ -197,14 +200,14 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, full, rec); err != nil {
+	if err := s.store.Append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)
 }
 
 func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
-	recs, err := s.store.Records(ctx, id)
+	recs, err := s.store.Records(ctx, core.KindPR, id)
 	if err != nil {
 		return nil, err
 	}
@@ -212,11 +215,18 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 }
 
 func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) {
-	p := strings.ToUpper(prefix)
+	return s.resolve(ctx, core.KindPR, prefix)
+}
+
+// resolve finds the full ID of a PR or issue from the full ID or any
+// unique prefix or suffix of it.
+func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (string, error) {
+	name := map[core.Kind]string{core.KindPR: "PR", core.KindIssue: "issue"}[kind]
+	p := strings.ToUpper(strings.TrimPrefix(prefix, "#"))
 	if p == "" {
-		return "", errors.New("no PR id given: give a PR id")
+		return "", fmt.Errorf("no %s id given: give the id or its last 8 characters", name)
 	}
-	ids, err := s.store.List(ctx)
+	ids, err := s.store.List(ctx, kind)
 	if err != nil {
 		return "", err
 	}
@@ -228,11 +238,11 @@ func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) 
 	}
 	switch len(match) {
 	case 0:
-		return "", fmt.Errorf("PR %s: %w: list PRs to see their ids", prefix, core.ErrNotFound)
+		return "", fmt.Errorf("%s %s: %w: list them to see their ids", name, prefix, core.ErrNotFound)
 	case 1:
 		return match[0], nil
 	}
-	return "", fmt.Errorf("PR id %q matches %d PRs: give more characters", prefix, len(match))
+	return "", fmt.Errorf("%s id %q matches %d %ss: give more characters", name, prefix, len(match), name)
 }
 
 // ShortID is the last 8 characters of an ID, its random part.
@@ -249,7 +259,7 @@ func summary(p *core.PR) PRSummary {
 }
 
 func detail(p *core.PR) *PR {
-	out := &PR{PRSummary: summary(p), Description: p.Description,
+	out := &PR{PRSummary: summary(p), Description: p.Description, Issues: []string{},
 		Revisions: []Revision{}, Reviews: []Review{}, Timeline: []TimelineEvent{}}
 	for _, r := range p.Revisions {
 		out.Revisions = append(out.Revisions, Revision{Number: r.Number, Base: r.Base, Head: r.Head})

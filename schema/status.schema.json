@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/status.schema.json",
+  "title": "mint status --json",
+  "type": "object",
+  "required": [
+    "issues",
+    "prs",
+    "factory"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "issues": {
+      "type": "object",
+      "required": [
+        "open",
+        "in_progress",
+        "done"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "open": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_progress": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "prs": {
+      "type": "object",
+      "required": [
+        "open",
+        "awaiting_human_review",
+        "merged"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "open": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awaiting_human_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "merged": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "factory": {
+      "type": "object",
+      "required": [
+        "running",
+        "issues"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "running": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

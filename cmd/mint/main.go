@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
 )
@@ -19,8 +21,8 @@ const usage = `mint: a software factory anchored in git
 
 Usage:
   mint init      set up or migrate .mint/ and the refs/mint/* refspecs
-  mint add       add an issue
-  mint label     list or change issue labels
+  mint add       add an issue: mint add "TITLE" [-f FILE] (body from FILE or stdin)
+  mint label     list open issues and label options; mint label ID LABEL [--remove]
   mint run       run the factory on issues
   mint status    show counts of issues and PRs
   mint review    open the review UI
@@ -32,10 +34,10 @@ Flags (after the command): --json, -C DIR
 var Commands = []string{"init", "add", "label", "run", "status", "review"}
 
 // planned names the milestone that builds each command not built yet.
-var planned = map[string]string{"add": "M2", "label": "M2", "status": "M2", "run": "M7", "review": "M6"}
+var planned = map[string]string{"run": "M7", "review": "M6"}
 
 func main() {
-	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
 // common holds flags every command accepts.
@@ -49,13 +51,13 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.dir, "C", ".", "run as if started in this directory")
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprint(stdout, usage)
 		return 0
 	}
 	var c common
-	err := dispatch(ctx, args, &c, stdout)
+	err := dispatch(ctx, args, &c, stdin, stdout)
 	if err == nil {
 		return 0
 	}
@@ -108,18 +110,24 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-func dispatch(ctx context.Context, args []string, c *common, out io.Writer) error {
+func dispatch(ctx context.Context, args []string, c *common, stdin io.Reader, out io.Writer) error {
 	cmd, rest := args[0], args[1:]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	c.register(fs)
-	// Every v1 command takes only the common flags so far.
+	var file string
+	var remove bool
+	switch cmd {
+	case "add":
+		fs.StringVar(&file, "f", "", "read the issue body from this file")
+	case "label":
+		fs.BoolVar(&remove, "remove", false, "remove the label instead of adding it")
+	}
 	pos, err := parse(fs, rest)
 	if err != nil {
 		return err
 	}
 
-	switch cmd {
-	case "init":
+	if cmd == "init" {
 		if len(pos) > 0 {
 			return usageErr("mint init takes no arguments")
 		}
@@ -128,16 +136,131 @@ func dispatch(ctx context.Context, args []string, c *common, out io.Writer) erro
 			return err
 		}
 		return emit(out, c, res, func(w io.Writer) { printInit(w, res) })
+	}
+	if !slices.Contains(Commands, cmd) {
+		return usageErr("unknown command %q: use one of %s", cmd, strings.Join(Commands, ", "))
+	}
+	// Every command checks the layout and config first (R-NF-05).
+	svc, err := api.Open(ctx, c.dir)
+	if err != nil {
+		return err
+	}
 
-	case "add", "label", "run", "status", "review":
-		// Every command checks the layout and config first (R-NF-05).
-		if _, err := api.Open(ctx, c.dir); err != nil {
+	switch cmd {
+	case "add":
+		if len(pos) != 1 {
+			return usageErr(`mint add needs one title: mint add "TITLE" [-f FILE]`)
+		}
+		body, err := readBody(file, stdin)
+		if err != nil {
 			return err
 		}
-		return fmt.Errorf("%w: mint %s is planned for milestone %s (see docs/plan.md); use a released mint that has it",
-			errNotBuilt, cmd, planned[cmd])
+		is, err := svc.AddIssue(ctx, api.AddIssueInput{Title: pos[0], Body: body})
+		if err != nil {
+			return err
+		}
+		return emit(out, c, is, func(w io.Writer) {
+			fmt.Fprintf(w, "Added issue %s: %s\nLabel it for the factory with: mint label %s factory\n",
+				api.ShortID(is.ID), is.Title, api.ShortID(is.ID))
+		})
+
+	case "label":
+		switch len(pos) {
+		case 0:
+			if remove {
+				return usageErr("--remove needs an issue and a label: mint label ID LABEL --remove")
+			}
+			v, err := svc.LabelView(ctx)
+			if err != nil {
+				return err
+			}
+			return emit(out, c, v, func(w io.Writer) { printLabels(w, v) })
+		case 2:
+			is, err := svc.SetLabel(ctx, pos[0], pos[1], !remove, "")
+			if err != nil {
+				return err
+			}
+			verb := "Added"
+			if remove {
+				verb = "Removed"
+			}
+			return emit(out, c, is, func(w io.Writer) {
+				fmt.Fprintf(w, "%s label %s on issue %s. Labels now: %s\n", verb, pos[1], api.ShortID(is.ID), labelList(is.Labels))
+			})
+		}
+		return usageErr("mint label takes no arguments, or an issue and a label: mint label ID LABEL [--remove]")
+
+	case "status":
+		if len(pos) > 0 {
+			return usageErr("mint status takes no arguments")
+		}
+		st, err := svc.Status(ctx)
+		if err != nil {
+			return err
+		}
+		return emit(out, c, st, func(w io.Writer) { printStatus(w, st) })
 	}
-	return usageErr("unknown command %q: use one of %s", cmd, strings.Join(Commands, ", "))
+	return fmt.Errorf("%w: mint %s is planned for milestone %s (see docs/plan.md); use a released mint that has it",
+		errNotBuilt, cmd, planned[cmd])
+}
+
+// readBody reads an issue body from file, or from stdin when no file is
+// given and stdin is not a terminal.
+func readBody(file string, stdin io.Reader) (string, error) {
+	if file != "" {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return "", fmt.Errorf("cannot read the issue body: %v: check the path given with -f", err)
+		}
+		return string(b), nil
+	}
+	if f, ok := stdin.(*os.File); ok {
+		if fi, err := f.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+			return "", nil // a terminal: no body
+		}
+	}
+	if stdin == nil {
+		return "", nil
+	}
+	b, err := io.ReadAll(stdin)
+	if err != nil {
+		return "", fmt.Errorf("cannot read the issue body from stdin: %v: use -f FILE instead", err)
+	}
+	return string(b), nil
+}
+
+func labelList(labels []string) string {
+	if len(labels) == 0 {
+		return "(none)"
+	}
+	return strings.Join(labels, ", ")
+}
+
+func printLabels(w io.Writer, v *api.LabelView) {
+	if len(v.Issues) == 0 {
+		fmt.Fprintln(w, "No open issues. Add one with: mint add \"TITLE\"")
+	} else {
+		tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(tw, "ISSUE\tLABELS\tTITLE")
+		for _, is := range v.Issues {
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", api.ShortID(is.ID), labelList(is.Labels), is.Title)
+		}
+		tw.Flush()
+	}
+	fmt.Fprintln(w, "\nLabel options (.mint/labels.yaml):")
+	for _, o := range v.Options {
+		fmt.Fprintf(w, "  %-12s %s\n", o.Name, o.Description)
+	}
+}
+
+func printStatus(w io.Writer, st *api.Status) {
+	fmt.Fprintf(w, "Issues: %d open, %d in progress, %d done\n", st.Issues.Open, st.Issues.InProgress, st.Issues.Done)
+	fmt.Fprintf(w, "PRs:    %d open, %d awaiting human review, %d merged\n", st.PRs.Open, st.PRs.AwaitingHumanReview, st.PRs.Merged)
+	if !st.Factory.Running {
+		fmt.Fprintln(w, "Factory: idle")
+		return
+	}
+	fmt.Fprintf(w, "Factory: working on %s\n", strings.Join(st.Factory.Issues, ", "))
 }
 
 func printInit(w io.Writer, res *api.InitResult) {

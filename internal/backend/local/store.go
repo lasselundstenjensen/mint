@@ -19,6 +19,9 @@ import (
 // RefPrefix is where PR refs live.
 const RefPrefix = "refs/mint/pr/"
 
+// refPrefix is where items of a kind live: refs/mint/pr/, refs/mint/issue/.
+func refPrefix(kind core.Kind) string { return "refs/mint/" + string(kind) + "/" }
+
 // Store implements core.Store and core.Repo on a git repository.
 type Store struct{ git *git.Git }
 
@@ -40,11 +43,20 @@ var (
 // call. The ref is moved with a compare-and-swap, so a concurrent writer is
 // never overwritten: on a race we rebuild on the new tip and retry. Records
 // have unique file names, so two writers never touch the same file.
-func (s *Store) Append(ctx context.Context, pr string, recs ...core.Record) error {
-	if !core.ValidID(pr) {
-		return fmt.Errorf("invalid PR id %q", pr)
+func (s *Store) Append(ctx context.Context, kind core.Kind, id string, recs ...core.Record) error {
+	if !core.ValidID(id) {
+		return fmt.Errorf("invalid %s id %q", kind, id)
 	}
-	ref := RefPrefix + pr
+	if len(recs) == 0 {
+		return fmt.Errorf("%s %s: no records to append", kind, id)
+	}
+	for _, r := range recs {
+		if r.Kind() != kind || r.Item() != id {
+			return fmt.Errorf("record %s belongs to %s %s, not %s %s", r.ID, r.Kind(), r.Item(), kind, id)
+		}
+	}
+	ref := refPrefix(kind) + id
+	name := map[core.Kind]string{core.KindPR: "PR", core.KindIssue: "issue"}[kind]
 	for attempt := 0; attempt < 20; attempt++ {
 		if attempt > 0 {
 			time.Sleep(time.Duration(attempt*attempt) * time.Millisecond)
@@ -53,11 +65,11 @@ func (s *Store) Append(ctx context.Context, pr string, recs ...core.Record) erro
 		if err != nil {
 			return err
 		}
-		if parent != "" && len(recs) > 0 && recs[0].Type == core.RecordOpened {
-			return fmt.Errorf("%w: PR %s already exists", core.ErrRule, pr)
+		if parent != "" && recs[0].Creates() {
+			return fmt.Errorf("%w: %s %s already exists", core.ErrRule, name, id)
 		}
-		if parent == "" && (len(recs) == 0 || recs[0].Type != core.RecordOpened) {
-			return fmt.Errorf("PR %s: %w", pr, core.ErrNotFound)
+		if parent == "" && !recs[0].Creates() {
+			return fmt.Errorf("%s %s: %w", name, id, core.ErrNotFound)
 		}
 		commit, err := s.commit(ctx, parent, recs)
 		if err != nil {
@@ -70,10 +82,10 @@ func (s *Store) Append(ctx context.Context, pr string, recs ...core.Record) erro
 		if _, err := s.git.Run(ctx, "", "update-ref", ref, commit, old); err == nil {
 			return nil
 		} else if parent == "" {
-			return fmt.Errorf("PR %s already exists: %w", pr, err)
+			return fmt.Errorf("%s %s already exists: %w", name, id, err)
 		}
 	}
-	return fmt.Errorf("PR %s: gave up after repeated concurrent updates; try again", pr)
+	return fmt.Errorf("%s %s: gave up after repeated concurrent updates; try again", name, id)
 }
 
 func (s *Store) tip(ctx context.Context, ref string) (string, error) {
@@ -140,19 +152,25 @@ func commitMessage(recs []core.Record) string {
 		return fmt.Sprintf("chore(pr): add revision %d to %s\n\nHead: %s\n", r.Revision.Number, r.PR, r.Revision.Head)
 	case core.RecordReviewed:
 		return fmt.Sprintf("chore(review): %s revision %d of %s\n", r.Review.Verdict, r.Review.Revision, r.PR)
+	case core.RecordIssueOpened:
+		return fmt.Sprintf("chore(issue): open %s\n\n%s\n", r.Issue, r.IssueOpened.Title)
+	}
+	if r.Kind() == core.KindIssue {
+		verb := strings.TrimPrefix(string(r.Type), "issue.")
+		return fmt.Sprintf("chore(issue): record %s on %s\n", verb, r.Issue)
 	}
 	return fmt.Sprintf("chore(pr): update %s\n", r.PR)
 }
 
-// Records reads every record file on the PR's ref.
-func (s *Store) Records(ctx context.Context, pr string) ([]core.Record, error) {
-	ref := RefPrefix + pr
+// Records reads every record file on the item's ref.
+func (s *Store) Records(ctx context.Context, kind core.Kind, id string) ([]core.Record, error) {
+	ref := refPrefix(kind) + id
 	tip, err := s.tip(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if tip == "" {
-		return nil, fmt.Errorf("PR %s: %w", pr, core.ErrNotFound)
+		return nil, fmt.Errorf("%s %s: %w", kind, id, core.ErrNotFound)
 	}
 	names, err := s.git.Run(ctx, "", "ls-tree", "--name-only", tip, "records/")
 	if err != nil {
@@ -198,15 +216,16 @@ func parseBatch(out string, n int) ([]core.Record, error) {
 	return recs, nil
 }
 
-// List returns all PR IDs, oldest first.
-func (s *Store) List(ctx context.Context) ([]string, error) {
-	out, err := s.git.Run(ctx, "", "for-each-ref", "--sort=refname", "--format=%(refname)", RefPrefix)
+// List returns all IDs of a kind, oldest first.
+func (s *Store) List(ctx context.Context, kind core.Kind) ([]string, error) {
+	prefix := refPrefix(kind)
+	out, err := s.git.Run(ctx, "", "for-each-ref", "--sort=refname", "--format=%(refname)", prefix)
 	if err != nil {
 		return nil, err
 	}
 	var ids []string
 	for _, l := range strings.Split(out, "\n") {
-		if id := strings.TrimPrefix(l, RefPrefix); id != "" && id != l {
+		if id := strings.TrimPrefix(l, prefix); id != "" && id != l {
 			ids = append(ids, id)
 		}
 	}
