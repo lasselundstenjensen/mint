@@ -61,8 +61,9 @@ to get around a commit-message hook.
 ## Architecture decision records
 
 Any change that adds, removes or restructures mint's software architecture
-MUST include an architecture decision record (ADR) in the same PR (see
-R-ADR-01 to R-ADR-16). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
+MUST be backed by an architecture decision record (ADR), added in its own
+PR that holds nothing but that ADR (see R-ADR-01 to R-ADR-16, and "One ADR
+per PR" below). ADRs live in `docs/adr/NNNN-kebab-title.md` and use
 Michael Nygard's format: a numbered title, then **Status**, **Context**,
 **Decision** and **Consequences**. Once accepted, an ADR is not edited
 except for its Status line; a changed decision gets a new ADR that
@@ -93,6 +94,28 @@ Who decides (R-ADR-09 to R-ADR-16):
   maintainer proposes and approves mint's ADRs (R-ADR-15). Coding agents,
   including Claude, do not write an ADR on their own: draft one only when the
   maintainer asks, and never mark one Accepted.
+
+## How we build
+
+- **Small PRs.** One feature per PR, touching only as much code and as many
+  files as can be reviewed in 5 to 10 minutes, and cheap to reject or
+  change. Split a milestone into several such PRs;
+  each one has its own tests, cites its requirement and eval IDs, and keeps
+  CI green on its own.
+- **Test first.** Work with a TDD mindset: write or extend a failing test
+  that states the behaviour, then make it pass, then tidy up.
+- **Easy to understand and change.** Prefer plain, obvious code over clever
+  code: clear names, small functions, no speculative abstractions. Leave
+  the code easier to change than you found it.
+- **One ADR per PR, and nothing else.** Add ADRs one at a time. A PR that
+  adds an ADR contains only that ADR: no code, no other docs, no second ADR.
+- **Constructive reviews, no style opinions.** Whenever mint reviews its own
+  PRs (for example with reviewer agents), a review gives constructive
+  feedback on what the change does. It holds no opinions on style.
+- **No broken windows.** Don't leave bad code, a failing or flaky test, a
+  warning, dead code or an outdated doc behind. Fix it when you find it, or,
+  if it is out of scope, record it as an issue right away so it is not
+  forgotten.
 
 ## Working rules
 
