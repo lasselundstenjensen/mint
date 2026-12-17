@@ -133,6 +133,18 @@ func TestParseDiffAndMapLines(t *testing.T) {
 	if err != nil || len(files) != 2 {
 		t.Fatalf("%+v %v", files, err)
 	}
+	// How the old lines of a.go map to its new lines:
+	//
+	//   old lines   new lines   what happened
+	//   ---------   ---------   ----------------------------------------
+	//     1 - 3       1 - 3     unchanged
+	//       -         4 - 5     "one", "two" inserted after old line 3
+	//     4 - 9       6 - 11    unchanged, moved down 2
+	//    10 - 11        12      "x", "y" replaced by "z"
+	//    12 - ...    13 - ...   unchanged, moved down 1 (+2 -1)
+	//
+	// A comment follows its lines to their new place, or becomes outdated
+	// when any of its lines changed or something was inserted inside it.
 	f := files[0]
 	cases := []struct {
 		start, end, ns, ne int
@@ -153,6 +165,8 @@ func TestParseDiffAndMapLines(t *testing.T) {
 	if _, _, ok := files[1].MapLines(1, 1); ok {
 		t.Error("a deleted file must make comments outdated")
 	}
+	// Only new lines inside a hunk can be commented on: 4-5 and 12 here
+	// (git diff -U0 above, so hunks hold no unchanged context lines).
 	if !f.Commentable(4, 5) || !f.Commentable(12, 12) || f.Commentable(6, 11) {
 		t.Error("commentable lines are those inside a hunk")
 	}
