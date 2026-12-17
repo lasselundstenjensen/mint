@@ -9,9 +9,11 @@ for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
 ## Status
 
-Skeleton. The local backend supports opening PRs, recording revisions and
-reviewing them. Landing, policy, issues, the board, the GitHub backend and
-agents are not built yet.
+Milestone M1 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
+`.mint/` and the record refspecs. The service API (local backend) opens
+PRs, records revisions and reviews them; the CLI front-ends for that come
+with the review UI (M6) and the factory (M7). Issues, labels, landing,
+policy, the GitHub backend and agents are not built yet.
 
 ## Build and test
 
@@ -24,25 +26,31 @@ go test ./...
 
 CI (`.github/workflows/ci.yml`) runs the same build and tests on every push
 to `main` and every pull request. It skips them when no Go file, `go.mod`,
-`go.sum` or the workflow itself changed, but the `Build and test` check
-still reports, so docs-only PRs stay mergeable while it is a required check.
+`go.sum`, the workflow, `docs/spec/`, `docs/adr/`, `schema/` or a
+`testdata` folder changed, but the `Build and test` check still reports, so
+other docs-only PRs stay mergeable while it is a required check.
 
-## Try the review loop
+## Evals
+
+Code-check eval rules (`docs/spec/eval-rules.md`) are Go tests tagged with
+their rule IDs, `eval.Rule(t, "E-CLI-03")` (ADR 0004). `go test ./...` runs
+them all; `go test -run TestSpecCoverage -v ./internal/eval` checks the
+spec and lists which rules have a check. CI writes the same list to the
+job summary.
+
+## Commands
 
 ```sh
-mint init                                   # fetch and push refs/mint/* with your remotes
-git switch -c feat/greet && git commit ...
-mint pr open -t "feat: greet" -m "Says hello."
-mint pr list
-mint review <id> --request-changes -m "Say goodbye too."   # as another user
-git commit ... && mint pr update <id>       # records revision 2; old verdicts stop counting
-mint review <id> --approve                  # as another user
-mint pr show <id>
+mint init      # set up or migrate .mint/ and fetch/push refs/mint/*
+mint add       # add an issue (M2)
+mint label     # list or change issue labels (M2)
+mint run       # run the factory on issues (M7)
+mint status    # counts of issues and PRs (M2)
+mint review    # open the review UI (M6)
 ```
 
-`<id>` is the full PR ID or any unique prefix or suffix; `mint pr list`
-shows the last 8 characters. Every command takes `--json`, `-C DIR` and
-`--agent NAME`.
+Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
+first: run `mint init` to set it up or migrate it.
 
 ## Layout
 
@@ -50,8 +58,11 @@ shows the last 8 characters. Every command takes `--json`, `-C DIR` and
 |------|-------------------|
 | `internal/core` | domain model and rules; no backend or front-end imports |
 | `internal/backend/local` | git backend: records under `refs/mint/pr/<id>` |
+| `internal/config`, `internal/workspace` | `.mint/` files: parsing, defaults, layout migrations (ADR 0005) |
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
+| `internal/eval` | eval harness, imported only by tests (ADR 0004) |
+| `schema/` | JSON Schemas for records and `--json` output |
 
 `internal/arch_test.go` enforces these import rules. The domain model is
 drawn in [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md).
@@ -72,7 +83,9 @@ git log refs/mint/pr/<id>
 git show refs/mint/pr/<id>:records/<record-id>.json
 ```
 
-A record looks like this (`schema: 1`):
+A record looks like this (`schema: 1`, described by
+[`schema/record.schema.json`](schema/record.schema.json); the GitHub
+mapping is in [`docs/architecture/github-mapping.md`](docs/architecture/github-mapping.md)):
 
 ```json
 {

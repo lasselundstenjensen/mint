@@ -3,141 +3,128 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"os/exec"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-func git(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %s", args, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-func mint(t *testing.T, dir string, args ...string) (string, int) {
+// mint runs the CLI in dir and returns stdout, stderr and the exit code.
+func mint(t *testing.T, dir string, args ...string) (string, string, int) {
 	t.Helper()
 	var out, errb bytes.Buffer
 	code := run(context.Background(), append(args, "-C", dir), &out, &errb)
-	return out.String() + errb.String(), code
+	return out.String(), errb.String(), code
 }
 
-func mintJSON(t *testing.T, dir string, v any, args ...string) {
-	t.Helper()
-	out, code := mint(t, dir, append(args, "--json")...)
-	if code != 0 {
-		t.Fatalf("mint %v: exit %d: %s", args, code, out)
+func TestCommandSet(t *testing.T) {
+	eval.Rule(t, "E-CLI-03", "E-HAR-06")
+	want := []string{"init", "add", "label", "run", "status", "review"}
+	if !slices.Equal(Commands, want) {
+		t.Fatalf("commands %v, want exactly %v", Commands, want)
 	}
-	if err := json.Unmarshal([]byte(out), v); err != nil {
-		t.Fatalf("mint %v: bad json: %v\n%s", args, err, out)
+	listed := regexp.MustCompile(`(?m)^  mint (\w+)`).FindAllStringSubmatch(usage, -1)
+	var got []string
+	for _, m := range listed {
+		got = append(got, m[1])
 	}
-}
-
-func setIdentity(t *testing.T, dir, name string) {
-	git(t, dir, "config", "user.name", name)
-	git(t, dir, "config", "user.email", strings.ToLower(name)+"@example.com")
-}
-
-// TestReviewLoopAcrossClones runs the whole skeleton loop: Alice opens a PR,
-// Bob requests changes from his own clone, Alice pushes a fix and records a
-// revision, Bob approves. Records travel only through a bare git remote.
-func TestReviewLoopAcrossClones(t *testing.T) {
-	remote, alice, bob := t.TempDir(), t.TempDir(), t.TempDir()
-	git(t, remote, "init", "-q", "--bare", "-b", "main")
-	git(t, alice, "init", "-q", "-b", "main")
-	setIdentity(t, alice, "Alice")
-	git(t, alice, "remote", "add", "origin", remote)
-	git(t, alice, "commit", "-q", "--allow-empty", "-m", "chore: init")
-	git(t, alice, "push", "-q", "origin", "main")
-
-	if out, code := mint(t, alice, "init"); code != 0 {
-		t.Fatalf("init: %s", out)
+	if !slices.Equal(got, want) {
+		t.Fatalf("help lists %v, want %v", got, want)
 	}
-	git(t, alice, "checkout", "-q", "-b", "feat/greet")
-	git(t, alice, "commit", "-q", "--allow-empty", "-m", "feat: greet")
-	git(t, alice, "push", "-q", "origin", "feat/greet")
-
-	var pr struct {
-		ID, State string
-		Revision  int
-		Reviews   []struct {
-			Verdict string
-			Current bool
+	dir := eval.Repo(t, "Alice")
+	for _, cmd := range []string{"pr", "eval", "evals", "config", "trace", "verify", "migrate", "board"} {
+		if _, errOut, code := mint(t, dir, cmd); code != 2 || !strings.Contains(errOut, "unknown command") {
+			t.Errorf("mint %s: exit %d, %s", cmd, code, errOut)
 		}
-		Timeline []struct{ Type string }
-	}
-	mintJSON(t, alice, &pr, "pr", "open", "-t", "feat: greet", "-m", "Says hello.")
-	if pr.State != "open" || pr.Revision != 1 {
-		t.Fatalf("opened: %+v", pr)
-	}
-	short := pr.ID[len(pr.ID)-8:]
-	git(t, alice, "push", "-q") // pushes refs/mint/* via the configured refspec
-
-	// Bob clones, sets up mint and fetches the records.
-	git(t, bob, "clone", "-q", remote, ".")
-	setIdentity(t, bob, "Bob")
-	mint(t, bob, "init")
-	git(t, bob, "fetch", "-q")
-	mintJSON(t, bob, &pr, "review", short, "--request-changes", "-m", "Say goodbye too.")
-	if pr.State != "changes-requested" {
-		t.Fatalf("after request-changes: %s", pr.State)
-	}
-	git(t, bob, "push", "-q", "origin", "refs/mint/*:refs/mint/*")
-
-	// Alice fetches the review, fixes, records revision 2.
-	git(t, alice, "fetch", "-q")
-	git(t, alice, "commit", "-q", "--allow-empty", "-m", "feat: say goodbye")
-	git(t, alice, "push", "-q", "origin", "feat/greet")
-	if out, code := mint(t, alice, "review", short, "--comment", "-m", "done"); code == 0 || !strings.Contains(out, "mint pr update") {
-		t.Fatalf("reviewing a stale revision must fail with a hint: %d %s", code, out)
-	}
-	mintJSON(t, alice, &pr, "pr", "update", short)
-	if pr.State != "open" || pr.Revision != 2 {
-		t.Fatalf("after update: %+v", pr)
-	}
-	if out, code := mint(t, alice, "review", short, "--approve"); code != 1 || !strings.Contains(out, "own PR") {
-		t.Fatalf("self-approval must be refused: %d %s", code, out)
-	}
-	git(t, alice, "push", "-q", "origin", "refs/mint/*:refs/mint/*")
-
-	// Bob approves revision 2.
-	git(t, bob, "fetch", "-q")
-	mintJSON(t, bob, &pr, "review", short, "--approve")
-	if pr.State != "approved" || len(pr.Reviews) != 2 || pr.Reviews[0].Current || !pr.Reviews[1].Current {
-		t.Fatalf("after approve: %+v", pr)
-	}
-	if len(pr.Timeline) != 4 {
-		t.Fatalf("timeline: %+v", pr.Timeline)
-	}
-
-	var list []struct{ ID, State string }
-	mintJSON(t, bob, &list, "pr", "list", "--state", "approved")
-	if len(list) != 1 || list[0].ID != pr.ID {
-		t.Fatalf("list: %+v", list)
-	}
-	if out, _ := mint(t, bob, "pr", "show", short); !strings.Contains(out, "Say goodbye too.") || !strings.Contains(out, "(outdated)") {
-		t.Fatalf("show:\n%s", out)
 	}
 }
 
-func TestErrorsAreActionable(t *testing.T) { // R-CLI-03
-	dir := t.TempDir()
-	cases := []struct {
+func TestJSONOutput(t *testing.T) {
+	eval.Backends(t, "E-CLI-01")
+	dir := eval.Repo(t, "Alice")
+	out, errOut, code := mint(t, dir, "init", "--json")
+	if code != 0 {
+		t.Fatalf("init: %s", errOut)
+	}
+	eval.ValidateJSON(t, "init", []byte(out))
+	out, _, _ = mint(t, dir, "init", "--json")
+	eval.ValidateJSON(t, "init", []byte(out))
+	// Commands not built yet still answer in JSON, as errors.
+	for _, cmd := range Commands[1:] {
+		out, errOut, code := mint(t, dir, cmd, "--json")
+		if code == 0 || out != "" {
+			t.Fatalf("mint %s: exit %d, stdout %q", cmd, code, out)
+		}
+		eval.ValidateJSON(t, "error", []byte(errOut))
+	}
+	_, errOut, _ = mint(t, dir, "nope", "--json")
+	eval.ValidateJSON(t, "error", []byte(errOut))
+}
+
+// nextStep matches the part of a message that says what to do next.
+var nextStep = regexp.MustCompile(`\b(run|upgrade|use|see|set|fix|add|commit or stash|move|restore)\b`)
+
+func TestFailuresAreActionable(t *testing.T) {
+	eval.Backends(t, "E-CLI-02")
+	notGit := t.TempDir()
+	fresh := eval.Repo(t, "Alice")
+	newer := eval.Repo(t, "Alice")
+	mint(t, newer, "init")
+	os.WriteFile(filepath.Join(newer, ".mint", "config.yaml"), []byte("layout: 7\nbackend: local\n"), 0o644)
+	badCfg := eval.Repo(t, "Alice")
+	mint(t, badCfg, "init")
+	os.WriteFile(filepath.Join(badCfg, ".mint", "labels.yaml"), []byte("labels: []\n"), 0o644)
+
+	type tc struct {
+		dir  string
 		args []string
-		want string
-	}{
-		{[]string{"pr", "list"}, "not a git repository"},
-		{[]string{"pr", "open"}, "-t TITLE"},
-		{[]string{"review", "X"}, "--approve"},
-		{[]string{"frobnicate"}, "mint --help"},
+	}
+	cases := []tc{
+		{notGit, []string{"init"}},
+		{fresh, []string{"nope"}},
+		{fresh, []string{"init", "--bogus"}},
+		{fresh, []string{"init", "extra"}},
+		{badCfg, []string{"init"}},
+	}
+	for _, cmd := range Commands[1:] {
+		cases = append(cases, tc{notGit, []string{cmd}}, tc{fresh, []string{cmd}},
+			tc{newer, []string{cmd}}, tc{badCfg, []string{cmd}})
 	}
 	for _, c := range cases {
-		out, code := mint(t, dir, c.args...)
-		if code == 0 || !strings.Contains(out, c.want) {
-			t.Errorf("mint %v: exit %d, output %q, want it to mention %q", c.args, code, out, c.want)
+		_, errOut, code := mint(t, c.dir, c.args...)
+		if code == 0 {
+			t.Errorf("mint %v: exit 0", c.args)
+			continue
 		}
+		msg := strings.TrimSpace(errOut)
+		if !strings.HasPrefix(msg, "mint: ") || !nextStep.MatchString(msg) {
+			t.Errorf("mint %v: message does not say what to do next: %q", c.args, msg)
+		}
+	}
+}
+
+func TestEveryCommandChecksLayoutFirst(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	dir := eval.Repo(t, "Alice")
+	for _, cmd := range Commands[1:] {
+		if _, errOut, _ := mint(t, dir, cmd); !strings.Contains(errOut, "not set up") || !strings.Contains(errOut, "run mint init") {
+			t.Errorf("mint %s before init: %s", cmd, errOut)
+		}
+	}
+	mint(t, dir, "init")
+	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: 7\nbackend: local\n"), 0o644)
+	eval.Git(t, dir, "commit", "-qam", "chore: pretend a newer mint wrote this")
+	head := eval.Git(t, dir, "rev-parse", "HEAD")
+	for _, cmd := range Commands {
+		if _, errOut, code := mint(t, dir, cmd); code == 0 || !strings.Contains(errOut, "upgrade mint") {
+			t.Errorf("mint %s on a newer layout: exit %d %s", cmd, code, errOut)
+		}
+	}
+	if eval.Git(t, dir, "rev-parse", "HEAD") != head || eval.Git(t, dir, "status", "--porcelain") != "" {
+		t.Fatal("a refused command changed the repository")
 	}
 }

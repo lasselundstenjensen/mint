@@ -1,0 +1,253 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lasselundstenjensen/mint/internal/config"
+	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/lasselundstenjensen/mint/internal/eval"
+)
+
+var ctx = context.Background()
+
+func readMint(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	entries, _ := os.ReadDir(filepath.Join(dir, config.Dir))
+	for _, e := range entries {
+		b, err := os.ReadFile(filepath.Join(dir, config.Dir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[e.Name()] = string(b)
+	}
+	return out
+}
+
+// assertClean checks E-CORE-01: fsck is clean and nothing is left
+// uncommitted in the working tree.
+func assertClean(t *testing.T, dir string) {
+	t.Helper()
+	eval.Git(t, dir, "fsck", "--no-progress")
+	if st := eval.Git(t, dir, "status", "--porcelain", "--untracked-files=all"); st != "" {
+		t.Fatalf("working tree changed:\n%s", st)
+	}
+}
+
+func TestInitSetsUpAndIsIdempotent(t *testing.T) {
+	eval.Rule(t, "E-CLI-04", "E-CORE-01", "E-CORE-05", "E-HAR-06")
+	for name, dir := range map[string]string{"with commits": eval.Repo(t, "Alice"), "unborn": t.TempDir()} {
+		if name == "unborn" {
+			eval.Git(t, dir, "init", "-q", "-b", "main")
+			eval.Identity(t, dir, "Alice")
+		}
+		remote := t.TempDir()
+		eval.Git(t, remote, "init", "-q", "--bare")
+		eval.Git(t, dir, "remote", "add", "origin", remote)
+
+		res, err := Init(ctx, dir)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if res.From != 0 || res.Layout != config.Layout || len(res.Commits) != 1 || len(res.Remotes) != 1 {
+			t.Fatalf("%s: %+v", name, res)
+		}
+		got := readMint(t, dir)
+		for n, want := range config.Defaults() {
+			if got[n] != string(want) {
+				t.Errorf("%s: %s differs from the default", name, n)
+			}
+		}
+		if len(got) != 3 {
+			t.Errorf("%s: .mint/ holds %d files, want config, policy and labels only (no eval files)", name, len(got))
+		}
+		files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD")
+		if files != ".mint/config.yaml\n.mint/labels.yaml\n.mint/policy.yaml" {
+			t.Errorf("%s: init commit touches %q", name, files)
+		}
+		msg := eval.Git(t, dir, "log", "-1", "--format=%B")
+		if err := core.CheckCommitMessage(msg); err != nil {
+			t.Errorf("%s: init commit: %v", name, err)
+		}
+		if f := eval.Git(t, dir, "config", "--get-all", "remote.origin.fetch"); !strings.Contains(f, "refs/mint/*:refs/mint/*") {
+			t.Errorf("%s: refspec missing: %s", name, f)
+		}
+		assertClean(t, dir)
+
+		head := eval.Git(t, dir, "rev-parse", "HEAD")
+		res, err = Init(ctx, dir)
+		if err != nil || len(res.Commits) != 0 || res.From != config.Layout {
+			t.Fatalf("%s: second init: %+v %v", name, res, err)
+		}
+		if eval.Git(t, dir, "rev-parse", "HEAD") != head {
+			t.Fatalf("%s: second init made a commit", name)
+		}
+	}
+}
+
+func TestInitOnlyCommitsMint(t *testing.T) {
+	eval.Rule(t, "E-CORE-01")
+	dir := eval.Repo(t, "Alice")
+	os.WriteFile(filepath.Join(dir, "staged.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "untracked.txt"), []byte("y"), 0o644)
+	eval.Git(t, dir, "add", "staged.txt")
+	if _, err := Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD"); strings.Contains(files, ".txt") {
+		t.Fatalf("init committed user files: %s", files)
+	}
+	if st := eval.Git(t, dir, "status", "--porcelain"); st != "A  staged.txt\n?? untracked.txt" {
+		t.Fatalf("user's changes were touched: %q", st)
+	}
+}
+
+func TestInitRefusesStrayFilesAndDirtyMint(t *testing.T) {
+	eval.Rule(t, "E-CLI-02")
+	dir := eval.Repo(t, "Alice")
+	os.MkdirAll(filepath.Join(dir, ".mint"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".mint", "notes.txt"), []byte("x"), 0o644)
+	if _, err := Init(ctx, dir); err == nil || !strings.Contains(err.Error(), "run mint init again") {
+		t.Fatalf("stray files: %v", err)
+	}
+	os.Remove(filepath.Join(dir, ".mint", "notes.txt"))
+	if _, err := Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	// A pending migration refuses to start while .mint/ has uncommitted edits.
+	os.WriteFile(filepath.Join(dir, ".mint", "policy.yaml"), []byte("required_approvals: 2\n"), 0o644)
+	if _, err := initWith(ctx, dir, twoSteps(nil)); err == nil || !strings.Contains(err.Error(), "commit or stash them") {
+		t.Fatalf("dirty .mint: %v", err)
+	}
+}
+
+// twoSteps migrates the default files to layouts 2 and 3. fail, if set,
+// replaces step 2 -> 3.
+func twoSteps(fail func(config.Files) (config.Files, error)) config.Migrator {
+	bump := func(to int) func(config.Files) (config.Files, error) {
+		return func(f config.Files) (config.Files, error) {
+			f[config.ConfigFile] = []byte(strings.Replace(string(f[config.ConfigFile]),
+				"layout: "+itoa(to-1), "layout: "+itoa(to), 1))
+			f["board.yaml"] = append(f["board.yaml"], []byte("# added at layout "+itoa(to)+"\n")...)
+			return f, nil
+		}
+	}
+	s3 := bump(3)
+	if fail != nil {
+		s3 = fail
+	}
+	return config.Migrator{Layout: 3, Steps: []config.Step{
+		{From: 1, Title: "Add board.yaml.", Apply: bump(2)},
+		{From: 2, Title: "Extend board.yaml.", Apply: s3},
+	}}
+}
+
+func itoa(n int) string { return string(rune('0' + n)) }
+
+func TestInitMigratesOneStepPerCommit(t *testing.T) {
+	eval.Rule(t, "E-NF-02", "E-CORE-05")
+	dir := eval.Repo(t, "Alice")
+	if _, err := Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	// A PR recorded at layout 1 must stay readable after migrating.
+	eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
+	eval.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: x")
+	svc, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr, err := svc.OpenPR(ctx, OpenPRInput{Title: "feat: x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eval.Git(t, dir, "checkout", "-q", "main")
+
+	res, err := initWith(ctx, dir, twoSteps(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.From != 1 || res.Layout != 3 || len(res.Commits) != 2 {
+		t.Fatalf("%+v", res)
+	}
+	for i, c := range res.Commits {
+		if err := core.CheckCommitMessage(c.Message); err != nil {
+			t.Errorf("step %d: %v", i, err)
+		}
+		cfg := eval.Git(t, dir, "show", c.SHA+":.mint/config.yaml")
+		if !strings.Contains(cfg, "layout: "+itoa(i+2)) {
+			t.Errorf("commit %d does not hold layout %d:\n%s", i, i+2, cfg)
+		}
+	}
+	if eval.Git(t, dir, "rev-parse", "HEAD~1") != res.Commits[0].SHA {
+		t.Fatal("steps are not consecutive commits")
+	}
+	if !strings.Contains(readMint(t, dir)["board.yaml"], "layout 3") {
+		t.Fatal("step 2 -> 3 not applied")
+	}
+	assertClean(t, dir)
+	if _, err := svc.GetPR(ctx, pr.ID); err != nil {
+		t.Fatalf("record unreadable after migration: %v", err)
+	}
+}
+
+func TestFailedStepLeavesRepoUnchanged(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	failures := map[string]config.Migrator{
+		"step error": twoSteps(func(config.Files) (config.Files, error) { return nil, errors.New("boom") }),
+		"wrong layout": twoSteps(func(f config.Files) (config.Files, error) {
+			f["board.yaml"] = []byte("half done\n")
+			return f, nil // forgot to bump the layout
+		}),
+		"commit fails": twoSteps(nil),
+	}
+	for name, m := range failures {
+		dir := eval.Repo(t, "Alice")
+		if _, err := Init(ctx, dir); err != nil {
+			t.Fatal(err)
+		}
+		if name == "commit fails" {
+			// A commit-msg hook that rejects only the second step's commit.
+			hook := filepath.Join(dir, ".git", "hooks", "commit-msg")
+			os.WriteFile(hook, []byte("#!/bin/sh\ngrep -q 'layout 3' \"$1\" && exit 1\nexit 0\n"), 0o755)
+		}
+		res, err := initWith(ctx, dir, m)
+		if err == nil || !strings.Contains(err.Error(), "nothing was changed for this step") {
+			t.Fatalf("%s: got %v", name, err)
+		}
+		if res.Layout != 2 || len(res.Commits) != 1 {
+			t.Fatalf("%s: %+v", name, res)
+		}
+		if eval.Git(t, dir, "rev-parse", "HEAD") != res.Commits[0].SHA {
+			t.Fatalf("%s: HEAD moved past the last good step", name)
+		}
+		if b := readMint(t, dir)["board.yaml"]; b != "# added at layout 2\n" {
+			t.Fatalf("%s: board.yaml is %q, want the layout 2 content", name, b)
+		}
+		assertClean(t, dir)
+	}
+}
+
+func TestOpenChecksLayoutFirst(t *testing.T) {
+	eval.Rule(t, "E-NF-02", "E-CLI-02")
+	dir := eval.Repo(t, "Alice")
+	if _, err := Open(ctx, dir); !errors.Is(err, config.ErrNotSetUp) || !errors.Is(err, ErrConfig) {
+		t.Fatalf("not set up: %v", err)
+	}
+	if _, err := Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: 9\nbackend: local\n"), 0o644)
+	if _, err := Open(ctx, dir); !errors.Is(err, config.ErrTooNew) || !strings.Contains(err.Error(), "upgrade mint") {
+		t.Fatalf("newer layout: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: 1\nbackend: github\n"), 0o644)
+	if _, err := Open(ctx, dir); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "set backend: local") {
+		t.Fatalf("github backend: %v", err)
+	}
+}

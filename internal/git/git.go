@@ -1,7 +1,5 @@
-// Package local is the git backend: it keeps every PR as its own ref,
-// refs/mint/pr/<id>, pointing at an append-only chain of commits whose
-// trees hold one JSON file per record (R-PR-06, ADR 0002).
-package local
+// Package git runs git commands. Backends and the workspace share it.
+package git
 
 import (
 	"bytes"

@@ -83,3 +83,17 @@ type ReviewInput struct {
 	Body      string `json:"body"`
 	AgentName string `json:"agent,omitempty"`
 }
+
+// InitResult reports what mint init did.
+type InitResult struct {
+	From    int      `json:"from_layout"` // 0 when mint was not set up
+	Layout  int      `json:"layout"`      // the layout now in place
+	Commits []Commit `json:"commits"`     // one per step, oldest first
+	Remotes []string `json:"remotes"`     // remotes set up to carry refs/mint/*
+}
+
+// Commit is a git commit mint made.
+type Commit struct {
+	SHA     string `json:"sha"`
+	Message string `json:"message"`
+}

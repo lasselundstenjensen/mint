@@ -1,0 +1,235 @@
+// Package config reads and checks the committed files in `.mint/`:
+// config.yaml, policy.yaml and labels.yaml (R-CLI-05, R-MODE-02, R-POL-01,
+// R-ISS-05). Files are edited by hand (R-MODE-04); mint only creates them
+// and migrates them between layout versions (R-NF-05, R-NF-06).
+//
+// The package works on the file contents only. Reading and writing the
+// working tree and committing are the caller's job.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Dir is the directory, relative to the repository root, that holds mint's
+// committed files.
+const Dir = ".mint"
+
+// File names inside Dir.
+const (
+	ConfigFile = "config.yaml"
+	PolicyFile = "policy.yaml"
+	LabelsFile = "labels.yaml"
+)
+
+// Layout is the `.mint/` layout version this build of mint reads and writes
+// (R-NF-05). Raise it, and add a Step, whenever the files change in a way
+// an older mint would misread.
+const Layout = 1
+
+// FactoryLabel is built in: it always exists and marks an issue for
+// `mint run` (R-ISS-06).
+const FactoryLabel = "factory"
+
+// Backends are the valid values of `backend` (R-MODE-01).
+var Backends = []string{"local", "github"}
+
+// ErrConfig is wrapped by every error about the content of `.mint/`.
+var ErrConfig = errors.New("invalid mint config")
+
+func configErr(file, format string, a ...any) error {
+	return fmt.Errorf("%w: %s/%s: %s", ErrConfig, Dir, file, fmt.Sprintf(format, a...))
+}
+
+// Config is `.mint/config.yaml`.
+type Config struct {
+	Layout  int    `yaml:"layout"`
+	Backend string `yaml:"backend"`
+}
+
+// Policy is `.mint/policy.yaml`: the merge policy (R-POL-01, R-POL-02). Its
+// defaults are R-POL-04. Critical areas, owners and escalation settings are
+// added with M4.
+type Policy struct {
+	RequiredApprovals   int      `yaml:"required_approvals"`
+	AgentApprovalsCount bool     `yaml:"agent_approvals_count"`
+	AllowSelfApproval   bool     `yaml:"allow_self_approval"`
+	RequiredChecks      []string `yaml:"required_checks"`
+}
+
+// Label is one allowed issue label (R-ISS-05).
+type Label struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+}
+
+// Labels is `.mint/labels.yaml`.
+type Labels struct {
+	Labels []Label `yaml:"labels"`
+}
+
+// Has reports whether name is an allowed label.
+func (l Labels) Has(name string) bool {
+	for _, x := range l.Labels {
+		if x.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Set is the parsed content of `.mint/`.
+type Set struct {
+	Config Config
+	Policy Policy
+	Labels Labels
+}
+
+// Files maps a file name inside `.mint/` to its content.
+type Files map[string][]byte
+
+// Names returns the file names in order.
+func (f Files) Names() []string {
+	var out []string
+	for n := range f {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Clone returns a copy that shares no slices with f.
+func (f Files) Clone() Files {
+	out := Files{}
+	for n, b := range f {
+		out[n] = append([]byte(nil), b...)
+	}
+	return out
+}
+
+// LayoutOf returns the layout version recorded in config.yaml, or 0 when
+// there is no config.yaml (mint was never set up).
+func LayoutOf(f Files) (int, error) {
+	data, ok := f[ConfigFile]
+	if !ok {
+		return 0, nil
+	}
+	var probe struct {
+		Layout int `yaml:"layout"`
+	}
+	if err := yaml.Unmarshal(data, &probe); err != nil {
+		return 0, configErr(ConfigFile, "not valid YAML: %v", err)
+	}
+	if probe.Layout < 1 {
+		return 0, configErr(ConfigFile, "layout must be a positive number: fix it by hand or restore the file from git")
+	}
+	return probe.Layout, nil
+}
+
+// ErrNotSetUp, ErrTooNew and ErrTooOld describe a layout mint cannot use
+// as it is (R-NF-05).
+var (
+	ErrNotSetUp = errors.New("mint is not set up in this repository")
+	ErrTooNew   = errors.New("layout is newer than this mint")
+	ErrTooOld   = errors.New("layout is older than this mint")
+)
+
+// CheckLayout refuses files whose layout this build cannot use directly.
+// Every command except `mint init` calls it before doing anything else.
+func CheckLayout(f Files) error { return checkLayout(f, Layout) }
+
+func checkLayout(f Files, layout int) error {
+	n, err := LayoutOf(f)
+	switch {
+	case err != nil:
+		return err
+	case n == 0:
+		return fmt.Errorf("%w: run mint init", ErrNotSetUp)
+	case n > layout:
+		return fmt.Errorf("%w: %s/%s has layout %d, this mint supports up to %d: upgrade mint", ErrTooNew, Dir, ConfigFile, n, layout)
+	case n < layout:
+		return fmt.Errorf("%w: %s/%s has layout %d, this mint needs %d: run mint init to migrate it", ErrTooOld, Dir, ConfigFile, n, layout)
+	}
+	return nil
+}
+
+// Parse checks the layout and parses every file strictly: unknown keys,
+// wrong types and invalid values are errors (R-MODE-06).
+func Parse(f Files) (*Set, error) {
+	if err := CheckLayout(f); err != nil {
+		return nil, err
+	}
+	var s Set
+	if err := decode(f, ConfigFile, &s.Config, true); err != nil {
+		return nil, err
+	}
+	s.Policy = DefaultPolicy()
+	if err := decode(f, PolicyFile, &s.Policy, false); err != nil {
+		return nil, err
+	}
+	if err := decode(f, LabelsFile, &s.Labels, true); err != nil {
+		return nil, err
+	}
+	if err := s.validate(); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+func decode(f Files, name string, v any, required bool) error {
+	data, ok := f[name]
+	if !ok {
+		if required {
+			return configErr(name, "missing: run mint init to recreate it")
+		}
+		return nil
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
+		return configErr(name, "%v", strings.TrimPrefix(err.Error(), "yaml: "))
+	}
+	return nil
+}
+
+func (s *Set) validate() error {
+	valid := false
+	for _, b := range Backends {
+		valid = valid || s.Config.Backend == b
+	}
+	if !valid {
+		return configErr(ConfigFile, "unknown backend %q: use one of %s", s.Config.Backend, strings.Join(Backends, ", "))
+	}
+	if s.Policy.RequiredApprovals < 0 {
+		return configErr(PolicyFile, "required_approvals is %d: use 0 or more", s.Policy.RequiredApprovals)
+	}
+	seen := map[string]bool{}
+	for _, l := range s.Labels.Labels {
+		switch {
+		case l.Name == "":
+			return configErr(LabelsFile, "a label has no name")
+		case strings.ContainsAny(l.Name, " \t\n,"):
+			return configErr(LabelsFile, "label %q contains whitespace or a comma", l.Name)
+		case seen[l.Name]:
+			return configErr(LabelsFile, "label %q is listed twice", l.Name)
+		}
+		seen[l.Name] = true
+	}
+	if !seen[FactoryLabel] {
+		return configErr(LabelsFile, "the built-in label %q is missing: add it back", FactoryLabel)
+	}
+	return nil
+}
+
+// DefaultPolicy is R-POL-04: one human approval, agent approvals advisory,
+// no self-approval.
+func DefaultPolicy() Policy {
+	return Policy{RequiredApprovals: 1, RequiredChecks: []string{}}
+}

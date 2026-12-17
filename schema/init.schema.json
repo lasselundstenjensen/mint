@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/init.schema.json",
+  "title": "mint init --json",
+  "type": "object",
+  "required": ["from_layout", "layout", "commits", "remotes"],
+  "additionalProperties": false,
+  "properties": {
+    "from_layout": {"type": "integer", "minimum": 0},
+    "layout": {"type": "integer", "minimum": 1},
+    "commits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sha", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "sha": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"},
+          "message": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "remotes": {"type": "array", "items": {"type": "string"}}
+  }
+}

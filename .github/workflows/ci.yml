@@ -5,9 +5,13 @@
 # so that the "Build and test" check always reports and can be a required
 # status check on main. A workflow-level `paths:` filter would leave that
 # check pending on docs-only PRs and block them from merging. Instead the
-# first step diffs Go files against the PR base (or the previous main commit)
-# and the build and test steps run only when they changed; otherwise the job
-# passes without building.
+# first step diffs Go files, and the files the tests read (the spec, ADRs,
+# JSON schemas and testdata), against the PR base (or the previous main
+# commit); the build and test steps run only when they changed. Otherwise
+# the job passes without building.
+#
+# The test step also writes the eval coverage report (which eval rules have
+# a code check) to the job summary.
 name: CI
 
 on:
@@ -36,7 +40,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         # Exit code 1 (changes) or 128 (no usable base, e.g. a new branch) both build.
-        run: git diff --quiet "$BASE" HEAD -- '*.go' go.mod go.sum .github/workflows/ci.yml || echo "go=true" >> "$GITHUB_OUTPUT"
+        run: >-
+          git diff --quiet "$BASE" HEAD --
+          '*.go' go.mod go.sum .github/workflows/ci.yml
+          'docs/spec/*' 'docs/adr/*' 'schema/*' '*testdata*'
+          || echo "go=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@v7
         if: steps.changes.outputs.go == 'true'
@@ -51,4 +59,4 @@ jobs:
 
       - name: Test
         if: steps.changes.outputs.go == 'true'
-        run: go test ./...
+        run: MINT_EVAL_REPORT="$GITHUB_STEP_SUMMARY" go test ./...
