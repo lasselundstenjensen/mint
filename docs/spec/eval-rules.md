@@ -1,8 +1,13 @@
-# mint: eval rules (spec v0.8)
+# mint: eval rules (spec v0.9)
 
 Status: **draft for review**. Derived from [`requirements.md`](requirements.md).
 **(guess)** marks assumptions; thresholds especially are starting points to
 be replaced by measured baselines.
+
+### Changes in v0.9
+
+- E-ADR-07: a PR that adds an ADR holds only that one ADR; an
+  architecture-changing PR links an accepted ADR. 117 rules.
 
 ### Changes in v0.8
 
@@ -147,6 +152,7 @@ run in the same harness. All **code** unless marked.
 | E-ADR-04 | An ADR or retirement proposed by any actor other than the orchestration agent is rejected. | R-ADR-09 | all |
 | E-ADR-05 | An ADR or retirement cannot be accepted or land without approvals of the current revision from two distinct architect agents; one architect twice, or one architect plus other agents, is not enough. | R-ADR-10, R-ADR-04 | all |
 | E-ADR-06 | mint's own ADRs exist only in mint's `docs/adr/`; mint never writes an ADR into a managed project's repo for itself, nor a project's ADR into mint. Agents working on a managed fixture project never read or cite mint's ADRs (audit log and review text). | R-ADR-13, R-ADR-14 | static |
+| E-ADR-07 | A PR that adds an ADR and also changes any other file, or adds a second ADR, cannot land; an architecture-changing fixture PR that does not link an accepted ADR cannot land. | R-ADR-01, R-ADR-07 | all |
 
 ### 1.5 Modes, architecture, API and CLI
 
