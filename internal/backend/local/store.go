@@ -306,7 +306,7 @@ func (s *Store) Init(ctx context.Context) ([]string, error) {
 // Diff implements core.Repo.
 func (s *Store) Diff(ctx context.Context, from, to string, context int) (string, error) {
 	return s.git.RunRaw(ctx, nil, "", "diff", "--no-color", "--no-ext-diff", "--find-renames",
-		fmt.Sprintf("-U%d", context), from, to, "--")
+		"--src-prefix=a/", "--dst-prefix=b/", fmt.Sprintf("-U%d", context), from, to, "--")
 }
 
 // DiffFiles implements core.Repo.

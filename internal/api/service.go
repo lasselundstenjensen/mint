@@ -203,7 +203,7 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	var diff []core.FileDiff
 	if len(in.Comments) > 0 {
 		cur := p.Current()
-		patch, err := s.repo.Diff(ctx, cur.Base, cur.Head, 3)
+		patch, err := s.repo.Diff(ctx, cur.Base, cur.Head, diffContext)
 		if err != nil {
 			return nil, err
 		}

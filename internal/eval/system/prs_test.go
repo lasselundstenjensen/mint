@@ -15,6 +15,9 @@ import (
 
 func write(t *testing.T, dir, name, content string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -292,4 +295,28 @@ func gitEnv(dir, env string, args ...string) (string, error) {
 	cmd.Env = append(os.Environ(), env)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// TestCommentsIgnoreUserDiffConfig: a reviewer's git config must not change
+// which lines can be commented on. diff.noprefix drops the a/ and b/
+// prefixes from git diff output, so a file in a directory named "b" would
+// lose part of its path if mint relied on the default prefixes.
+func TestCommentsIgnoreUserDiffConfig(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-REV-01") {
+		t.Run(backend, func(t *testing.T) {
+			dir, svc, pr := codePR(t)
+			eval.Identity(t, dir, "Alice")
+			write(t, dir, "b/x.txt", "one\n")
+			eval.Git(t, dir, "add", ".")
+			eval.Git(t, dir, "commit", "-qm", "feat: add b/x.txt")
+			must[*api.PR](t)(svc.UpdatePR(ctx, pr.ID, ""))
+			eval.Identity(t, dir, "Bob")
+			eval.Git(t, dir, "config", "diff.noprefix", "true")
+			_, err := svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "comment",
+				Comments: []api.CommentInput{{Path: "b/x.txt", StartLine: 1, Body: "x"}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }

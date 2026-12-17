@@ -157,3 +157,23 @@ func TestParseDiffAndMapLines(t *testing.T) {
 		t.Error("commentable lines are those inside a hunk")
 	}
 }
+
+// TestParseDiffQuotedPaths: git quotes paths with special characters
+// ("sp \303\251.txt") and ends header paths with a tab when they contain a
+// space; the parser must return the real path.
+func TestParseDiffQuotedPaths(t *testing.T) {
+	eval.Rule(t, "E-REV-01")
+	patch := "diff --git \"a/sp \\303\\251\\\"x.txt\" \"b/sp \\303\\251\\\"x.txt\"\n" +
+		"--- \"a/sp \\303\\251\\\"x.txt\"\t\n+++ \"b/sp \\303\\251\\\"x.txt\"\t\n@@ -1 +1 @@\n-a\n+b\n" +
+		"diff --git a/plain name.txt b/plain name.txt\n--- a/plain name.txt\t\n+++ b/plain name.txt\t\n@@ -1 +1 @@\n-a\n+b\n"
+	files, err := ParseDiff(patch)
+	if err != nil || len(files) != 2 {
+		t.Fatalf("%+v %v", files, err)
+	}
+	if files[0].NewPath != "sp é\"x.txt" || files[0].OldPath != "sp é\"x.txt" {
+		t.Errorf("quoted path parsed as %q", files[0].NewPath)
+	}
+	if files[1].NewPath != "plain name.txt" {
+		t.Errorf("path with a space parsed as %q", files[1].NewPath)
+	}
+}

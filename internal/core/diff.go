@@ -20,7 +20,10 @@ type FileDiff struct {
 }
 
 // ParseDiff reads the file headers and hunk headers of a git unified diff
-// (git diff -U<n>). It ignores the line contents.
+// (git diff -U<n>). It ignores the line contents. It expects git's default
+// "a/" and "b/" path prefixes, so callers must run git diff with
+// --src-prefix=a/ --dst-prefix=b/ to override any diff.noprefix or
+// diff.mnemonicPrefix setting in the user's git config.
 func ParseDiff(patch string) ([]FileDiff, error) {
 	var files []FileDiff
 	var cur *FileDiff
@@ -35,9 +38,9 @@ func ParseDiff(patch string) ([]FileDiff, error) {
 		case strings.HasPrefix(line, "+++ "):
 			cur.NewPath = diffPath(strings.TrimPrefix(line, "+++ "), "b/")
 		case strings.HasPrefix(line, "rename from "):
-			cur.OldPath = strings.TrimPrefix(line, "rename from ")
+			cur.OldPath = unquotePath(strings.TrimPrefix(line, "rename from "))
 		case strings.HasPrefix(line, "rename to "):
-			cur.NewPath = strings.TrimPrefix(line, "rename to ")
+			cur.NewPath = unquotePath(strings.TrimPrefix(line, "rename to "))
 		case strings.HasPrefix(line, "@@ "):
 			h, err := parseHunk(line)
 			if err != nil {
@@ -49,11 +52,26 @@ func ParseDiff(patch string) ([]FileDiff, error) {
 	return files, nil
 }
 
+// diffPath turns a "---" or "+++" header path into a repository path.
+// git ends the path with a tab when it contains a space.
 func diffPath(p, prefix string) string {
+	p = strings.TrimSuffix(p, "\t")
 	if p == "/dev/null" {
 		return ""
 	}
-	return strings.TrimPrefix(strings.TrimSuffix(p, "\t"), prefix)
+	return strings.TrimPrefix(unquotePath(p), prefix)
+}
+
+// unquotePath undoes git's quoting of unusual paths: git writes them in
+// double quotes with C-style escapes, such as "sp \303\251.txt" for "sp é.txt".
+func unquotePath(p string) string {
+	if !strings.HasPrefix(p, `"`) {
+		return p
+	}
+	if u, err := strconv.Unquote(p); err == nil {
+		return u
+	}
+	return p
 }
 
 // parseHunk reads "@@ -a,b +c,d @@ ...".
