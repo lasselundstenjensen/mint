@@ -112,6 +112,10 @@ Who decides (R-ADR-09 to R-ADR-16):
 - **Constructive reviews, no style opinions.** Whenever mint reviews its own
   PRs (for example with reviewer agents), a review gives constructive
   feedback on what the change does. It holds no opinions on style.
+- **No broken windows.** Don't leave bad code, a failing or flaky test, a
+  warning, dead code or an outdated doc behind. Fix it when you find it, or,
+  if it is out of scope, record it as an issue right away so it is not
+  forgotten.
 
 ## Working rules
 
