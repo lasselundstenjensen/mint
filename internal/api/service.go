@@ -9,6 +9,7 @@ import (
 
 	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/rs/zerolog"
 )
 
 // Service is the in-process service API (R-ARCH-05). An HTTP/JSON transport
@@ -33,6 +34,15 @@ var ErrRule = core.ErrRule
 
 // ErrNotFound marks a missing PR.
 var ErrNotFound = core.ErrNotFound
+
+// append stores rec on the issue or PR id and logs it (R-CLI-10).
+func (s *Service) append(ctx context.Context, kind core.Kind, id string, rec core.Record) error {
+	if err := s.store.Append(ctx, kind, id, rec); err != nil {
+		return err
+	}
+	zerolog.Ctx(ctx).Info().Str("kind", string(kind)).Str("id", id).Str("type", string(rec.Type)).Msg("record appended")
+	return nil
+}
 
 func (s *Service) actor(ctx context.Context, agent string) (core.Actor, error) {
 	name, email, err := s.repo.Identity(ctx)
@@ -85,7 +95,7 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindPR, id, rec); err != nil {
+	if err := s.append(ctx, core.KindPR, id, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, id)
@@ -169,7 +179,7 @@ func (s *Service) UpdatePR(ctx context.Context, id, agent string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindPR, full, rec); err != nil {
+	if err := s.append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)
@@ -222,7 +232,7 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindPR, full, rec); err != nil {
+	if err := s.append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)
