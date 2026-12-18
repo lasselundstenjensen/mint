@@ -3,7 +3,9 @@ package local
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -140,5 +142,24 @@ func TestInitConfiguresRefspecs(t *testing.T) {
 	push, _ := g.Run(ctx, "", "config", "--get-all", "remote.origin.push")
 	if strings.Count(fetch, "refs/mint/*:refs/mint/*") != 1 || strings.Count(push, "refs/mint/*:refs/mint/*") != 1 {
 		t.Fatalf("fetch %q push %q", fetch, push)
+	}
+}
+
+func TestReadFile(t *testing.T) {
+	s, g := newRepo(t)
+	ctx := context.Background()
+	if err := os.WriteFile(filepath.Join(g.Dir, "a.txt"), []byte("content\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "a.txt"}, {"commit", "-qm", "feat: add a.txt"}} {
+		if _, err := g.Run(ctx, "", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data, err := s.ReadFile(ctx, "feat/x", "a.txt"); err != nil || string(data) != "content\n" {
+		t.Errorf("a.txt on feat/x: %q %v", data, err)
+	}
+	if _, err := s.ReadFile(ctx, "main", "a.txt"); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("a.txt on main: %v, want ErrNotFound", err)
 	}
 }

@@ -60,3 +60,26 @@ func TestPolicyFromCommittedFile(t *testing.T) {
 		})
 	}
 }
+
+// TestPolicyAtBase: a PR that edits the policy file is judged under the
+// policy of its target branch, not the one it proposes (R-POL-03).
+func TestPolicyAtBase(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-POL-01") {
+		t.Run(backend, func(t *testing.T) {
+			dir := eval.Repo(t, "Alice")
+			if _, err := api.Init(ctx, dir); err != nil {
+				t.Fatal(err)
+			}
+			eval.Git(t, dir, "checkout", "-q", "-b", "feat/agents-approve")
+			write(t, dir, ".mint/policy.yaml", "required_approvals: 1\nagent_approvals_count: true\n")
+			eval.Git(t, dir, "commit", "-qam", "chore: let agent approvals count")
+			svc := must[*api.Service](t)(api.Open(ctx, dir))
+			pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "chore: let agent approvals count"}))
+			eval.Identity(t, dir, "Bob")
+			p := must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve", AgentName: "reviewer"}))
+			if p.State != "open" {
+				t.Errorf("agent approval under the proposed policy: %s, want open", p.State)
+			}
+		})
+	}
+}

@@ -116,6 +116,12 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 	return p, nil
 }
 
+// Judge derives the PR's state again under another policy.
+func (p *PR) Judge(pol Policy) {
+	p.Policy = pol
+	p.State = p.derive()
+}
+
 // derive computes the state from the reviews of the current revision only, so
 // a new revision drops earlier approvals (R-REV-03). Each reviewer's latest
 // approve or request-changes counts. Any request for changes blocks; the PR
