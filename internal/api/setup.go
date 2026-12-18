@@ -52,6 +52,12 @@ func layoutErr(err error) error {
 	return err
 }
 
+// LogFile and TestLogFile name the files mint logs to (R-CLI-10).
+const (
+	LogFile     = config.LogFile
+	TestLogFile = config.TestLogFile
+)
+
 // Init sets up mint in the repository at dir (R-CLI-05). With no `.mint/`
 // it writes the default files; on an older layout it migrates one layout at
 // a time, one Conventional Commit per step (R-NF-06). It then configures the
@@ -75,6 +81,10 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 		return nil, err
 	}
 	res := &InitResult{From: from, Layout: from, Commits: []Commit{}, Remotes: []string{}}
+	unignored, err := ws.MissingIgnores(ctx, config.LogFiles)
+	if err != nil {
+		return nil, err
+	}
 	if from == 0 && len(files) > 0 {
 		return nil, fmt.Errorf("%w: %s/ has files but no %s: move them away or restore %s from git, then run mint init again",
 			ErrConfig, config.Dir, config.ConfigFile, config.ConfigFile)
@@ -122,6 +132,15 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 		files = next
 		res.Layout = c.layout
 		res.Commits = append(res.Commits, Commit{SHA: sha, Message: c.msg})
+	}
+
+	if len(unignored) > 0 {
+		msg := "chore(mint): ignore mint log files\n\nCreated by mint init.\n"
+		sha, err := ws.Ignore(ctx, "mint log files (R-CLI-10)", unignored, msg)
+		if err != nil {
+			return res, fmt.Errorf("adding mint's log files to .gitignore failed: %w", err)
+		}
+		res.Commits = append(res.Commits, Commit{SHA: sha, Message: msg})
 	}
 
 	backend := "local"

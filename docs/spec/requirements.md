@@ -360,11 +360,12 @@ detailed is in the UI (§15).
 | R-CLI-02 | Every command MUST support `--json` output for agents and scripts. | yes |
 | R-CLI-03 | Errors MUST be actionable: say what failed and what to run next. Non-zero exit on failure. | yes |
 | R-CLI-04 | Implementation language: Go (ADR 0003); a single static binary that also serves the UI. | no |
-| R-CLI-05 | `mint init` creates `.mint/config.yaml`, `.mint/policy.yaml` and `.mint/labels.yaml` with defaults, records the layout version (R-NF-05) and sets up the `refs/mint/*` refspecs. Run again on an older layout, it migrates it (R-NF-06). | yes |
+| R-CLI-05 | `mint init` creates `.mint/config.yaml`, `.mint/policy.yaml` and `.mint/labels.yaml` with defaults, records the layout version (R-NF-05) and sets up the `refs/mint/*` refspecs. Run again on an older layout, it migrates it (R-NF-06). It also adds mint's log files (R-CLI-10) to the repository's root `.gitignore`, in a commit of their own, when they are not listed yet. | yes |
 | R-CLI-06 | `mint add "<title>" [-f <file>]` creates an issue; the body comes from the file, or stdin when no file is given. It adds no labels. | yes |
 | R-CLI-07 | `mint label` lists every open issue with its labels (unlabelled ones included) and the label options from `labels.yaml`. `mint label <id> <label> [--remove]` adds or removes one label. | yes |
 | R-CLI-08 | `mint status` shows counts of issues (open, in progress, done) and PRs (open, awaiting human review, merged), and what the factory is working on now. Nothing more detailed. | yes |
 | R-CLI-09 | `mint review` opens the review UI (R-UI-05). | yes |
+| R-CLI-10 | mint and every tool built from it MUST log their activity with zerolog: each command run, its outcome and the main internal steps it passes. Logs are JSON lines appended to `mint.log` in the directory mint runs in (`mint.test.log` for tests), created if missing; they never go to stdout or stderr. The `MINT_LOG` environment variable sets the level (`debug`, `info`, `warn`, `error`, `off`; `info` when unset). An unknown level is a usage error. | yes |
 
 ## 17a. Factory run
 
