@@ -59,7 +59,8 @@ first: run `mint init` to set it up or migrate it.
 mint logs what it does with [zerolog](https://github.com/rs/zerolog), as JSON
 lines appended to `mint.log` in the directory it runs in (tests use
 `mint.test.log`). Set `MINT_LOG` to `debug`, `warn`, `error` or `off` to
-change the level from the default `info`.
+change the level from the default `info`. `mint init` adds both files to
+the repository's `.gitignore`.
 
 ## Layout
 

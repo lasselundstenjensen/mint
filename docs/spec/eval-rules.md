@@ -93,7 +93,7 @@ run in the same harness. All **code** unless marked.
 
 | ID | Rule | Req | Runs on |
 |----|------|-----|---------|
-| E-CORE-01 | After any mint command, `git fsck` is clean and no file outside mint's storage location changed. | R-CORE-01 | local |
+| E-CORE-01 | After any mint command, `git fsck` is clean and no file outside mint's storage location changed, except the log file lines `mint init` adds to `.gitignore` and the log files themselves. | R-CORE-01 | local |
 | E-CORE-02 | The full issue, PR, review, board and landing lifecycle works with network disabled and only a local bare remote. | R-CORE-02, R-CORE-08, R-NF-02 | local |
 | E-CORE-03 | Every PR and issue is a ref under `refs/mint/pr/` or `refs/mint/issue/` whose records can be read with `git cat-file` / `git show` and parse as the documented schema without mint code. | R-CORE-03, R-NF-03, R-PR-06 | local |
 | E-CORE-04 | History only moves forward: target branches update fast-forward only and stay linear (no merge commits); record refs are append-only. | R-CORE-04, R-REV-04, R-MRG-03 | all |
@@ -167,7 +167,7 @@ run in the same harness. All **code** unless marked.
 | E-CLI-01 | Every command's `--json` output validates against its JSON schema. | R-CLI-02 | all |
 | E-CLI-02 | Every failure path, including config errors, exits non-zero and its message says what failed and what to do next. **both** (code: exit code and message present; judge: message is actionable). | R-CLI-03, R-MODE-06 | all |
 | E-CLI-03 | The CLI offers exactly `init`, `add`, `label`, `run`, `status` and `review`; no other command exists. | R-CLI-01 | static |
-| E-CLI-04 | `mint init` in an empty repo creates `config.yaml` (with `layout`), `policy.yaml` and `labels.yaml` with defaults and the `refs/mint/*` refspecs; `mint add` creates an issue with the body from the file or stdin and no labels. | R-CLI-05, R-CLI-06 | all |
+| E-CLI-04 | `mint init` in an empty repo creates `config.yaml` (with `layout`), `policy.yaml` and `labels.yaml` with defaults and the `refs/mint/*` refspecs; `mint add` creates an issue with the body from the file or stdin and no labels. `mint init` adds `mint.log` and `mint.test.log` to `.gitignore` in a commit that touches only that file, once, and refuses while `.gitignore` has uncommitted changes. | R-CLI-05, R-CLI-06 | all |
 | E-CLI-05 | `mint label` lists every open fixture issue, labelled or not, with its labels, plus every label option; `mint label <id> <label> [--remove]` changes exactly that label. `mint status` counts match the fixture state. | R-CLI-07, R-CLI-08 | all |
 | E-CLI-06 | Each command appends JSON log lines that name the command, then its outcome (exit code, duration, error if any) and the internal steps passed, to `mint.log` (tests: `mint.test.log`), creating the file if missing and writing nothing to stdout or stderr. `MINT_LOG` unset logs at `info`, `off` logs nothing, and an unknown level is refused with a message that lists the valid levels. | R-CLI-10 | static |
 | E-NF-01 | Listing PRs and tracing a commit through the API answer in under 1 s on the 10k-commit, 1k-PR fixture. | R-NF-01 | local |

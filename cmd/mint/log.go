@@ -6,14 +6,14 @@ import (
 	"os"
 	"strings"
 
+	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/rs/zerolog"
 )
 
-// Log files, relative to the directory mint runs in (R-CLI-10). Tests log
-// to their own file so they never mix with real runs.
+// Log files, relative to the directory mint runs in (R-CLI-10).
 const (
-	logFile     = "mint.log"
-	testLogFile = "mint.test.log"
+	logFile     = api.LogFile
+	testLogFile = api.TestLogFile
 )
 
 // openLog opens the log file at path for appending, creating it if it does

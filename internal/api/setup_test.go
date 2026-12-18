@@ -54,7 +54,8 @@ func TestInitSetsUpAndIsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if res.From != 0 || res.Layout != config.Layout || len(res.Commits) != 1 || len(res.Remotes) != 1 {
+		// One setup commit, then one that ignores the log files.
+		if res.From != 0 || res.Layout != config.Layout || len(res.Commits) != 2 || len(res.Remotes) != 1 {
 			t.Fatalf("%s: %+v", name, res)
 		}
 		got := readMint(t, dir)
@@ -66,11 +67,11 @@ func TestInitSetsUpAndIsIdempotent(t *testing.T) {
 		if len(got) != 3 {
 			t.Errorf("%s: .mint/ holds %d files, want config, policy and labels only (no eval files)", name, len(got))
 		}
-		files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD")
+		files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD~1")
 		if files != ".mint/config.yaml\n.mint/labels.yaml\n.mint/policy.yaml" {
 			t.Errorf("%s: init commit touches %q", name, files)
 		}
-		msg := eval.Git(t, dir, "log", "-1", "--format=%B")
+		msg := eval.Git(t, dir, "log", "-1", "--format=%B", "HEAD~1")
 		if err := core.CheckCommitMessage(msg); err != nil {
 			t.Errorf("%s: init commit: %v", name, err)
 		}
@@ -249,5 +250,43 @@ func TestOpenChecksLayoutFirst(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: 1\nbackend: github\n"), 0o644)
 	if _, err := Open(ctx, dir); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "set backend: local") {
 		t.Fatalf("github backend: %v", err)
+	}
+}
+
+func TestInitIgnoresLogFiles(t *testing.T) {
+	eval.Rule(t, "E-CLI-04", "E-CORE-01")
+	dir := eval.Repo(t, "Alice")
+	os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("node_modules"), 0o644)
+	eval.Git(t, dir, "add", ".gitignore")
+	eval.Git(t, dir, "commit", "-qm", "chore: ignore node_modules")
+
+	res, err := Init(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Commits) != 2 {
+		t.Fatalf("want a setup commit and an ignore commit, got %+v", res.Commits)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if want := "node_modules\n# mint log files (R-CLI-10)\nmint.log\nmint.test.log\n"; string(b) != want {
+		t.Fatalf(".gitignore is %q, want %q", b, want)
+	}
+	if files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD"); files != ".gitignore" {
+		t.Fatalf("ignore commit touches %q", files)
+	}
+	if err := core.CheckCommitMessage(eval.Git(t, dir, "log", "-1", "--format=%B")); err != nil {
+		t.Fatalf("ignore commit: %v", err)
+	}
+	assertClean(t, dir)
+
+	if res, err := Init(ctx, dir); err != nil || len(res.Commits) != 0 {
+		t.Fatalf("second init: %+v %v", res, err)
+	}
+
+	dirty := eval.Repo(t, "Alice")
+	os.WriteFile(filepath.Join(dirty, ".gitignore"), []byte("tmp/\n"), 0o644)
+	_, err = Init(ctx, dirty)
+	if err == nil || !strings.Contains(err.Error(), ".gitignore has uncommitted changes") || !strings.Contains(err.Error(), "commit or stash") {
+		t.Fatalf("init with an uncommitted .gitignore: %v", err)
 	}
 }
