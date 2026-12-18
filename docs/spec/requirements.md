@@ -1,4 +1,4 @@
-# mint: requirements outline (spec v0.9)
+# mint: requirements outline (spec v0.10)
 
 Status: **draft for review**. Items marked **(guess)** are assumptions made
 to get a first version on paper; confirm or change them before building.
@@ -13,6 +13,13 @@ The requirements and [`eval-rules.md`](eval-rules.md) share one spec version.
 The **Eval** column marks whether a requirement must be covered by at least
 one eval rule (`yes`) or is not evaluated (`no`, with the reason in the
 list at the end of `eval-rules.md`). E-HAR-01 enforces it.
+
+### Changes in v0.10
+
+- Q3 and Q8 settled by the maintainer (2026-12-18): agent approvals are
+  advisory by default and policy may make them count (R-POL-04); all four
+  escalation triggers stay (R-REV-08); default critical areas, confidence
+  threshold and default owners are set (R-REV-08, R-REV-11, R-POL-04).
 
 ### Changes in v0.9
 
@@ -213,10 +220,10 @@ or taste, is escalated to a human before the PR can pass review.
 | R-REV-05 | Agent reviews MUST be labelled as such and record the agent name, version, model and prompt/config hash. In GitHub mode this goes in a marked block in the review body **(guess)**. | yes |
 | R-REV-06 | *Retired in v0.3.* Signing is out of v1 (see §1). | no |
 | R-REV-07 | Human and agent reviews MUST use the same record format and workflow; a PR may have any mix of both. | yes |
-| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence is below a configured threshold; or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). The architecture decision itself, once captured in an ADR, is not escalated under (d): two agreeing architect agents decide it (R-ADR-10, R-ADR-16). | yes |
+| R-REV-08 | An agent reviewer MUST escalate to a human when: (a) the change touches a configured **critical area** (e.g. security, auth, secrets handling, policy/config, data migrations, deletion of data, public API); (b) it finds a finding of `critical` severity; (c) its own confidence, reported from 0 to 1 with its review, is below the policy's threshold (default 0.7); or (d) the decision needs **judgement, subject-matter expertise or taste** (product behaviour, UX, naming, architecture direction, trade-offs with no single right answer). The architecture decision itself, once captured in an ADR, is not escalated under (d): two agreeing architect agents decide it (R-ADR-10, R-ADR-16). | yes |
 | R-REV-09 | An escalation MUST record: trigger (a–d above), the rule or path that fired, a specific question for the human, the agent's own assessment so far, and the human or group asked. | yes |
 | R-REV-10 | An escalated PR MUST NOT merge until a human from the requested group has reviewed the current revision and resolved the escalation. Agent approvals never resolve an escalation. | yes |
-| R-REV-11 | Critical areas (path globs, labels) and their expert owners (people or groups) MUST be configured in the committed policy file **(guess: CODEOWNERS-like section in `.mint/policy.yaml`)**. | yes |
+| R-REV-11 | Critical areas (path globs) and their expert owners (people or groups) MUST be configured in the committed `.mint/policy.yaml`. Each area names its owners; a `default` owner list covers areas that name none. If no owner applies, any human may resolve the escalation. By default `.mint/**` and `.github/workflows/**` are critical areas; other common areas (security and auth, secrets, migrations, data deletion, public API, dependencies) ship as commented-out examples, because their paths differ per project. | yes |
 | R-REV-12 | Humans MAY escalate too (ask for a specific expert). In GitHub mode, an escalation requests a review from the owner user/team and adds a `mint:escalated` label **(guess)**. | yes |
 
 ## 9. Merge and traceability
@@ -285,7 +292,7 @@ projects with their own decisions (R-ADR-14).
 | R-POL-01 | Merge policy MUST be configured in a committed file (`.mint/policy.yaml`), versioned like code. | yes |
 | R-POL-02 | Policy MUST support: required approvals count, required reviewer groups, whether agent approvals count, whether the author may self-approve, required checks, critical areas and expert owners (R-REV-11), agent confidence threshold for escalation, and path hints for architecture changes (R-ADR-07). | yes |
 | R-POL-03 | Changes to the policy file itself MUST go through a PR under the *current* policy. | yes |
-| R-POL-04 | Default policy **(guess)**: 1 human approval required; agent approvals are advisory only; no self-approval. | yes |
+| R-POL-04 | Default policy: 1 human approval required; agent approvals are advisory only (policy MAY make them count); no self-approval; critical areas `.mint/**` and `.github/workflows/**` with an empty default owner list; agent confidence threshold 0.7. | yes |
 
 ## 12. Checks
 
@@ -394,7 +401,8 @@ detailed is in the UI (§15).
   (R-PR-06, ADR 0002).
 - **Q2. Trailers.** *Settled in v0.3:* per-commit `Mint-PR`, `Mint-Revision`,
   `Reviewed-by`, plus `Mint-Agent` for agent-authored commits.
-- **Q3. Do agent approvals ever count toward merge policy?** Draft says no by default.
+- **Q3. Do agent approvals ever count toward merge policy?** *Settled
+  2026-12-18:* advisory by default; policy may make them count (R-POL-04).
 - **Q4. Language.** *Settled 2026-12-14:* Go (R-CLI-04, ADR 0003).
 - **Q5. Which agents are in v1?** R-AGT-01 lists orchestration, architect,
   author, reviewer and fixer agents. Is the author/reviewer/fixer split right?
@@ -405,8 +413,8 @@ detailed is in the UI (§15).
 - **Q7. Reviews in GitHub mode.** Should mint also commit a copy of GitHub
   reviews into the repo (so traceability survives leaving GitHub), or are the
   per-commit trailers enough? Draft: trailers only.
-- **Q8. Escalation triggers.** Is the list in R-REV-08 right, and which
-  critical areas should ship as defaults?
+- **Q8. Escalation triggers.** *Settled 2026-12-18:* all four triggers of
+  R-REV-08 stay; defaults in R-REV-11 and R-POL-04.
 - **Q9. Checks in the merge queue.** Must required checks re-run on every
   rebased result, or only when the target moved since the checks ran?
 - **Q10. Spotting architecture changes.** How does mint decide a PR is

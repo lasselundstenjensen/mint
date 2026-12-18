@@ -84,8 +84,8 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
   hints) therefore ship as `.mint/` layout 2 with a migration step from
   layout 1 and a layout-1 fixture (R-NF-05, R-NF-06, E-NF-02). The same
   applies to every later milestone that adds config keys.
-- **Blocks on:** Q3 (do agent approvals count), Q8 (triggers, default
-  critical areas, confidence threshold, default owners).
+- **Decided (2026-12-18):** Q3 and Q8, see R-REV-08, R-REV-11 and
+  R-POL-04.
 
 ### M5. Checks and landing **ADR** (merge queue)
 - **Delivers:** check records; serial merge queue; fast-forward-only
