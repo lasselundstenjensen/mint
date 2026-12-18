@@ -1,0 +1,8 @@
+# mint configuration. Edit by hand; changes go through a PR (R-MODE-04).
+
+# Layout version of the files in .mint/. Written by mint init; do not edit.
+layout: 1
+
+# Where issues, PRs and reviews are kept: local (refs in this repository)
+# or github.
+backend: local

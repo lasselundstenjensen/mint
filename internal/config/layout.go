@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"strings"
 )
 
 // Defaults returns the files `mint init` writes into a repository that has
@@ -32,7 +33,7 @@ allow_self_approval: false
 
 # Checks that must pass before a PR can land.
 required_checks: []
-`),
+` + criticalAreasYAML),
 		LabelsFile: []byte(`# Labels that issues may carry (R-ISS-05). Add your own below.
 # The label factory is built in and cannot be removed (R-ISS-06).
 labels:
@@ -41,6 +42,37 @@ labels:
 `),
 	}
 }
+
+// criticalAreasYAML is the escalation part of the default policy.yaml,
+// new in layout 2.
+const criticalAreasYAML = `
+# Critical areas (R-REV-11): an agent reviewer escalates every PR that
+# touches one of these paths to a human (R-REV-08). Paths are globs; **
+# matches any number of directories. Owners are the email addresses of
+# the people who resolve the escalation; default_owners covers areas that
+# name none. With no owner, any human may resolve it.
+critical_areas:
+  - name: mint config
+    paths: [".mint/**"]
+  - name: CI workflows
+    paths: [".github/workflows/**"]
+  # Examples; adjust the paths to this repository and uncomment:
+  # - name: security and auth
+  #   paths: ["internal/auth/**"]
+  #   owners: [security-lead@example.com]
+  # - name: secrets handling
+  #   paths: ["**/secrets/**"]
+  # - name: data migrations and schema changes
+  #   paths: ["migrations/**"]
+  # - name: public API
+  #   paths: ["api/**"]
+  # - name: dependencies
+  #   paths: ["go.mod", "go.sum", "package.json"]
+default_owners: []
+
+# An agent reviewer less confident than this (0 to 1) escalates (R-REV-08).
+confidence_threshold: 0.7
+`
 
 // Step migrates `.mint/` from layout From to From+1 (R-NF-06). Apply gets a
 // copy of the files and returns the files of the next layout; it must not
@@ -57,10 +89,31 @@ type Migrator struct {
 	Steps  []Step
 }
 
-// DefaultMigrator migrates to this build's Layout. Layout 1 is the first,
-// so there are no steps yet; add one here for every layout bump.
+// DefaultMigrator migrates to this build's Layout. Add a step here for
+// every layout bump.
 func DefaultMigrator() Migrator {
-	return Migrator{Layout: Layout}
+	return Migrator{Layout: Layout, Steps: []Step{
+		{From: 1, Title: "Add critical areas, default owners and the agent confidence threshold to policy.yaml.", Apply: addCriticalAreas},
+	}}
+}
+
+// addCriticalAreas is the step from layout 1 to 2. It appends the new
+// policy keys with their defaults and keeps everything the user wrote.
+func addCriticalAreas(f Files) (Files, error) {
+	cfg := string(f[ConfigFile])
+	if !strings.Contains(cfg, "layout: 1\n") {
+		return nil, configErr(ConfigFile, "expected layout: 1")
+	}
+	f[ConfigFile] = []byte(strings.Replace(cfg, "layout: 1\n", "layout: 2\n", 1))
+	policy, ok := f[PolicyFile]
+	if !ok {
+		return f, nil // no policy file: the defaults already apply
+	}
+	if len(policy) > 0 && policy[len(policy)-1] != '\n' {
+		policy = append(policy, '\n')
+	}
+	f[PolicyFile] = append(policy, criticalAreasYAML...)
+	return f, nil
 }
 
 // Plan returns the steps that take layout from to m.Layout, in order, or an

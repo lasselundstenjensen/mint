@@ -195,12 +195,20 @@ classDiagram
         bool AgentApprovalsCount
         bool AllowSelfApproval
         string[] RequiredChecks
+        string[] DefaultOwners
+        float ConfidenceThreshold
+    }
+    class CriticalArea {
+        string Name
+        string[] Paths
+        string[] Owners
     }
     class Label {
         string Name
         string Description
     }
     Config .. Policy : .mint/policy.yaml
+    Policy "1" *-- "0..*" CriticalArea : critical_areas
     Config .. Label : .mint/labels.yaml (factory built in)
 ```
 

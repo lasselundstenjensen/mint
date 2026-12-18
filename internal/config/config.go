@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/bmatcuk/doublestar/v4"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -32,7 +33,7 @@ const (
 // Layout is the `.mint/` layout version this build of mint reads and writes
 // (R-NF-05). Raise it, and add a Step, whenever the files change in a way
 // an older mint would misread.
-const Layout = 1
+const Layout = 2
 
 // FactoryLabel is built in: it always exists and marks an issue for
 // `mint run` (R-ISS-06).
@@ -55,13 +56,28 @@ type Config struct {
 }
 
 // Policy is `.mint/policy.yaml`: the merge policy (R-POL-01, R-POL-02). Its
-// defaults are R-POL-04. Critical areas, owners and escalation settings are
-// added with M4.
+// defaults are R-POL-04.
 type Policy struct {
 	RequiredApprovals   int      `yaml:"required_approvals"`
 	AgentApprovalsCount bool     `yaml:"agent_approvals_count"`
 	AllowSelfApproval   bool     `yaml:"allow_self_approval"`
 	RequiredChecks      []string `yaml:"required_checks"`
+	// CriticalAreas are paths where an agent reviewer must escalate to a
+	// human (R-REV-08, R-REV-11). Owners resolve the escalation;
+	// DefaultOwners do for areas that name none.
+	CriticalAreas []CriticalArea `yaml:"critical_areas"`
+	DefaultOwners []string       `yaml:"default_owners"`
+	// ConfidenceThreshold: an agent reviewer less confident than this, on a
+	// scale from 0 to 1, escalates (R-REV-08 c).
+	ConfidenceThreshold float64 `yaml:"confidence_threshold"`
+}
+
+// CriticalArea is a named set of path globs (with ** for any depth) and the
+// email addresses of the people who own them.
+type CriticalArea struct {
+	Name   string   `yaml:"name"`
+	Paths  []string `yaml:"paths"`
+	Owners []string `yaml:"owners"`
 }
 
 // Label is one allowed issue label (R-ISS-05).
@@ -248,11 +264,53 @@ func (p Policy) validate() error {
 	if p.RequiredApprovals < 0 {
 		return configErr(PolicyFile, "required_approvals is %d: use 0 or more", p.RequiredApprovals)
 	}
+	if p.ConfidenceThreshold < 0 || p.ConfidenceThreshold > 1 {
+		return configErr(PolicyFile, "confidence_threshold is %v: use a number from 0 to 1", p.ConfidenceThreshold)
+	}
+	if err := checkOwners(p.DefaultOwners); err != nil {
+		return err
+	}
+	for _, a := range p.CriticalAreas {
+		switch {
+		case a.Name == "":
+			return configErr(PolicyFile, "a critical area has no name")
+		case len(a.Paths) == 0:
+			return configErr(PolicyFile, "critical area %q has no paths", a.Name)
+		}
+		for _, g := range a.Paths {
+			if !doublestar.ValidatePattern(g) {
+				return configErr(PolicyFile, "critical area %q: bad path pattern %q", a.Name, g)
+			}
+		}
+		if err := checkOwners(a.Owners); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkOwners accepts email addresses only: owners are people, named by the
+// email of their git identity.
+func checkOwners(owners []string) error {
+	for _, o := range owners {
+		if !strings.Contains(o, "@") || strings.ContainsAny(o, " \t") {
+			return configErr(PolicyFile, "owner %q is not an email address", o)
+		}
+	}
 	return nil
 }
 
 // DefaultPolicy is R-POL-04: one human approval, agent approvals advisory,
 // no self-approval.
 func DefaultPolicy() Policy {
-	return Policy{RequiredApprovals: 1, RequiredChecks: []string{}}
+	return Policy{
+		RequiredApprovals: 1,
+		RequiredChecks:    []string{},
+		CriticalAreas: []CriticalArea{
+			{Name: "mint config", Paths: []string{".mint/**"}},
+			{Name: "CI workflows", Paths: []string{".github/workflows/**"}},
+		},
+		DefaultOwners:       []string{},
+		ConfidenceThreshold: 0.7,
+	}
 }
