@@ -51,7 +51,7 @@ func (s *Service) changePR(ctx context.Context, pr, agent string,
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindPR, full, rec); err != nil {
+	if err := s.append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)

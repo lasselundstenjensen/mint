@@ -7,6 +7,7 @@ import (
 
 	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/rs/zerolog"
 )
 
 // AddIssue creates an issue with no labels (R-CLI-06).
@@ -24,7 +25,7 @@ func (s *Service) AddIssue(ctx context.Context, in AddIssueInput) (*Issue, error
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindIssue, id, rec); err != nil {
+	if err := s.append(ctx, core.KindIssue, id, rec); err != nil {
 		return nil, err
 	}
 	return s.GetIssue(ctx, id)
@@ -70,7 +71,9 @@ func (s *Service) LabelView(ctx context.Context) (*LabelView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &LabelView{Issues: issues, Options: s.LabelOptions()}, nil
+	v := &LabelView{Issues: issues, Options: s.LabelOptions()}
+	zerolog.Ctx(ctx).Info().Int("issues", len(v.Issues)).Int("options", len(v.Options)).Msg("labels listed")
+	return v, nil
 }
 
 // SetLabel adds or removes one label (R-CLI-07). Only labels in
@@ -141,7 +144,7 @@ func (s *Service) changeIssue(ctx context.Context, issue, agent string,
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Append(ctx, core.KindIssue, is.ID, rec); err != nil {
+	if err := s.append(ctx, core.KindIssue, is.ID, rec); err != nil {
 		return nil, err
 	}
 	return s.GetIssue(ctx, is.ID)
@@ -187,6 +190,7 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 			st.Issues.Open++
 		}
 	}
+	zerolog.Ctx(ctx).Info().Int("issues", len(issues)).Int("prs", len(prIDs)).Msg("status counted")
 	return st, nil
 }
 

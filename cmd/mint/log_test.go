@@ -4,28 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
-	"github.com/rs/zerolog"
 )
 
 // TestMain sends the logs of every test run to mint.test.log (R-CLI-10).
 func TestMain(m *testing.M) {
-	f, err := openLog(testLogFile)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	log, _ := newLogger("debug", f)
-	zerolog.DefaultContextLogger = &log
-	code := m.Run()
-	f.Close()
-	os.Exit(code)
+	os.Exit(eval.RunLogged(m, testLogFile))
 }
 
 // logLines decodes JSON log lines.
@@ -157,4 +147,43 @@ func fileSize(t *testing.T, path string) int64 {
 		t.Fatal(err)
 	}
 	return fi.Size()
+}
+
+// messages returns the log messages at info level and above, in order.
+func messages(t *testing.T, logs *bytes.Buffer) []string {
+	t.Helper()
+	var out []string
+	for _, l := range logLines(t, logs) {
+		out = append(out, l["message"].(string))
+	}
+	return out
+}
+
+func TestStepsAreLogged(t *testing.T) {
+	eval.Rule(t, "E-CLI-06")
+	dir := eval.Repo(t, "Alice")
+	steps := map[string][]string{
+		"init":   {"layout read", "layout step committed", "log files ignored", "refspecs configured"},
+		"add":    {"config loaded", "backend opened", "record appended"},
+		"label":  {"config loaded", "backend opened", "labels listed"},
+		"status": {"config loaded", "backend opened", "status counted"},
+	}
+	for _, args := range [][]string{{"init"}, {"add", "feat: one"}, {"label"}, {"status"}} {
+		logs, code := mintLogged(t, "info", dir, args...)
+		if code != 0 {
+			t.Fatalf("mint %v: exit %d", args, code)
+		}
+		got := messages(t, logs)
+		want := append(append([]string{"command started"}, steps[args[0]]...), "command finished")
+		if !slices.Equal(got, want) {
+			t.Errorf("mint %v logged %q, want %q", args, got, want)
+		}
+	}
+
+	logs, _ := mintLogged(t, "info", dir, "add", "feat: two")
+	for _, l := range logLines(t, logs) {
+		if l["message"] == "record appended" && (l["kind"] != "issue" || l["type"] != "issue.opened" || l["id"] == nil) {
+			t.Errorf("record line lacks kind, type or id: %v", l)
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/backend/local"
 	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/workspace"
+	"github.com/rs/zerolog"
 )
 
 // ErrConfig marks errors about the content of `.mint/` or its layout.
@@ -29,12 +30,15 @@ func Open(ctx context.Context, dir string) (*Service, error) {
 	if err != nil {
 		return nil, layoutErr(err)
 	}
+	log := zerolog.Ctx(ctx)
+	log.Info().Int("layout", set.Config.Layout).Str("backend", set.Config.Backend).Msg("config loaded")
 	switch set.Config.Backend {
 	case "local":
 		st, err := local.Open(ctx, ws.Root)
 		if err != nil {
 			return nil, err
 		}
+		log.Info().Str("backend", "local").Str("root", ws.Root).Msg("backend opened")
 		s := New(st, st)
 		s.config = set
 		return s, nil
@@ -80,6 +84,8 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 	if err != nil {
 		return nil, err
 	}
+	log := zerolog.Ctx(ctx)
+	log.Info().Int("layout", from).Int("current", config.Layout).Msg("layout read")
 	res := &InitResult{From: from, Layout: from, Commits: []Commit{}, Remotes: []string{}}
 	unignored, err := ws.MissingIgnores(ctx, config.LogFiles)
 	if err != nil {
@@ -132,6 +138,7 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 		files = next
 		res.Layout = c.layout
 		res.Commits = append(res.Commits, Commit{SHA: sha, Message: c.msg})
+		log.Info().Int("layout", c.layout).Str("commit", sha).Msg("layout step committed")
 	}
 
 	if len(unignored) > 0 {
@@ -141,6 +148,7 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 			return res, fmt.Errorf("adding mint's log files to .gitignore failed: %w", err)
 		}
 		res.Commits = append(res.Commits, Commit{SHA: sha, Message: msg})
+		log.Info().Strs("files", unignored).Str("commit", sha).Msg("log files ignored")
 	}
 
 	backend := "local"
@@ -161,6 +169,7 @@ func initWith(ctx context.Context, dir string, m config.Migrator) (*InitResult, 
 			return res, err
 		}
 		res.Remotes = append(res.Remotes, remotes...)
+		log.Info().Strs("remotes", remotes).Msg("refspecs configured")
 	}
 	return res, nil
 }
