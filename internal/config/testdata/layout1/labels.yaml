@@ -1,0 +1,5 @@
+# Labels that issues may carry (R-ISS-05). Add your own below.
+# The label factory is built in and cannot be removed (R-ISS-06).
+labels:
+  - name: factory
+    description: Let the mint factory work on this issue (mint run).
