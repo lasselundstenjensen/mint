@@ -139,9 +139,12 @@ classDiagram
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
 - **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
   from the reviews of the current revision only, leaving out retracted
-  ones: any reviewer's latest `request-changes` gives `changes-requested`,
-  otherwise any `approve` gives `approved`, otherwise `open`. `merged` is
-  reached only by landing (M5).
+  ones: any reviewer's latest `request-changes` gives `changes-requested`
+  (agents included), otherwise `approved` once the approvals that count
+  reach the policy's `RequiredApprovals` (and at least one), otherwise
+  `open`. Agent approvals count only if `AgentApprovalsCount` is set; the
+  author may approve only if `AllowSelfApproval` is set (R-POL-02,
+  R-POL-04). `merged` is reached only by landing (M5).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,
@@ -230,7 +233,7 @@ appended) through the logger in the request context.
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
-| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval; drafts not approvable; body or line comments required for `request-changes` and `escalate`; line comments inside the revision's diff |
+| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval unless the policy allows it; drafts not approvable; body or line comments required for `request-changes` and `escalate`; line comments inside the revision's diff |
 
 ## Layers
 

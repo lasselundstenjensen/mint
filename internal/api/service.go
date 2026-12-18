@@ -243,7 +243,7 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	return core.Replay(recs)
+	return core.Replay(recs, corePolicy(s.config.Policy))
 }
 
 func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) {
@@ -337,4 +337,13 @@ func detail(p *core.PR) *PR {
 		out.Timeline = append(out.Timeline, ev)
 	}
 	return out
+}
+
+// corePolicy is the part of the policy the core needs to judge reviews.
+func corePolicy(p config.Policy) core.Policy {
+	return core.Policy{
+		RequiredApprovals:   p.RequiredApprovals,
+		AgentApprovalsCount: p.AgentApprovalsCount,
+		AllowSelfApproval:   p.AllowSelfApproval,
+	}
 }
