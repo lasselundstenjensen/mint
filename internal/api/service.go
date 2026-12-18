@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -243,7 +244,30 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	return core.Replay(recs, corePolicy(s.config.Policy))
+	p, err := core.Replay(recs, core.Policy{}) // judged below, once the target branch is known
+	if err != nil {
+		return nil, err
+	}
+	// A PR is judged under the policy of the branch it targets, never the
+	// policy it proposes (R-POL-03).
+	pol, err := s.policyAt(ctx, p.TargetBranch)
+	if err != nil {
+		return nil, err
+	}
+	p.Judge(corePolicy(pol))
+	return p, nil
+}
+
+// policyAt reads the committed policy file at a branch's tip.
+func (s *Service) policyAt(ctx context.Context, branch string) (config.Policy, error) {
+	data, err := s.repo.ReadFile(ctx, branch, config.Dir+"/"+config.PolicyFile)
+	if errors.Is(err, core.ErrNotFound) {
+		return config.ParsePolicy(nil)
+	}
+	if err != nil {
+		return config.Policy{}, err
+	}
+	return config.ParsePolicy(data)
 }
 
 func (s *Service) resolveID(ctx context.Context, prefix string) (string, error) {

@@ -183,6 +183,22 @@ func Parse(f Files) (*Set, error) {
 	return &s, nil
 }
 
+// ParsePolicy parses the content of a policy.yaml as Parse does. A nil
+// data means there is no policy file, so DefaultPolicy applies.
+func ParsePolicy(data []byte) (Policy, error) {
+	p := DefaultPolicy()
+	if data == nil {
+		return p, nil
+	}
+	if err := decode(Files{PolicyFile: data}, PolicyFile, &p, false); err != nil {
+		return Policy{}, err
+	}
+	if err := p.validate(); err != nil {
+		return Policy{}, err
+	}
+	return p, nil
+}
+
 func decode(f Files, name string, v any, required bool) error {
 	data, ok := f[name]
 	if !ok {
@@ -207,8 +223,8 @@ func (s *Set) validate() error {
 	if !valid {
 		return configErr(ConfigFile, "unknown backend %q: use one of %s", s.Config.Backend, strings.Join(Backends, ", "))
 	}
-	if s.Policy.RequiredApprovals < 0 {
-		return configErr(PolicyFile, "required_approvals is %d: use 0 or more", s.Policy.RequiredApprovals)
+	if err := s.Policy.validate(); err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	for _, l := range s.Labels.Labels {
@@ -224,6 +240,13 @@ func (s *Set) validate() error {
 	}
 	if !seen[FactoryLabel] {
 		return configErr(LabelsFile, "the built-in label %q is missing: add it back", FactoryLabel)
+	}
+	return nil
+}
+
+func (p Policy) validate() error {
+	if p.RequiredApprovals < 0 {
+		return configErr(PolicyFile, "required_approvals is %d: use 0 or more", p.RequiredApprovals)
 	}
 	return nil
 }
