@@ -34,7 +34,7 @@ func openPR(t *testing.T) []Record {
 
 func replay(t *testing.T, recs []Record) *PR {
 	t.Helper()
-	p, err := Replay(recs)
+	p, err := Replay(recs, Policy{RequiredApprovals: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -94,7 +94,7 @@ func TestConcurrentAppendsKeepEveryRecord(t *testing.T) { // R-PR-07, in one clo
 	if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := core.Replay([]core.Record{r})
+	p, _ := core.Replay([]core.Record{r}, core.Policy{RequiredApprovals: 1})
 	const n = 8
 	var wg sync.WaitGroup
 	errs := make(chan error, n)
