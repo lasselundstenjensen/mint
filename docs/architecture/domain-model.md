@@ -208,7 +208,7 @@ classDiagram
 The v1 CLI has six commands (R-CLI-01). PR and review actions are service
 API calls only; front-ends for them come with the review UI (M6) and the
 factory (M7). Every command logs its start and outcome with zerolog to
-stderr when `MINT_LOG` names a level (R-CLI-10).
+`mint.log` in the directory mint runs in (R-CLI-10).
 
 | Entry point | Record written | Rules checked |
 |-------------|----------------|---------------|

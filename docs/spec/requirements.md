@@ -360,7 +360,7 @@ detailed is in the UI (§15).
 | R-CLI-07 | `mint label` lists every open issue with its labels (unlabelled ones included) and the label options from `labels.yaml`. `mint label <id> <label> [--remove]` adds or removes one label. | yes |
 | R-CLI-08 | `mint status` shows counts of issues (open, in progress, done) and PRs (open, awaiting human review, merged), and what the factory is working on now. Nothing more detailed. | yes |
 | R-CLI-09 | `mint review` opens the review UI (R-UI-05). | yes |
-| R-CLI-10 | mint and every tool built from it MUST log their activity with zerolog: each command run, its outcome and the main internal steps it passes. Logs are JSON lines on stderr at the level named by the `MINT_LOG` environment variable (`debug`, `info`, `warn`, `error`; off when unset), so stdout and `--json` output stay unchanged. An unknown level is a usage error. | yes |
+| R-CLI-10 | mint and every tool built from it MUST log their activity with zerolog: each command run, its outcome and the main internal steps it passes. Logs are JSON lines appended to `mint.log` in the directory mint runs in (`mint.test.log` for tests), created if missing; they never go to stdout or stderr. The `MINT_LOG` environment variable sets the level (`debug`, `info`, `warn`, `error`, `off`; `info` when unset). An unknown level is a usage error. | yes |
 
 ## 17a. Factory run
 

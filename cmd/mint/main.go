@@ -39,13 +39,23 @@ var Commands = []string{"init", "add", "label", "run", "status", "review"}
 var planned = map[string]string{"run": "M7", "review": "M6"}
 
 func main() {
-	log, err := newLogger(os.Getenv("MINT_LOG"), os.Stderr)
+	var w io.Writer = io.Discard
+	f, err := openLog(logFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "mint: this run is not logged: %v: check that the directory is writable\n", err)
+	} else {
+		w = f
+	}
+	log, err := newLogger(os.Getenv("MINT_LOG"), w)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mint:", err)
 		os.Exit(2)
 	}
-	ctx := log.WithContext(context.Background())
-	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	code := run(log.WithContext(context.Background()), os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+	if f != nil {
+		f.Close()
+	}
+	os.Exit(code)
 }
 
 // common holds flags every command accepts.

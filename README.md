@@ -56,9 +56,10 @@ mint review    # open the review UI (M6)
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
 
-Set `MINT_LOG=info` (or `debug`, `warn`, `error`) to log what mint does as
-JSON lines on stderr, using [zerolog](https://github.com/rs/zerolog). It is
-off by default.
+mint logs what it does with [zerolog](https://github.com/rs/zerolog), as JSON
+lines appended to `mint.log` in the directory it runs in (tests use
+`mint.test.log`). Set `MINT_LOG` to `debug`, `warn`, `error` or `off` to
+change the level from the default `info`.
 
 ## Layout
 

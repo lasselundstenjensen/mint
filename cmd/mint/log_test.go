@@ -4,11 +4,29 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
+	"github.com/rs/zerolog"
 )
+
+// TestMain sends the logs of every test run to mint.test.log (R-CLI-10).
+func TestMain(m *testing.M) {
+	f, err := openLog(testLogFile)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	log, _ := newLogger("debug", f)
+	zerolog.DefaultContextLogger = &log
+	code := m.Run()
+	f.Close()
+	os.Exit(code)
+}
 
 // logLines decodes JSON log lines.
 func logLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
@@ -72,8 +90,11 @@ func TestCommandsAreLogged(t *testing.T) {
 		t.Errorf("failure line: %v", last)
 	}
 
-	if logs, _ := mintLogged(t, "", dir, "status"); logs.Len() != 0 {
-		t.Errorf("MINT_LOG unset logged: %s", logs)
+	if logs, _ := mintLogged(t, "", dir, "status"); !strings.Contains(logs.String(), `"command finished"`) {
+		t.Errorf("MINT_LOG unset did not log at info: %s", logs)
+	}
+	if logs, _ := mintLogged(t, "off", dir, "status"); logs.Len() != 0 {
+		t.Errorf("MINT_LOG=off logged: %s", logs)
 	}
 	if logs, _ := mintLogged(t, "error", dir, "status"); logs.Len() != 0 {
 		t.Errorf("MINT_LOG=error logged a successful run: %s", logs)
@@ -96,4 +117,44 @@ func TestLogLevels(t *testing.T) {
 			t.Errorf("error %q does not mention %q", err, want)
 		}
 	}
+}
+
+func TestLogFileIsAppendedAndCreated(t *testing.T) {
+	eval.Rule(t, "E-CLI-06")
+	if logFile != "mint.log" || testLogFile != "mint.test.log" {
+		t.Fatalf("log files are %q and %q, want mint.log and mint.test.log", logFile, testLogFile)
+	}
+	path := filepath.Join(t.TempDir(), "mint.log")
+	for _, line := range []string{"one\n", "two\n"} {
+		f, err := openLog(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.WriteString(line)
+		f.Close()
+	}
+	if b, _ := os.ReadFile(path); string(b) != "one\ntwo\n" {
+		t.Fatalf("log file holds %q, want both lines appended", b)
+	}
+}
+
+func TestTestsLogToTestLogFile(t *testing.T) {
+	eval.Rule(t, "E-CLI-06")
+	before := fileSize(t, testLogFile)
+	dir := eval.Repo(t, "Alice")
+	if _, errOut, code := mint(t, dir, "init"); code != 0 {
+		t.Fatalf("init: %s", errOut)
+	}
+	if fileSize(t, testLogFile) <= before {
+		t.Fatalf("running a command in a test did not append to %s", testLogFile)
+	}
+}
+
+func fileSize(t *testing.T, path string) int64 {
+	t.Helper()
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Size()
 }
