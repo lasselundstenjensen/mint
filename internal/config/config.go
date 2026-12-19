@@ -314,3 +314,40 @@ func DefaultPolicy() Policy {
 		ConfidenceThreshold: 0.7,
 	}
 }
+
+// TouchedArea is a critical area that a change touches.
+type TouchedArea struct {
+	Name   string
+	Paths  []string // the changed paths inside the area
+	Owners []string // the area's owners, or the policy's default owners
+}
+
+// Touched returns the critical areas that any of paths falls in, in policy
+// order (R-REV-11).
+func (p Policy) Touched(paths []string) []TouchedArea {
+	var out []TouchedArea
+	for _, a := range p.CriticalAreas {
+		hit := TouchedArea{Name: a.Name, Owners: a.Owners}
+		if len(hit.Owners) == 0 {
+			hit.Owners = p.DefaultOwners
+		}
+		for _, path := range paths {
+			if a.contains(path) {
+				hit.Paths = append(hit.Paths, path)
+			}
+		}
+		if len(hit.Paths) > 0 {
+			out = append(out, hit)
+		}
+	}
+	return out
+}
+
+func (a CriticalArea) contains(path string) bool {
+	for _, g := range a.Paths {
+		if ok, _ := doublestar.Match(g, path); ok {
+			return true
+		}
+	}
+	return false
+}

@@ -94,3 +94,30 @@ func TestMigrateLayout1(t *testing.T) {
 		t.Error("labels.yaml changed")
 	}
 }
+
+// TestTouchedAreas: a change touches an area when any of its paths matches
+// one of the area's globs; owners fall back to default_owners (R-REV-11).
+func TestTouchedAreas(t *testing.T) {
+	eval.Rule(t, "E-REV-05")
+	p := Policy{
+		CriticalAreas: []CriticalArea{
+			{Name: "auth", Paths: []string{"internal/auth/**"}, Owners: []string{"sec@example.com"}},
+			{Name: "CI", Paths: []string{".github/workflows/**", "Makefile"}},
+		},
+		DefaultOwners: []string{"lead@example.com"},
+	}
+	got := p.Touched([]string{"README.md", "internal/auth/token/jwt.go", "Makefile", "internal/auth/login.go"})
+	if len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if got[0].Name != "auth" || strings.Join(got[0].Paths, " ") != "internal/auth/token/jwt.go internal/auth/login.go" ||
+		strings.Join(got[0].Owners, " ") != "sec@example.com" {
+		t.Errorf("auth: %+v", got[0])
+	}
+	if got[1].Name != "CI" || strings.Join(got[1].Owners, " ") != "lead@example.com" {
+		t.Errorf("CI: %+v", got[1])
+	}
+	if len(p.Touched([]string{"README.md", "internal/authx.go"})) != 0 {
+		t.Error("paths outside every area must touch none")
+	}
+}

@@ -141,6 +141,36 @@ func (s *Service) GetPR(ctx context.Context, id string) (*PR, error) {
 	if err := s.placeComments(ctx, p, out); err != nil {
 		return nil, err
 	}
+	if out.CriticalAreas, err = s.criticalAreas(ctx, p); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// criticalAreas lists the critical areas the PR's current revision
+// touches, under the policy of its target branch. A rename touches both
+// its old and its new path.
+func (s *Service) criticalAreas(ctx context.Context, p *core.PR) ([]CriticalArea, error) {
+	pol, err := s.policyAt(ctx, p.TargetBranch)
+	if err != nil {
+		return nil, err
+	}
+	cur := p.Current()
+	changes, err := s.repo.DiffFiles(ctx, cur.Base, cur.Head)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, c := range changes {
+		if c.OldPath != "" {
+			paths = append(paths, c.OldPath)
+		}
+		paths = append(paths, c.Path)
+	}
+	out := []CriticalArea{}
+	for _, a := range pol.Touched(paths) {
+		out = append(out, CriticalArea{Name: a.Name, Paths: a.Paths, Owners: append([]string{}, a.Owners...)})
+	}
 	return out, nil
 }
 
