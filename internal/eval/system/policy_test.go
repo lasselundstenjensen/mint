@@ -83,3 +83,32 @@ func TestPolicyAtBase(t *testing.T) {
 		})
 	}
 }
+
+// TestCriticalAreasRouteToOwners: a PR touching a configured critical area
+// names that area and its owners; other paths name none (R-REV-11).
+func TestCriticalAreasRouteToOwners(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-REV-05") {
+		t.Run(backend, func(t *testing.T) {
+			dir := eval.Repo(t, "Alice")
+			if _, err := api.Init(ctx, dir); err != nil {
+				t.Fatal(err)
+			}
+			write(t, dir, ".mint/policy.yaml", "critical_areas:\n"+
+				"  - name: auth\n    paths: [\"auth/**\"]\n    owners: [sec@example.com]\n"+
+				"  - name: docs\n    paths: [\"docs/**\"]\n")
+			eval.Git(t, dir, "commit", "-qam", "chore: configure critical areas")
+			eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
+			write(t, dir, "auth/login.go", "package auth\n")
+			write(t, dir, "main.go", "package main\n")
+			eval.Git(t, dir, "add", ".")
+			eval.Git(t, dir, "commit", "-qm", "feat: add login")
+			svc := must[*api.Service](t)(api.Open(ctx, dir))
+			pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: add login"}))
+			got := must[*api.PR](t)(svc.GetPR(ctx, pr.ID)).CriticalAreas
+			if len(got) != 1 || got[0].Name != "auth" || len(got[0].Paths) != 1 || got[0].Paths[0] != "auth/login.go" ||
+				len(got[0].Owners) != 1 || got[0].Owners[0] != "sec@example.com" {
+				t.Fatalf("critical areas: %+v", got)
+			}
+		})
+	}
+}
