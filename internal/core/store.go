@@ -19,6 +19,9 @@ type Store interface {
 	Records(ctx context.Context, kind Kind, id string) ([]Record, error)
 	// List returns the IDs of all items of a kind, oldest first.
 	List(ctx context.Context, kind Kind) ([]string, error)
+	// RecordsOfAll returns the records of every item of a kind, by ID, in
+	// a few reads however many items there are (R-NF-01).
+	RecordsOfAll(ctx context.Context, kind Kind) (map[string][]Record, error)
 }
 
 // Repo answers questions about the code repository the PRs are about.
