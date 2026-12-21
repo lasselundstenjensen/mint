@@ -11,7 +11,26 @@ import (
 var robot = Actor{Name: "Reviewer", Email: "reviewer@agents.mint.invalid", Kind: Agent}
 
 // reviewed opens a PR by alice, adds one review per (reviewer, verdict) pair
-// in order, and replays it under pol.
+// in order, and replays it under pol. Each review is checked against the PR
+// as it stands after the reviews before it, the way the API does it:
+//
+//	openPR ──► records: [opened]
+//	              │
+//	              ▼
+//	   ┌──► Replay(records, pol) ──► PR with state under pol
+//	   │          │
+//	   │          ▼
+//	   │    SubmitReview(next reviewer, verdict)
+//	   │          │
+//	   │          ├── rule violation (e.g. self-approval) ──► return the error
+//	   │          ▼
+//	   └─── records += review   (repeat for each pair)
+//	              │
+//	              ▼
+//	   Replay(records, pol) ──► the PR whose State the test checks
+//
+// For example reviewed(t, pol, robot, Approve, bob, Approve) gives the PR
+// after an agent approval followed by Bob's approval.
 func reviewed(t *testing.T, pol Policy, reviews ...any) (*PR, error) {
 	t.Helper()
 	recs := openPR(t)
