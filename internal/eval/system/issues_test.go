@@ -213,3 +213,39 @@ func TestNoIDCollisionsAcrossClones(t *testing.T) {
 		t.Fatalf("after sync: %d PRs and %d issues, want %d each", len(prs), len(issues), clones*each)
 	}
 }
+
+// TestClosesLinksIssues: a PR whose description says "Closes <issue>" is
+// linked to that issue on both sides when it opens, and lists it as an
+// issue it closes on landing. An unknown issue is refused (E-ISS-01;
+// closing on landing comes with landing).
+//
+//	issue 1 ◄── link ──► PR "Closes <issue 1 short ID>"     Closes: [issue 1]
+//	issue 2 (no link)
+func TestClosesLinksIssues(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-ISS-01") {
+		t.Run(backend, func(t *testing.T) {
+			_, svc := setUp(t, "Alice")
+			one := must[*api.Issue](t)(svc.AddIssue(ctx, api.AddIssueInput{Title: "feat: greet"}))
+			two := must[*api.Issue](t)(svc.AddIssue(ctx, api.AddIssueInput{Title: "fix: typo"}))
+			short := one.ID[len(one.ID)-8:]
+
+			if _, err := svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: greet", Description: "Closes 7ZZZZZZZ"}); !errors.Is(err, api.ErrNotFound) {
+				t.Fatalf("unknown issue: %v, want not found", err)
+			}
+			if prs := must[[]api.PRSummary](t)(svc.ListPRs(ctx, "")); len(prs) != 0 {
+				t.Fatalf("refused PR was opened: %+v", prs)
+			}
+
+			pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: greet", Description: "Says hello.\n\nCloses #" + short}))
+			if len(pr.Closes) != 1 || pr.Closes[0] != one.ID || len(pr.Issues) != 1 || pr.Issues[0] != one.ID {
+				t.Fatalf("PR closes %v, links %v; want only %s", pr.Closes, pr.Issues, one.ID)
+			}
+			if got := must[*api.Issue](t)(svc.GetIssue(ctx, one.ID)); len(got.Links) != 1 || got.Links[0] != pr.ID {
+				t.Fatalf("issue links %v, want %s", got.Links, pr.ID)
+			}
+			if got := must[*api.Issue](t)(svc.GetIssue(ctx, two.ID)); len(got.Links) != 0 {
+				t.Fatalf("unrelated issue linked: %v", got.Links)
+			}
+		})
+	}
+}

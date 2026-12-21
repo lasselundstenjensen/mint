@@ -34,6 +34,7 @@ type PR struct {
 	PRSummary
 	Description string          `json:"description"`
 	Issues      []string        `json:"issues"` // linked issue IDs
+	Closes      []string        `json:"closes"` // issues closed on landing ("Closes <issue>")
 	Revisions   []Revision      `json:"revisions"`
 	Reviews     []Review        `json:"reviews"`
 	Timeline    []TimelineEvent `json:"timeline"`
