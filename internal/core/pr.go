@@ -145,10 +145,33 @@ func (p *PR) derive() State {
 			approvals++
 		}
 	}
-	if approvals > 0 && approvals >= p.Policy.RequiredApprovals {
+	if approvals > 0 && approvals >= p.Policy.RequiredApprovals && len(p.OpenEscalations()) == 0 {
 		return StateApproved
 	}
 	return StateOpen
+}
+
+// OpenEscalations returns the escalations not resolved yet. An escalation
+// stays open, across revisions, until one of the humans it asked (any
+// human when it asked none) approves the current revision after it was
+// raised. Agent approvals never resolve it (R-REV-10).
+func (p *PR) OpenEscalations() []ReviewEntry {
+	cur := p.Current().Number
+	var open []ReviewEntry
+	for _, e := range p.Reviews {
+		if e.Verdict != Escalate || e.Retracted {
+			continue
+		}
+		resolved := false
+		for _, r := range p.Reviews {
+			resolved = resolved || (r.Revision == cur && r.Verdict == Approve && !r.Retracted &&
+				r.At.After(e.At) && e.Escalation.asks(r.Reviewer))
+		}
+		if !resolved {
+			open = append(open, e)
+		}
+	}
+	return open
 }
 
 func (p *PR) review(id string) *ReviewEntry {

@@ -40,6 +40,9 @@ type PR struct {
 	// CriticalAreas are the areas of the target branch's policy that the
 	// current revision touches (R-REV-11).
 	CriticalAreas []CriticalArea `json:"critical_areas"`
+	// OpenEscalations are the IDs of escalate reviews that no asked human
+	// has resolved yet by approving the current revision (R-REV-10).
+	OpenEscalations []string `json:"open_escalations"`
 }
 
 // CriticalArea is a critical area a PR touches, with the changed paths

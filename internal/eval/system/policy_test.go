@@ -117,9 +117,10 @@ func TestCriticalAreasRouteToOwners(t *testing.T) {
 
 // TestEscalationRoutedToAreaOwners: an agent escalating a PR that touches a
 // critical area records the trigger, the area, its question and assessment,
-// and asks that area's owners (R-REV-09, R-REV-11).
+// and asks that area's owners, and only an owner's approval resolves it
+// (R-REV-09, R-REV-10, R-REV-11).
 func TestEscalationRoutedToAreaOwners(t *testing.T) {
-	for _, backend := range eval.Backends(t, "E-REV-04", "E-REV-05") {
+	for _, backend := range eval.Backends(t, "E-REV-03", "E-REV-04", "E-REV-05") {
 		t.Run(backend, func(t *testing.T) {
 			dir := eval.Repo(t, "Alice")
 			if _, err := api.Init(ctx, dir); err != nil {
@@ -148,6 +149,21 @@ func TestEscalationRoutedToAreaOwners(t *testing.T) {
 			for _, n := range strings.Fields(eval.Git(t, dir, "ls-tree", "--name-only", "-r", ref)) {
 				eval.ValidateJSON(t, "record", []byte(eval.Git(t, dir, "cat-file", "-p", ref+":"+n)))
 			}
+
+			// Only an asked human resolves the escalation (R-REV-10).
+			if len(p.OpenEscalations) != 1 {
+				t.Fatalf("open escalations: %v", p.OpenEscalations)
+			}
+			p = must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			if p.State != "open" || len(p.OpenEscalations) != 1 {
+				t.Errorf("approved by Bob, who was not asked: %s, open escalations %v", p.State, p.OpenEscalations)
+			}
+			eval.Identity(t, dir, "Sec")
+			p = must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			if p.State != "approved" || len(p.OpenEscalations) != 0 {
+				t.Errorf("approved by the area's owner: %s, open escalations %v", p.State, p.OpenEscalations)
+			}
+			eval.Identity(t, dir, "Bob")
 
 			_, err := svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "escalate", AgentName: "reviewer"})
 			if !errors.Is(err, api.ErrRule) {
