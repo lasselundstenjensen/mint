@@ -6,8 +6,9 @@
 # status check on main. A workflow-level `paths:` filter would leave that
 # check pending on docs-only PRs and block them from merging. Instead the
 # first step diffs Go files, and the files the tests read (the spec, ADRs,
-# JSON schemas and testdata), against the PR base (or the previous main
-# commit); the build and test steps run only when they changed. Otherwise
+# JSON schemas, testdata and every file under internal/, such as embedded
+# defaults), against the PR base (or the previous main commit); the build
+# and test steps run only when they changed. Otherwise
 # the job passes without building.
 #
 # The test step also writes the eval coverage report (which eval rules have
@@ -43,7 +44,7 @@ jobs:
         run: >-
           git diff --quiet "$BASE" HEAD --
           '*.go' go.mod go.sum .github/workflows/ci.yml
-          'docs/spec/*' 'docs/adr/*' 'schema/*' '*testdata*'
+          'docs/spec/*' 'docs/adr/*' 'schema/*' '*testdata*' 'internal/*'
           || echo "go=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@v7

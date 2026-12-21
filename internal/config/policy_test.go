@@ -121,3 +121,12 @@ func TestTouchedAreas(t *testing.T) {
 		t.Error("paths outside every area must touch none")
 	}
 }
+
+// TestDefaultPolicyMatchesMigration: a repository migrated to layout 2 gets
+// the same critical areas text as one set up fresh.
+func TestDefaultPolicyMatchesMigration(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	if !strings.HasSuffix(string(Defaults()[PolicyFile]), string(layout2Policy)) {
+		t.Error("defaults/policy.yaml must end with migrations/layout2-policy.yaml")
+	}
+}
