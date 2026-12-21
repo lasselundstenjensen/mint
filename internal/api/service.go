@@ -244,18 +244,23 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := core.Replay(recs, core.Policy{}) // judged below, once the target branch is known
-	if err != nil {
-		return nil, err
-	}
 	// A PR is judged under the policy of the branch it targets, never the
-	// policy it proposes (R-POL-03).
-	pol, err := s.policyAt(ctx, p.TargetBranch)
+	// policy it proposes (R-POL-03). The target is fixed when the PR opens.
+	pol, err := s.policyAt(ctx, targetBranch(recs))
 	if err != nil {
 		return nil, err
 	}
-	p.Judge(corePolicy(pol))
-	return p, nil
+	return core.Replay(recs, corePolicy(pol))
+}
+
+// targetBranch returns the branch named in a PR's opened record.
+func targetBranch(recs []core.Record) string {
+	for _, r := range recs {
+		if r.Type == core.RecordOpened && r.Opened != nil {
+			return r.Opened.TargetBranch
+		}
+	}
+	return ""
 }
 
 // policyAt reads the committed policy file at a branch's tip.
