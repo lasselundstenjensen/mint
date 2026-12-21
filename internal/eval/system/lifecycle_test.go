@@ -23,7 +23,10 @@ type clone struct {
 
 func newClone(t *testing.T, remote, name string) *clone {
 	dir := t.TempDir()
-	eval.Git(t, dir, "clone", "-q", remote, ".")
+	// --no-local fetches through git's transport instead of hard-linking the
+	// remote's object files, which fails if a detached git gc is writing a
+	// pack in the remote at the same time.
+	eval.Git(t, dir, "clone", "-q", "--no-local", remote, ".")
 	eval.Identity(t, dir, name)
 	if _, err := api.Init(ctx, dir); err != nil {
 		t.Fatal(err)
