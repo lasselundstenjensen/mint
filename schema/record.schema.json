@@ -182,6 +182,44 @@
               }
             }
           }
+        },
+        "escalation": {
+          "type": "object",
+          "required": [
+            "trigger",
+            "question",
+            "assessment",
+            "owners"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "trigger": {
+              "enum": [
+                "critical-area",
+                "critical-finding",
+                "low-confidence",
+                "judgement"
+              ]
+            },
+            "rule": {
+              "type": "string"
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assessment": {
+              "type": "string",
+              "minLength": 1
+            },
+            "owners": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       }
     },

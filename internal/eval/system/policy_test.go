@@ -1,8 +1,10 @@
 package system
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
@@ -108,6 +110,48 @@ func TestCriticalAreasRouteToOwners(t *testing.T) {
 			if len(got) != 1 || got[0].Name != "auth" || len(got[0].Paths) != 1 || got[0].Paths[0] != "auth/login.go" ||
 				len(got[0].Owners) != 1 || got[0].Owners[0] != "sec@example.com" {
 				t.Fatalf("critical areas: %+v", got)
+			}
+		})
+	}
+}
+
+// TestEscalationRoutedToAreaOwners: an agent escalating a PR that touches a
+// critical area records the trigger, the area, its question and assessment,
+// and asks that area's owners (R-REV-09, R-REV-11).
+func TestEscalationRoutedToAreaOwners(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-REV-04", "E-REV-05") {
+		t.Run(backend, func(t *testing.T) {
+			dir := eval.Repo(t, "Alice")
+			if _, err := api.Init(ctx, dir); err != nil {
+				t.Fatal(err)
+			}
+			write(t, dir, ".mint/policy.yaml", "critical_areas:\n"+
+				"  - name: auth\n    paths: [\"auth/**\"]\n    owners: [sec@example.com]\n")
+			eval.Git(t, dir, "commit", "-qam", "chore: configure critical areas")
+			eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
+			write(t, dir, "auth/login.go", "package auth\n")
+			eval.Git(t, dir, "add", ".")
+			eval.Git(t, dir, "commit", "-qm", "feat: add login")
+			svc := must[*api.Service](t)(api.Open(ctx, dir))
+			pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: add login"}))
+			eval.Identity(t, dir, "Bob")
+
+			p := must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "escalate", AgentName: "reviewer",
+				Escalation: &api.EscalationInput{Trigger: "critical-area", Rule: "auth",
+					Question: "Is a session cookie without SameSite acceptable?", Assessment: "Otherwise the change looks right."}}))
+			e := p.Reviews[0].Escalation
+			if e == nil || e.Trigger != "critical-area" || e.Rule != "auth" || e.Question == "" || e.Assessment == "" ||
+				len(e.Owners) != 1 || e.Owners[0] != "sec@example.com" {
+				t.Fatalf("escalation: %+v", e)
+			}
+			ref := "refs/mint/pr/" + pr.ID
+			for _, n := range strings.Fields(eval.Git(t, dir, "ls-tree", "--name-only", "-r", ref)) {
+				eval.ValidateJSON(t, "record", []byte(eval.Git(t, dir, "cat-file", "-p", ref+":"+n)))
+			}
+
+			_, err := svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "escalate", AgentName: "reviewer"})
+			if !errors.Is(err, api.ErrRule) {
+				t.Errorf("escalate without details: %v, want a rule violation", err)
 			}
 		})
 	}

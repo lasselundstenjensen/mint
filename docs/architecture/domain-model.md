@@ -32,6 +32,13 @@ classDiagram
         string Body
         bool Retracted
     }
+    class Escalation {
+        Trigger Trigger
+        string Rule
+        string Question
+        string Assessment
+        string[] Owners
+    }
     class LineComment {
         string Path
         int StartLine
@@ -113,6 +120,7 @@ classDiagram
     Review --> Actor : reviewer
     Review --> Revision : reviews exactly one
     Review "1" *-- "0..*" LineComment : anchored to Head
+    Review "1" *-- "0..1" Escalation : escalate only
     Record --> Actor : actor
     Record --> RecordType
     PR --> State
@@ -243,7 +251,7 @@ appended) through the logger in the request context.
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
-| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval unless the policy allows it; drafts not approvable; body or line comments required for `request-changes` and `escalate`; line comments inside the revision's diff |
+| `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval unless the policy allows it; drafts not approvable; body or line comments required for `request-changes`; `escalate` requires an escalation (trigger `critical-area`, `critical-finding`, `low-confidence` or `judgement`; the rule or path that fired, except for `judgement`; a question; the reviewer's assessment; the owners asked, filled from the touched critical areas for `critical-area` when none are given) and nothing else carries one (R-REV-09); line comments inside the revision's diff |
 
 ## Layers
 

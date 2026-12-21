@@ -205,7 +205,9 @@ func (p *PR) SubmitReview(id string, at time.Time, reviewer Actor, v Verdict, bo
 // head); every comment must point to lines inside it (R-REV-02).
 func (p *PR) ReviewWithComments(id string, at time.Time, reviewer Actor, v Verdict, body string, comments []LineComment, diff []FileDiff) (Record, error) {
 	switch v {
-	case Approve, RequestChanges, Comment, Escalate:
+	case Approve, RequestChanges, Comment:
+	case Escalate:
+		return Record{}, ruleErr("an escalation needs a trigger, a question and an assessment (R-REV-09)")
 	default:
 		return Record{}, ruleErr("unknown verdict %q", v)
 	}
@@ -218,7 +220,7 @@ func (p *PR) ReviewWithComments(id string, at time.Time, reviewer Actor, v Verdi
 	if v == Approve && reviewer.Email == p.Author.Email && !p.Policy.AllowSelfApproval {
 		return Record{}, ruleErr("authors cannot approve their own PR")
 	}
-	if (v == RequestChanges || v == Escalate) && body == "" && len(comments) == 0 {
+	if v == RequestChanges && body == "" && len(comments) == 0 {
 		return Record{}, ruleErr("a %s review needs a body", v)
 	}
 	if err := CheckSameRepo(body); err != nil {
