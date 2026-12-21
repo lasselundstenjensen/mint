@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -46,6 +47,16 @@ func (e Escalation) check() error {
 		}
 	}
 	return nil
+}
+
+// asks reports whether a can resolve the escalation: a human among its
+// owners, or any human when it names none (or, for records written before
+// escalations had details, has no details at all).
+func (e *Escalation) asks(a Actor) bool {
+	if a.Kind != Human {
+		return false
+	}
+	return e == nil || len(e.Owners) == 0 || slices.Contains(e.Owners, a.Email)
 }
 
 // Escalate validates an escalate review of the current revision. The

@@ -154,6 +154,10 @@ classDiagram
   author may approve only if `AllowSelfApproval` is set (R-POL-02,
   R-POL-04). The policy is the committed `.mint/policy.yaml` at the
   tip of the PR's target branch, never the one the PR proposes (R-POL-03).
+  An escalated PR is not `approved` while an escalation is open: it stays
+  open, across revisions, until a human it asked (any human if it asked
+  none) approves the current revision after it was raised; agent
+  approvals never resolve it (R-REV-10).
   `merged` is reached only by landing (M5).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
@@ -245,7 +249,7 @@ appended) through the logger in the request context.
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened` | title set; source and target differ; source has commits not on target |
-| `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11) |
+| `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |

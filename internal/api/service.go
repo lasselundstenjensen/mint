@@ -402,7 +402,10 @@ func summary(p *core.PR) PRSummary {
 
 func detail(p *core.PR) *PR {
 	out := &PR{PRSummary: summary(p), Description: p.Description, Issues: []string{},
-		Revisions: []Revision{}, Reviews: []Review{}, Timeline: []TimelineEvent{}}
+		Revisions: []Revision{}, Reviews: []Review{}, Timeline: []TimelineEvent{}, OpenEscalations: []string{}}
+	for _, e := range p.OpenEscalations() {
+		out.OpenEscalations = append(out.OpenEscalations, e.ID)
+	}
 	for _, r := range p.Revisions {
 		out.Revisions = append(out.Revisions, Revision{Number: r.Number, Base: r.Base, Head: r.Head})
 	}
