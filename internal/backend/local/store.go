@@ -309,6 +309,16 @@ func (s *Store) Diff(ctx context.Context, from, to string, context int) (string,
 		"--src-prefix=a/", "--dst-prefix=b/", fmt.Sprintf("-U%d", context), from, to, "--")
 }
 
+// ReadFile implements core.Repo.
+func (s *Store) ReadFile(ctx context.Context, rev, path string) ([]byte, error) {
+	obj := rev + ":" + path
+	if _, err := s.git.Run(ctx, "", "cat-file", "-e", obj); err != nil {
+		return nil, fmt.Errorf("%s at %s: %w", path, rev, core.ErrNotFound)
+	}
+	out, err := s.git.RunRaw(ctx, nil, "", "cat-file", "blob", obj)
+	return []byte(out), err
+}
+
 // DiffFiles implements core.Repo.
 func (s *Store) DiffFiles(ctx context.Context, from, to string) ([]core.FileChange, error) {
 	status, err := s.git.RunRaw(ctx, nil, "", "diff", "--no-ext-diff", "--find-renames", "--name-status", "-z", from, to, "--")

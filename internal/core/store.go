@@ -36,6 +36,9 @@ type Repo interface {
 	Diff(ctx context.Context, from, to string, context int) (string, error)
 	// DiffFiles lists the files changed from one commit to another.
 	DiffFiles(ctx context.Context, from, to string) ([]FileChange, error)
+	// ReadFile returns a file's content at a commit, or ErrNotFound when the
+	// commit has no such file.
+	ReadFile(ctx context.Context, rev, path string) ([]byte, error)
 }
 
 // FileChange is one changed file in a diff.

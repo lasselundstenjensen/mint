@@ -144,7 +144,9 @@ classDiagram
   reach the policy's `RequiredApprovals` (and at least one), otherwise
   `open`. Agent approvals count only if `AgentApprovalsCount` is set; the
   author may approve only if `AllowSelfApproval` is set (R-POL-02,
-  R-POL-04). `merged` is reached only by landing (M5).
+  R-POL-04). The policy is the committed `.mint/policy.yaml` at the
+  tip of the PR's target branch, never the one the PR proposes (R-POL-03).
+  `merged` is reached only by landing (M5).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,

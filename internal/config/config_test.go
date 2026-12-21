@@ -112,3 +112,20 @@ func TestPlan(t *testing.T) {
 		t.Fatalf("current layout: %v %v", p, err)
 	}
 }
+
+// TestParsePolicy: a policy file read from a commit is checked as strictly
+// as the working tree's, and a missing one gives the default (R-POL-03).
+func TestParsePolicy(t *testing.T) {
+	eval.Rule(t, "E-POL-02")
+	if p, err := ParsePolicy(nil); err != nil || p.RequiredApprovals != 1 || p.AgentApprovalsCount {
+		t.Errorf("no file: %+v %v, want the default", p, err)
+	}
+	if p, err := ParsePolicy([]byte("required_approvals: 2\n")); err != nil || p.RequiredApprovals != 2 {
+		t.Errorf("two approvals: %+v %v", p, err)
+	}
+	for _, bad := range []string{"required_approvals: -1\n", "colour: red\n"} {
+		if _, err := ParsePolicy([]byte(bad)); !errors.Is(err, ErrConfig) {
+			t.Errorf("%q: %v, want a config error", bad, err)
+		}
+	}
+}
