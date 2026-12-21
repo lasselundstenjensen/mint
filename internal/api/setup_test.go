@@ -127,8 +127,8 @@ func TestInitRefusesStrayFilesAndDirtyMint(t *testing.T) {
 	}
 }
 
-// twoSteps migrates the default files to layouts 2 and 3. fail, if set,
-// replaces step 2 -> 3.
+// twoSteps migrates the default files two layouts past the current one
+// (L+1 and L+2, L = config.Layout). fail, if set, replaces step L+1 -> L+2.
 func twoSteps(fail func(config.Files) (config.Files, error)) config.Migrator {
 	bump := func(to int) func(config.Files) (config.Files, error) {
 		return func(f config.Files) (config.Files, error) {
@@ -138,13 +138,14 @@ func twoSteps(fail func(config.Files) (config.Files, error)) config.Migrator {
 			return f, nil
 		}
 	}
-	s3 := bump(3)
+	l := config.Layout
+	last := bump(l + 2)
 	if fail != nil {
-		s3 = fail
+		last = fail
 	}
-	return config.Migrator{Layout: 3, Steps: []config.Step{
-		{From: 1, Title: "Add board.yaml.", Apply: bump(2)},
-		{From: 2, Title: "Extend board.yaml.", Apply: s3},
+	return config.Migrator{Layout: l + 2, Steps: []config.Step{
+		{From: l, Title: "Add board.yaml.", Apply: bump(l + 1)},
+		{From: l + 1, Title: "Extend board.yaml.", Apply: last},
 	}}
 }
 
@@ -173,7 +174,7 @@ func TestInitMigratesOneStepPerCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.From != 1 || res.Layout != 3 || len(res.Commits) != 2 {
+	if res.From != config.Layout || res.Layout != config.Layout+2 || len(res.Commits) != 2 {
 		t.Fatalf("%+v", res)
 	}
 	for i, c := range res.Commits {
@@ -181,15 +182,15 @@ func TestInitMigratesOneStepPerCommit(t *testing.T) {
 			t.Errorf("step %d: %v", i, err)
 		}
 		cfg := eval.Git(t, dir, "show", c.SHA+":.mint/config.yaml")
-		if !strings.Contains(cfg, "layout: "+itoa(i+2)) {
-			t.Errorf("commit %d does not hold layout %d:\n%s", i, i+2, cfg)
+		if want := config.Layout + 1 + i; !strings.Contains(cfg, "layout: "+itoa(want)) {
+			t.Errorf("commit %d does not hold layout %d:\n%s", i, want, cfg)
 		}
 	}
 	if eval.Git(t, dir, "rev-parse", "HEAD~1") != res.Commits[0].SHA {
 		t.Fatal("steps are not consecutive commits")
 	}
-	if !strings.Contains(readMint(t, dir)["board.yaml"], "layout 3") {
-		t.Fatal("step 2 -> 3 not applied")
+	if !strings.Contains(readMint(t, dir)["board.yaml"], "layout "+itoa(config.Layout+2)) {
+		t.Fatal("the last step was not applied")
 	}
 	assertClean(t, dir)
 	if _, err := svc.GetPR(ctx, pr.ID); err != nil {
@@ -215,20 +216,20 @@ func TestFailedStepLeavesRepoUnchanged(t *testing.T) {
 		if name == "commit fails" {
 			// A commit-msg hook that rejects only the second step's commit.
 			hook := filepath.Join(dir, ".git", "hooks", "commit-msg")
-			os.WriteFile(hook, []byte("#!/bin/sh\ngrep -q 'layout 3' \"$1\" && exit 1\nexit 0\n"), 0o755)
+			os.WriteFile(hook, []byte("#!/bin/sh\ngrep -q 'layout "+itoa(config.Layout+2)+"' \"$1\" && exit 1\nexit 0\n"), 0o755)
 		}
 		res, err := initWith(ctx, dir, m)
 		if err == nil || !strings.Contains(err.Error(), "nothing was changed for this step") {
 			t.Fatalf("%s: got %v", name, err)
 		}
-		if res.Layout != 2 || len(res.Commits) != 1 {
+		if res.Layout != config.Layout+1 || len(res.Commits) != 1 {
 			t.Fatalf("%s: %+v", name, res)
 		}
 		if eval.Git(t, dir, "rev-parse", "HEAD") != res.Commits[0].SHA {
 			t.Fatalf("%s: HEAD moved past the last good step", name)
 		}
-		if b := readMint(t, dir)["board.yaml"]; b != "# added at layout 2\n" {
-			t.Fatalf("%s: board.yaml is %q, want the layout 2 content", name, b)
+		if b := readMint(t, dir)["board.yaml"]; b != "# added at layout "+itoa(config.Layout+1)+"\n" {
+			t.Fatalf("%s: board.yaml is %q, want the first step's content", name, b)
 		}
 		assertClean(t, dir)
 	}
@@ -247,7 +248,7 @@ func TestOpenChecksLayoutFirst(t *testing.T) {
 	if _, err := Open(ctx, dir); !errors.Is(err, config.ErrTooNew) || !strings.Contains(err.Error(), "upgrade mint") {
 		t.Fatalf("newer layout: %v", err)
 	}
-	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: 1\nbackend: github\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".mint", "config.yaml"), []byte("layout: "+itoa(config.Layout)+"\nbackend: github\n"), 0o644)
 	if _, err := Open(ctx, dir); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "set backend: local") {
 		t.Fatalf("github backend: %v", err)
 	}
@@ -288,5 +289,41 @@ func TestInitIgnoresLogFiles(t *testing.T) {
 	_, err = Init(ctx, dirty)
 	if err == nil || !strings.Contains(err.Error(), ".gitignore has uncommitted changes") || !strings.Contains(err.Error(), "commit or stash") {
 		t.Fatalf("init with an uncommitted .gitignore: %v", err)
+	}
+}
+
+// TestInitMigratesLayout1Fixture: mint init on a repository set up by a
+// layout 1 mint migrates it in one Conventional Commit (R-NF-06).
+func TestInitMigratesLayout1Fixture(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	dir := eval.Repo(t, "Alice")
+	os.MkdirAll(filepath.Join(dir, ".mint"), 0o755)
+	for _, n := range []string{config.ConfigFile, config.PolicyFile, config.LabelsFile} {
+		data, err := os.ReadFile(filepath.Join("..", "config", "testdata", "layout1", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(dir, ".mint", n), data, 0o644)
+	}
+	eval.Git(t, dir, "add", ".mint")
+	eval.Git(t, dir, "commit", "-qm", "chore(mint): set up mint with layout 1")
+	if _, err := Open(ctx, dir); !errors.Is(err, config.ErrTooOld) {
+		t.Fatalf("layout 1 before migrating: %v, want too old", err)
+	}
+	res, err := Init(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.From != 1 || res.Layout != 2 || len(res.Commits) == 0 {
+		t.Fatalf("%+v", res)
+	}
+	if err := core.CheckCommitMessage(res.Commits[0].Message); err != nil {
+		t.Error(err)
+	}
+	if _, err := Open(ctx, dir); err != nil {
+		t.Fatalf("after migrating: %v", err)
+	}
+	if !strings.Contains(readMint(t, dir)[config.PolicyFile], "critical_areas:") {
+		t.Error("policy.yaml has no critical areas after migrating")
 	}
 }

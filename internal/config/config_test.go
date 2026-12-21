@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,8 +44,8 @@ func TestInvalidConfigIsRejected(t *testing.T) {
 		files Files
 		want  string
 	}{
-		"unknown backend":  {with(ConfigFile, "layout: 1\nbackend: gitlab\n"), `unknown backend "gitlab": use one of local, github`},
-		"unknown key":      {with(ConfigFile, "layout: 1\nbackend: local\ncolour: red\n"), "field colour not found"},
+		"unknown backend":  {with(ConfigFile, fmt.Sprintf("layout: %d\nbackend: gitlab\n", Layout)), `unknown backend "gitlab": use one of local, github`},
+		"unknown key":      {with(ConfigFile, fmt.Sprintf("layout: %d\nbackend: local\ncolour: red\n", Layout)), "field colour not found"},
 		"bad yaml":         {with(ConfigFile, "layout: [\n"), "not valid YAML"},
 		"no layout":        {with(ConfigFile, "backend: local\n"), "layout must be a positive number"},
 		"negative approve": {with(PolicyFile, "required_approvals: -1\n"), "required_approvals is -1"},

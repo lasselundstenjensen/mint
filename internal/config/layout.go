@@ -1,7 +1,24 @@
 package config
 
 import (
+	_ "embed"
 	"fmt"
+	"strings"
+)
+
+// The files `mint init` writes, kept as plain files next to this code so
+// they are easy to edit and review.
+var (
+	//go:embed defaults/config.yaml
+	defaultConfig []byte
+	//go:embed defaults/policy.yaml
+	defaultPolicy []byte
+	//go:embed defaults/labels.yaml
+	defaultLabels []byte
+	// layout2Policy is what the step to layout 2 appends to policy.yaml;
+	// defaults/policy.yaml ends with the same text.
+	//go:embed migrations/layout2-policy.yaml
+	layout2Policy []byte
 )
 
 // Defaults returns the files `mint init` writes into a repository that has
@@ -9,37 +26,10 @@ import (
 // files: evals live only in mint's own repository (R-EVAL-09).
 func Defaults() Files {
 	return Files{
-		ConfigFile: []byte(fmt.Sprintf(`# mint configuration. Edit by hand; changes go through a PR (R-MODE-04).
-
-# Layout version of the files in .mint/. Written by mint init; do not edit.
-layout: %d
-
-# Where issues, PRs and reviews are kept: local (refs in this repository)
-# or github.
-backend: local
-`, Layout)),
-		PolicyFile: []byte(`# Merge policy (R-POL-01). Changes to this file are judged under the
-# policy at the PR's base (R-POL-03).
-
-# Human approvals of the current revision needed before a PR can land.
-required_approvals: 1
-
-# Whether approvals by agents count towards required_approvals.
-agent_approvals_count: false
-
-# Whether the author of a PR may approve it.
-allow_self_approval: false
-
-# Checks that must pass before a PR can land.
-required_checks: []
-`),
-		LabelsFile: []byte(`# Labels that issues may carry (R-ISS-05). Add your own below.
-# The label factory is built in and cannot be removed (R-ISS-06).
-labels:
-  - name: factory
-    description: Let the mint factory work on this issue (mint run).
-`),
-	}
+		ConfigFile: defaultConfig,
+		PolicyFile: defaultPolicy,
+		LabelsFile: defaultLabels,
+	}.Clone()
 }
 
 // Step migrates `.mint/` from layout From to From+1 (R-NF-06). Apply gets a
@@ -57,10 +47,31 @@ type Migrator struct {
 	Steps  []Step
 }
 
-// DefaultMigrator migrates to this build's Layout. Layout 1 is the first,
-// so there are no steps yet; add one here for every layout bump.
+// DefaultMigrator migrates to this build's Layout. Add a step here for
+// every layout bump.
 func DefaultMigrator() Migrator {
-	return Migrator{Layout: Layout}
+	return Migrator{Layout: Layout, Steps: []Step{
+		{From: 1, Title: "Add critical areas, default owners and the agent confidence threshold to policy.yaml.", Apply: addCriticalAreas},
+	}}
+}
+
+// addCriticalAreas is the step from layout 1 to 2. It appends the new
+// policy keys with their defaults and keeps everything the user wrote.
+func addCriticalAreas(f Files) (Files, error) {
+	cfg := string(f[ConfigFile])
+	if !strings.Contains(cfg, "layout: 1\n") {
+		return nil, configErr(ConfigFile, "expected layout: 1")
+	}
+	f[ConfigFile] = []byte(strings.Replace(cfg, "layout: 1\n", "layout: 2\n", 1))
+	policy, ok := f[PolicyFile]
+	if !ok {
+		return f, nil // no policy file: the defaults already apply
+	}
+	if len(policy) > 0 && policy[len(policy)-1] != '\n' {
+		policy = append(policy, '\n')
+	}
+	f[PolicyFile] = append(policy, layout2Policy...)
+	return f, nil
 }
 
 // Plan returns the steps that take layout from to m.Layout, in order, or an

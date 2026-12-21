@@ -1,0 +1,14 @@
+# Merge policy (R-POL-01). Changes to this file are judged under the
+# policy at the PR's base (R-POL-03).
+
+# Human approvals of the current revision needed before a PR can land.
+required_approvals: 1
+
+# Whether approvals by agents count towards required_approvals.
+agent_approvals_count: false
+
+# Whether the author of a PR may approve it.
+allow_self_approval: false
+
+# Checks that must pass before a PR can land.
+required_checks: []
