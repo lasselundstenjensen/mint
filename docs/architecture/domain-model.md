@@ -39,6 +39,13 @@ classDiagram
         string Assessment
         string[] Owners
     }
+    class Check {
+        string Name
+        int Revision
+        SHA Head
+        CheckStatus Status
+        string Log
+    }
     class LineComment {
         string Path
         int StartLine
@@ -82,6 +89,7 @@ classDiagram
         pr.drafted
         review.submitted
         review.amended
+        check.recorded
         issue.opened
         issue.edited
         issue.labelled
@@ -116,6 +124,7 @@ classDiagram
     PR "1" *-- "1..*" Revision : revisions
     PR "1" *-- "0..*" Review : reviews
     PR "1" *-- "1..*" Record : history (append-only)
+    PR "1" *-- "0..*" Check : check results
     PR --> Actor : author
     Review --> Actor : reviewer
     Review --> Revision : reviews exactly one
@@ -252,6 +261,7 @@ appended) through the logger in the request context.
 | `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
+| `Service.RecordCheck` | `check.recorded` | PR not merged or closed; check named; status `pass` or `fail`; ran on the current revision's head. `GetPR` shows the latest result per check name on the current revision (R-CHK-01) |
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
