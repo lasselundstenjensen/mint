@@ -1,8 +1,13 @@
-# mint: eval rules (spec v0.9)
+# mint: eval rules (spec v0.10)
 
 Status: **draft for review**. Derived from [`requirements.md`](requirements.md).
 **(guess)** marks assumptions; thresholds especially are starting points to
 be replaced by measured baselines.
+
+### Changes in v0.10
+
+- No rule changes. Q3 and Q8 settled in the requirements; E-POL-02 and
+  E-REV-05 now test against those defaults.
 
 ### Changes in v0.9
 
