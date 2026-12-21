@@ -69,8 +69,23 @@ type Review struct {
 	Retracted  bool            `json:"retracted"`
 	Amendments []string        `json:"amendments"` // IDs of edits and retractions
 	Comments   []ReviewComment `json:"comments"`
+	Escalation *Escalation     `json:"escalation,omitempty"` // on escalate reviews
 	At         time.Time       `json:"at"`
 }
+
+// Escalation is what an escalate review asks of a human (R-REV-09).
+type Escalation struct {
+	Trigger    string   `json:"trigger"` // critical-area, critical-finding, low-confidence or judgement
+	Rule       string   `json:"rule,omitempty"`
+	Question   string   `json:"question"`
+	Assessment string   `json:"assessment"`
+	Owners     []string `json:"owners"` // emails of the humans asked; empty: any human
+}
+
+// EscalationInput is the escalation part of an escalate review. For a
+// critical-area escalation with no owners, mint asks the owners of the
+// touched area named by Rule, or of every touched area when Rule is empty.
+type EscalationInput = Escalation
 
 // ReviewComment is a comment anchored to lines of a file at the reviewed
 // commit (R-REV-02). On the current revision it is either placed at its
@@ -165,6 +180,9 @@ type ReviewInput struct {
 	Body      string         `json:"body"`
 	Comments  []CommentInput `json:"comments,omitempty"`
 	AgentName string         `json:"agent,omitempty"`
+	// Escalation is required with the escalate verdict and not allowed
+	// with the others.
+	Escalation *EscalationInput `json:"escalation,omitempty"`
 }
 
 // InitResult reports what mint init did.

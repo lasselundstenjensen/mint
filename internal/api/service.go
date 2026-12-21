@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -259,14 +260,64 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 			comments = append(comments, core.LineComment{Path: c.Path, StartLine: c.StartLine, EndLine: end, Body: c.Body})
 		}
 	}
-	rec, err := p.ReviewWithComments(rid, now, who, core.Verdict(in.Verdict), in.Body, comments, diff)
-	if err != nil {
-		return nil, err
+	var rec core.Record
+	switch {
+	case in.Escalation != nil && in.Verdict != string(core.Escalate):
+		return nil, fmt.Errorf("%w: only an escalate review carries an escalation", ErrRule)
+	case in.Escalation != nil:
+		esc, err := s.escalation(ctx, p, *in.Escalation)
+		if err != nil {
+			return nil, err
+		}
+		rec, err = p.Escalate(rid, now, who, esc)
+		if err != nil {
+			return nil, err
+		}
+	default:
+		if rec, err = p.ReviewWithComments(rid, now, who, core.Verdict(in.Verdict), in.Body, comments, diff); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.append(ctx, core.KindPR, full, rec); err != nil {
 		return nil, err
 	}
 	return s.GetPR(ctx, full)
+}
+
+// escalation turns the input into a core escalation. A critical-area
+// escalation that names no owners asks the owners of the touched area
+// named by Rule, or of every touched area when Rule is empty (R-REV-11).
+func (s *Service) escalation(ctx context.Context, p *core.PR, in EscalationInput) (core.Escalation, error) {
+	e := core.Escalation{Trigger: core.Trigger(in.Trigger), Rule: in.Rule, Question: in.Question,
+		Assessment: in.Assessment, Owners: in.Owners}
+	if e.Trigger != core.TriggerCriticalArea || len(e.Owners) > 0 {
+		return e, nil
+	}
+	areas, err := s.criticalAreas(ctx, p)
+	if err != nil {
+		return core.Escalation{}, err
+	}
+	var names []string
+	for _, a := range areas {
+		if in.Rule == "" || a.Name == in.Rule {
+			names = append(names, a.Name)
+			e.Owners = appendNew(e.Owners, a.Owners...)
+		}
+	}
+	if e.Rule == "" {
+		e.Rule = strings.Join(names, ", ")
+	}
+	return e, nil
+}
+
+// appendNew appends the items not in list yet.
+func appendNew(list []string, items ...string) []string {
+	for _, it := range items {
+		if !slices.Contains(list, it) {
+			list = append(list, it)
+		}
+	}
+	return list
 }
 
 func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
@@ -363,6 +414,10 @@ func detail(p *core.PR) *PR {
 		for _, c := range r.Comments {
 			rv.Comments = append(rv.Comments, ReviewComment{Path: c.Path, StartLine: c.StartLine, EndLine: c.EndLine,
 				Body: c.Body, Commit: r.Head, Revision: r.Revision})
+		}
+		if e := r.Escalation; e != nil {
+			rv.Escalation = &Escalation{Trigger: string(e.Trigger), Rule: e.Rule, Question: e.Question,
+				Assessment: e.Assessment, Owners: append([]string{}, e.Owners...)}
 		}
 		out.Reviews = append(out.Reviews, rv)
 	}

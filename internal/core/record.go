@@ -139,6 +139,8 @@ type Review struct {
 	Verdict  Verdict       `json:"verdict"`
 	Body     string        `json:"body"`
 	Comments []LineComment `json:"comments,omitempty"`
+	// Escalation is set on escalate reviews only (R-REV-09).
+	Escalation *Escalation `json:"escalation,omitempty"`
 }
 
 // LineComment is a review comment anchored to a line range of a file at the
