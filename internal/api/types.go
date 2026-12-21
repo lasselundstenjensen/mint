@@ -37,6 +37,17 @@ type PR struct {
 	Revisions   []Revision      `json:"revisions"`
 	Reviews     []Review        `json:"reviews"`
 	Timeline    []TimelineEvent `json:"timeline"`
+	// CriticalAreas are the areas of the target branch's policy that the
+	// current revision touches (R-REV-11).
+	CriticalAreas []CriticalArea `json:"critical_areas"`
+}
+
+// CriticalArea is a critical area a PR touches, with the changed paths
+// inside it and the people who own it.
+type CriticalArea struct {
+	Name   string   `json:"name"`
+	Paths  []string `json:"paths"`
+	Owners []string `json:"owners"`
 }
 
 // Revision is one recorded head of the source branch.
