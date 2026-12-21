@@ -36,6 +36,7 @@ type PR struct {
 	Revisions    []Revision
 	Reviews      []ReviewEntry
 	Records      []Record
+	Policy       Policy // the policy State was derived under
 }
 
 // ReviewEntry is a review together with who gave it and when. Body and
@@ -59,9 +60,10 @@ func ruleErr(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrRule, fmt.Sprintf(format, a...))
 }
 
-// Replay builds a PR from its records. Records are applied in ID order, which
-// is creation order, so every clone derives the same state.
-func Replay(records []Record) (*PR, error) {
+// Replay builds a PR from its records and judges its reviews under pol.
+// Records are applied in ID order, which is creation order, so every clone
+// derives the same state.
+func Replay(records []Record, pol Policy) (*PR, error) {
 	if len(records) == 0 {
 		return nil, errors.New("no records")
 	}
@@ -75,7 +77,7 @@ func Replay(records []Record) (*PR, error) {
 	p := &PR{
 		ID: first.PR, Title: o.Title, Description: o.Description, Author: first.Actor,
 		SourceBranch: o.SourceBranch, TargetBranch: o.TargetBranch, Draft: o.Draft,
-		Created: first.At, Revisions: []Revision{*first.Revision}, Records: recs,
+		Created: first.At, Revisions: []Revision{*first.Revision}, Records: recs, Policy: pol,
 	}
 	for _, r := range recs[1:] {
 		if r.Schema != Schema {
@@ -116,7 +118,9 @@ func Replay(records []Record) (*PR, error) {
 
 // derive computes the state from the reviews of the current revision only, so
 // a new revision drops earlier approvals (R-REV-03). Each reviewer's latest
-// approve or request-changes counts.
+// approve or request-changes counts. Any request for changes blocks; the PR
+// is approved once it has the approvals its policy requires, and at least
+// one (R-POL-02).
 func (p *PR) derive() State {
 	switch {
 	case p.Closed:
@@ -132,14 +136,19 @@ func (p *PR) derive() State {
 		}
 		latest[r.Reviewer] = r.Verdict
 	}
-	state := StateOpen
-	for _, v := range latest {
+	approvals := 0
+	for reviewer, v := range latest {
 		if v == RequestChanges {
 			return StateChangesRequested
 		}
-		state = StateApproved
+		if p.Policy.counts(reviewer) {
+			approvals++
+		}
 	}
-	return state
+	if approvals > 0 && approvals >= p.Policy.RequiredApprovals {
+		return StateApproved
+	}
+	return StateOpen
 }
 
 func (p *PR) review(id string) *ReviewEntry {
@@ -206,8 +215,7 @@ func (p *PR) ReviewWithComments(id string, at time.Time, reviewer Actor, v Verdi
 	if p.Draft && v == Approve {
 		return Record{}, ruleErr("PR %s is a draft and cannot be approved", p.ID)
 	}
-	// Default policy: no self-approval (R-POL-04).
-	if v == Approve && reviewer.Email == p.Author.Email {
+	if v == Approve && reviewer.Email == p.Author.Email && !p.Policy.AllowSelfApproval {
 		return Record{}, ruleErr("authors cannot approve their own PR")
 	}
 	if (v == RequestChanges || v == Escalate) && body == "" && len(comments) == 0 {
