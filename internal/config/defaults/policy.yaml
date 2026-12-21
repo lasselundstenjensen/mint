@@ -1,0 +1,41 @@
+# Merge policy (R-POL-01). Changes to this file are judged under the
+# policy at the PR's base (R-POL-03).
+
+# Human approvals of the current revision needed before a PR can land.
+required_approvals: 1
+
+# Whether approvals by agents count towards required_approvals.
+agent_approvals_count: false
+
+# Whether the author of a PR may approve it.
+allow_self_approval: false
+
+# Checks that must pass before a PR can land.
+required_checks: []
+
+# Critical areas (R-REV-11): an agent reviewer escalates every PR that
+# touches one of these paths to a human (R-REV-08). Paths are globs; **
+# matches any number of directories. Owners are the email addresses of
+# the people who resolve the escalation; default_owners covers areas that
+# name none. With no owner, any human may resolve it.
+critical_areas:
+  - name: mint config
+    paths: [".mint/**"]
+  - name: CI workflows
+    paths: [".github/workflows/**"]
+  # Examples; adjust the paths to this repository and uncomment:
+  # - name: security and auth
+  #   paths: ["internal/auth/**"]
+  #   owners: [security-lead@example.com]
+  # - name: secrets handling
+  #   paths: ["**/secrets/**"]
+  # - name: data migrations and schema changes
+  #   paths: ["migrations/**"]
+  # - name: public API
+  #   paths: ["api/**"]
+  # - name: dependencies
+  #   paths: ["go.mod", "go.sum", "package.json"]
+default_owners: []
+
+# An agent reviewer less confident than this (0 to 1) escalates (R-REV-08).
+confidence_threshold: 0.7
