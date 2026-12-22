@@ -140,8 +140,10 @@ func TestInitConfiguresRefspecs(t *testing.T) {
 	}
 	fetch, _ := g.Run(ctx, "", "config", "--get-all", "remote.origin.fetch")
 	push, _ := g.Run(ctx, "", "config", "--get-all", "remote.origin.push")
-	if strings.Count(fetch, "refs/mint/*:refs/mint/*") != 1 || strings.Count(push, "refs/mint/*:refs/mint/*") != 1 {
-		t.Fatalf("fetch %q push %q", fetch, push)
+	for _, spec := range []string{"refs/mint/*:refs/mint/*", "^refs/mint/lock/*"} {
+		if strings.Count(fetch, spec) != 1 || strings.Count(push, spec) != 1 {
+			t.Fatalf("%s: fetch %q push %q", spec, fetch, push)
+		}
 	}
 }
 
@@ -161,5 +163,77 @@ func TestReadFile(t *testing.T) {
 	}
 	if _, err := s.ReadFile(ctx, "main", "a.txt"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("a.txt on main: %v, want ErrNotFound", err)
+	}
+}
+
+// TestLocksStayLocal: landing locks under refs/mint/lock/ never leave the
+// clone, by plain git push and fetch or by sync, while records do
+// (ADR 0006: landing moves the local target only).
+//
+//	clone                          remote
+//	refs/mint/pr/<id>    ──push──► refs/mint/pr/<id>
+//	refs/mint/lock/main  ──✗
+//	                     ◄──✗───── refs/mint/lock/main   (another clone's)
+func TestLocksStayLocal(t *testing.T) {
+	ctx := context.Background()
+	s, g := newRepo(t)
+	remote := &git.Git{Dir: t.TempDir()}
+	for _, args := range [][]string{{"init", "-q", "--bare"}} {
+		if _, err := remote.Run(ctx, "", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := g.Run(ctx, "", "remote", "add", "origin", remote.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r := opened(t)
+	if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
+		t.Fatal(err)
+	}
+	lock := func(repo *git.Git) {
+		t.Helper()
+		blob, err := repo.Run(ctx, "holder x\n", "hash-object", "-w", "--stdin")
+		if err == nil {
+			_, err = repo.Run(ctx, "", "update-ref", "refs/mint/lock/main", blob)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	refs := func(repo *git.Git) string {
+		t.Helper()
+		out, err := repo.Run(ctx, "", "for-each-ref", "--format=%(refname)", "refs/mint/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	lock(g)
+	if _, err := g.Run(ctx, "", "push", "-q", "origin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, "origin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := refs(remote); !strings.Contains(got, RefPrefix+r.PR) || strings.Contains(got, "refs/mint/lock/") {
+		t.Fatalf("remote refs after push and sync:\n%s", got)
+	}
+
+	if _, err := g.Run(ctx, "", "update-ref", "-d", "refs/mint/lock/main"); err != nil {
+		t.Fatal(err)
+	}
+	lock(remote)
+	if _, err := g.Run(ctx, "", "fetch", "-q", "origin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, "origin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := refs(g); strings.Contains(got, "refs/mint/lock/") {
+		t.Fatalf("remote lock fetched:\n%s", got)
 	}
 }

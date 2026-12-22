@@ -22,6 +22,11 @@ const RefPrefix = "refs/mint/pr/"
 // refPrefix is where items of a kind live: refs/mint/pr/, refs/mint/issue/.
 func refPrefix(kind core.Kind) string { return "refs/mint/" + string(kind) + "/" }
 
+// noLocks is a negative refspec that keeps landing locks
+// (refs/mint/lock/<branch>, ADR 0006) out of every fetch and push: a lock
+// belongs to the clone that lands.
+const noLocks = "^refs/mint/lock/*"
+
 // Store implements core.Store and core.Repo on a git repository.
 type Store struct{ git *git.Git }
 
@@ -284,9 +289,6 @@ func (s *Store) Init(ctx context.Context) ([]string, error) {
 		for _, key := range []string{"fetch", "push"} {
 			k := "remote." + remote + "." + key
 			existing, _ := s.git.Run(ctx, "", "config", "--get-all", k)
-			if strings.Contains(existing, spec) {
-				continue
-			}
 			if key == "push" && existing == "" {
 				// An explicit push refspec replaces the default; keep pushing
 				// the current branch as git does without one.
@@ -294,8 +296,13 @@ func (s *Store) Init(ctx context.Context) ([]string, error) {
 					return nil, err
 				}
 			}
-			if _, err := s.git.Run(ctx, "", "config", "--add", k, spec); err != nil {
-				return nil, err
+			for _, sp := range []string{spec, noLocks} {
+				if strings.Contains(existing, sp) {
+					continue
+				}
+				if _, err := s.git.Run(ctx, "", "config", "--add", k, sp); err != nil {
+					return nil, err
+				}
 			}
 		}
 		configured = append(configured, remote)

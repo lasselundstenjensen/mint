@@ -50,7 +50,7 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 	prefix := syncPrefix(remote)
 	// --refmap= stops git from also updating refs/mint/* through the
 	// configured refspec, which fails for diverged items.
-	if _, err := s.git.Run(ctx, "", "fetch", "--quiet", "--no-tags", "--prune", "--refmap=", remote, "+refs/mint/*:"+prefix+"*"); err != nil {
+	if _, err := s.git.Run(ctx, "", "fetch", "--quiet", "--no-tags", "--prune", "--refmap=", remote, "+refs/mint/*:"+prefix+"*", noLocks); err != nil {
 		return nil, fmt.Errorf("fetching mint records from %s failed: %w: check the remote with git remote -v", remote, err)
 	}
 	out, err := s.git.Run(ctx, "", "for-each-ref", "--format=%(refname) %(objectname)", prefix)
@@ -100,7 +100,7 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 		return res, nil
 	}
 	// No "+": the remote only ever moves forward (R-CORE-04).
-	if _, err := s.git.Run(ctx, "", "push", "--quiet", "--porcelain", remote, "refs/mint/*:refs/mint/*"); err != nil {
+	if _, err := s.git.Run(ctx, "", "push", "--quiet", "--porcelain", remote, "refs/mint/*:refs/mint/*", noLocks); err != nil {
 		var ge *git.GitError
 		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "rejected") || strings.Contains(ge.Stderr, "failed to push")) {
 			return res, nil // the remote moved meanwhile: the caller retries
