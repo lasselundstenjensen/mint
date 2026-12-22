@@ -33,7 +33,7 @@ flowchart LR
     M6 --> M11[M11 GitHub backend]
     M7 --> M11
     M6 --> V2[v2 Full UI]
-    M10 --> M12[M12 Factory overview page]
+    M10 --> M12[M12 Factory overview in mint review]
     M6 --> M12
 ```
 
@@ -188,9 +188,9 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
   built on the M6 API.
 - **Why last:** it shows what M7 to M10 produce (runs, agents,
   escalations), so it is most useful once those exist.
-- **Blocks on:** its own command, or a view inside `mint review` (the v1
-  CLI keeps few commands)? Requirement and eval IDs to add to the spec
-  when the package starts.
+- **Decided:** it is a view inside `mint review`, not its own command
+  (maintainer, 2026-12-22). Requirement and eval IDs get added to the
+  spec when the package starts.
 
 ### v2. Full UI
 - Issues, board and traceability views on the M6 API. R-UI-01/02.
@@ -224,7 +224,7 @@ Answered by the maintainer, 2026-12-14.
 ## Changes in v0.7
 
 - M12: factory overview page, asked for by the maintainer on PR 31
-  (2026-12-22).
+  (2026-12-22); a view inside `mint review`.
 
 ## Changes in v0.6
 
