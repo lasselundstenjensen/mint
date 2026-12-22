@@ -305,7 +305,7 @@ appended) through the logger in the request context.
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
-| HTTP `GET /api/v1/prs`, `GET /api/v1/prs/{id}`, `GET /api/v1/openapi.yaml` | none | `ListPRs` and `GetPR` as JSON, described by the embedded hand-written `openapi.yaml`; needs the run's token and the server's own Host (ADR 0007); not found 404, rule 422, conflict 409 |
+| HTTP `GET /api/v1/prs`, `GET /api/v1/prs/{id}`, `.../diff`, `.../interdiff`, `POST .../reviews`, `GET /api/v1/openapi.yaml` | `review.submitted` (reviews) | `ListPRs`, `GetPR`, `Diff`, `Interdiff` and `SubmitReview` as JSON; bad JSON or query 400; described by the embedded hand-written `openapi.yaml`; needs the run's token and the server's own Host (ADR 0007); not found 404, rule 422, conflict 409 |
 | `Service.SubmitReview` | `review.submitted` | known verdict; branch not moved since the last revision; no self-approval unless the policy allows it; drafts not approvable; body or line comments required for `request-changes`; `escalate` requires an escalation (trigger `critical-area`, `critical-finding`, `low-confidence` or `judgement`; the rule or path that fired, except for `judgement`; a question; the reviewer's assessment; the owners asked, filled from the touched critical areas for `critical-area` when none are given) and nothing else carries one (R-REV-09); line comments inside the revision's diff |
 
 ## Layers
