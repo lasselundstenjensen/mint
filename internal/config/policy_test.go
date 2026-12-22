@@ -76,18 +76,20 @@ func TestMigrateLayout1(t *testing.T) {
 	f := readFixture(t, "layout1")
 	f[PolicyFile] = []byte(strings.Replace(string(f[PolicyFile]), "required_approvals: 1", "required_approvals: 2", 1))
 	plan, err := DefaultMigrator().Plan(1)
-	if err != nil || len(plan) != 1 {
+	if err != nil || len(plan) != Layout-1 {
 		t.Fatalf("plan from layout 1: %v %v", plan, err)
 	}
-	next, err := plan[0].Apply(f.Clone())
-	if err != nil {
-		t.Fatal(err)
+	next := f.Clone()
+	for _, step := range plan {
+		if next, err = step.Apply(next); err != nil {
+			t.Fatal(err)
+		}
 	}
 	s, err := Parse(next)
 	if err != nil {
 		t.Fatalf("migrated files do not parse: %v\n%s", err, next[PolicyFile])
 	}
-	if s.Config.Layout != 2 || s.Policy.RequiredApprovals != 2 || len(s.Policy.CriticalAreas) != 2 {
+	if s.Config.Layout != Layout || s.Policy.RequiredApprovals != 2 || len(s.Policy.CriticalAreas) != 2 || s.Policy.PreLandChecks == nil {
 		t.Errorf("migrated: layout %d, policy %+v", s.Config.Layout, s.Policy)
 	}
 	if string(next[LabelsFile]) != string(f[LabelsFile]) {
@@ -122,11 +124,40 @@ func TestTouchedAreas(t *testing.T) {
 	}
 }
 
-// TestDefaultPolicyMatchesMigration: a repository migrated to layout 2 gets
-// the same critical areas text as one set up fresh.
+// TestDefaultPolicyMatchesMigration: a repository migrated to the current
+// layout gets the same policy text as one set up fresh: the defaults end
+// with what each migration step appends, in order.
 func TestDefaultPolicyMatchesMigration(t *testing.T) {
 	eval.Rule(t, "E-NF-02")
-	if !strings.HasSuffix(string(Defaults()[PolicyFile]), string(layout2Policy)) {
-		t.Error("defaults/policy.yaml must end with migrations/layout2-policy.yaml")
+	if !strings.HasSuffix(string(Defaults()[PolicyFile]), string(layout2Policy)+string(layout3Policy)) {
+		t.Error("defaults/policy.yaml must end with migrations/layout2-policy.yaml then layout3-policy.yaml")
+	}
+}
+
+// TestPreLandChecks: pre-land checks are named shell commands; names are
+// unique and both fields are required (R-MRG-10).
+//
+//	pre_land_checks:                       result
+//	- {name: test, run: go test ./...}     ok
+//	- {name: "", run: x}                   no name
+//	- {name: test, run: ""}                no command
+//	- test twice                           duplicate name
+func TestPreLandChecks(t *testing.T) {
+	eval.Rule(t, "E-MRG-09")
+	p, err := ParsePolicy([]byte("pre_land_checks:\n  - name: test\n    run: go test ./...\n"))
+	if err != nil || len(p.PreLandChecks) != 1 || p.PreLandChecks[0] != (PreLandCheck{Name: "test", Run: "go test ./..."}) {
+		t.Fatalf("%+v %v", p.PreLandChecks, err)
+	}
+	if d := DefaultPolicy(); d.PreLandChecks == nil || len(d.PreLandChecks) != 0 {
+		t.Errorf("default pre-land checks: %#v, want none", d.PreLandChecks)
+	}
+	for name, yaml := range map[string]string{
+		"no name":        "pre_land_checks:\n  - run: x\n",
+		"no command":     "pre_land_checks:\n  - name: test\n",
+		"duplicate name": "pre_land_checks:\n  - {name: test, run: a}\n  - {name: test, run: b}\n",
+	} {
+		if _, err := ParsePolicy([]byte(yaml)); !errors.Is(err, ErrConfig) {
+			t.Errorf("%s: %v, want invalid", name, err)
+		}
 	}
 }

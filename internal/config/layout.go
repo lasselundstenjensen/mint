@@ -19,6 +19,9 @@ var (
 	// defaults/policy.yaml ends with the same text.
 	//go:embed migrations/layout2-policy.yaml
 	layout2Policy []byte
+	// layout3Policy is what the step to layout 3 appends.
+	//go:embed migrations/layout3-policy.yaml
+	layout3Policy []byte
 )
 
 // Defaults returns the files `mint init` writes into a repository that has
@@ -52,17 +55,31 @@ type Migrator struct {
 func DefaultMigrator() Migrator {
 	return Migrator{Layout: Layout, Steps: []Step{
 		{From: 1, Title: "Add critical areas, default owners and the agent confidence threshold to policy.yaml.", Apply: addCriticalAreas},
+		{From: 2, Title: "Add pre-land checks to policy.yaml.", Apply: addPreLandChecks},
 	}}
 }
 
 // addCriticalAreas is the step from layout 1 to 2. It appends the new
 // policy keys with their defaults and keeps everything the user wrote.
 func addCriticalAreas(f Files) (Files, error) {
+	return appendPolicy(f, 1, layout2Policy)
+}
+
+// addPreLandChecks is the step from layout 2 to 3: it appends
+// pre_land_checks, empty, and keeps everything the user wrote.
+func addPreLandChecks(f Files) (Files, error) {
+	return appendPolicy(f, 2, layout3Policy)
+}
+
+// appendPolicy bumps config.yaml from layout from to from+1 and appends
+// text to policy.yaml, if there is one.
+func appendPolicy(f Files, from int, text []byte) (Files, error) {
 	cfg := string(f[ConfigFile])
-	if !strings.Contains(cfg, "layout: 1\n") {
-		return nil, configErr(ConfigFile, "expected layout: 1")
+	old, next := fmt.Sprintf("layout: %d\n", from), fmt.Sprintf("layout: %d\n", from+1)
+	if !strings.Contains(cfg, old) {
+		return nil, configErr(ConfigFile, "expected %s", strings.TrimSpace(old))
 	}
-	f[ConfigFile] = []byte(strings.Replace(cfg, "layout: 1\n", "layout: 2\n", 1))
+	f[ConfigFile] = []byte(strings.Replace(cfg, old, next, 1))
 	policy, ok := f[PolicyFile]
 	if !ok {
 		return f, nil // no policy file: the defaults already apply
@@ -70,7 +87,7 @@ func addCriticalAreas(f Files) (Files, error) {
 	if len(policy) > 0 && policy[len(policy)-1] != '\n' {
 		policy = append(policy, '\n')
 	}
-	f[PolicyFile] = append(policy, layout2Policy...)
+	f[PolicyFile] = append(policy, text...)
 	return f, nil
 }
 
