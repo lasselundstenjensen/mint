@@ -8,6 +8,10 @@ Proposed
 
 ## Context
 
+- This decides how mint itself lands PRs: the landing part of mint's code,
+  used in every repository mint manages. It is not a rule for how mint's
+  own development merges PRs today (GitHub, by the maintainer), though mint
+  lands its own PRs this way once it dogfoods M5 and M6.
 - Landing rebases a PR onto the target tip, adds trailers and fast-forwards
   the target; merge commits are never created (R-MRG-02, R-MRG-03, R-CORE-04).
 - Landings on one target must be serial, each on the tip the previous one
