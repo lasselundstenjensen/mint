@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrNotFound is returned when a PR or issue does not exist.
@@ -57,6 +58,13 @@ type Repo interface {
 	// without touching the working tree, for squash-rebase (R-MRG-03). It
 	// wraps ErrConflict like Rebase.
 	Squash(ctx context.Context, s Squash) (string, error)
+	// Lock takes the landing lock of a target branch, waiting while
+	// another lander holds it and breaking it after staleAfter; it returns
+	// the release (ADR 0006).
+	Lock(ctx context.Context, branch, holder string, staleAfter time.Duration) (func(context.Context) error, error)
+	// UpdateBranch moves a branch from old to new only if it still points
+	// at old (compare-and-swap), so a landing never overwrites another.
+	UpdateBranch(ctx context.Context, branch, new, old string) error
 }
 
 // Squash says what to squash and how to commit it (ADR 0006).

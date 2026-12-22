@@ -96,3 +96,11 @@ func (s *Store) recommit(ctx context.Context, orig, tree, parent string, r core.
 	}
 	return s.git.RunEnv(ctx, env, r.Message(strings.TrimRight(msg, "\n")+"\n"), "commit-tree", tree, "-p", parent)
 }
+
+// UpdateBranch implements core.Repo with a compare-and-swap update-ref.
+func (s *Store) UpdateBranch(ctx context.Context, branch, new, old string) error {
+	if _, err := s.git.Run(ctx, "", "update-ref", "refs/heads/"+branch, new, old); err != nil {
+		return fmt.Errorf("%w: %s moved while landing; land again", core.ErrConflict, branch)
+	}
+	return nil
+}
