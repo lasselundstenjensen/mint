@@ -23,12 +23,12 @@ const staleLock = 10 * time.Minute
 //	2 rebase      each commit onto the target tip, with trailers
 //	   or squash  one commit: PR title and description, with trailers
 //	3 same patch? patch-ids of the result equal the reviewed revision's
-//	4 move        fast-forward the target (compare-and-swap)
-//	5 record      pr.landed, then close the issues the PR closes
+//	4 checks      the target policy's pre-land checks, run on the result
+//	5 move        fast-forward the target (compare-and-swap)
+//	6 record      pr.landed, then close the issues the PR closes
 //
 // It refuses, leaving the target untouched, when the PR is not ready, a
-// commit conflicts or the patch changed. Pre-land check commands come
-// with their policy key.
+// commit conflicts, the patch changed or a pre-land check fails.
 func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	full, err := s.resolveID(ctx, in.PR)
 	if err != nil {
@@ -71,6 +71,14 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 		return nil, err
 	}
 	to := commits[len(commits)-1]
+	pol, err := s.policyAt(ctx, p.TargetBranch)
+	if err != nil {
+		return nil, err
+	}
+	checks, err := s.runPreLandChecks(ctx, pol.PreLandChecks, to)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.repo.UpdateBranch(ctx, p.TargetBranch, to, tip); err != nil {
 		return nil, err
 	}
@@ -78,7 +86,7 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	rec, err := p.Land(id, s.now(), who, core.Landing{Strategy: strategy, From: tip, To: to, Commits: commits})
+	rec, err := p.Land(id, s.now(), who, core.Landing{Strategy: strategy, From: tip, To: to, Commits: commits, Checks: checks})
 	if err != nil {
 		return nil, err
 	}

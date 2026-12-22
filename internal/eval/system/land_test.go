@@ -143,3 +143,68 @@ func TestLandConflict(t *testing.T) {
 		})
 	}
 }
+
+// TestLandPreLandChecks: the target's policy lists pre-land checks, and
+// landing runs each on the rebased result, not on the PR's branch. A
+// passing check is named in the landing record; a failing one refuses
+// the landing with its name and output, and main does not move
+// (E-MRG-09).
+//
+//	pre_land_checks on main                 rebased tree has    landing
+//	both: test -f other.txt / grep -q a a.txt  a.txt + other.txt   lands, checks listed
+//	one:  echo broken; exit 3                  (any)               refused, main unmoved
+//
+// feat/x alone has no other.txt, so "both" passes only on the rebase.
+func TestLandPreLandChecks(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-MRG-09") {
+		t.Run(backend, func(t *testing.T) {
+			dir, svc, pr, _ := landFixture(t, "a\n")
+			setPreLandChecks(t, dir, "    - name: rebased\n      run: test -f other.txt\n    - name: has-a\n      run: grep -q a a.txt\n")
+			must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			got := must[*api.PR](t)(svc.Land(ctx, api.LandInput{PR: pr.ID}))
+			if strings.Join(got.Landing.Checks, ",") != "rebased,has-a" {
+				t.Errorf("landing checks = %v, want the pre-land checks", got.Landing.Checks)
+			}
+			if n := len(strings.Split(eval.Git(t, dir, "worktree", "list"), "\n")); n != 1 {
+				t.Errorf("%d worktrees after landing, want the checks' worktree removed", n)
+			}
+		})
+		t.Run(backend+"/failing", func(t *testing.T) {
+			dir, svc, pr, _ := landFixture(t, "a\n")
+			setPreLandChecks(t, dir, "    - name: broken\n      run: echo broken build; exit 3\n")
+			before := eval.Git(t, dir, "rev-parse", "main")
+			must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			_, err := svc.Land(ctx, api.LandInput{PR: pr.ID})
+			if !errors.Is(err, api.ErrRule) || !strings.Contains(err.Error(), "broken") || !strings.Contains(err.Error(), "broken build") {
+				t.Fatalf("err = %v, want the failing check refused with its output", err)
+			}
+			if eval.Git(t, dir, "rev-parse", "main") != before {
+				t.Error("failing pre-land check moved main")
+			}
+			if p := must[*api.PR](t)(svc.GetPR(ctx, pr.ID)); p.State != "approved" {
+				t.Errorf("PR is %s after a failing check, want approved", p.State)
+			}
+		})
+	}
+}
+
+// setPreLandChecks commits a policy on main whose pre_land_checks hold
+// items (YAML list entries), then returns to feat/x.
+func setPreLandChecks(t *testing.T, dir, items string) {
+	t.Helper()
+	eval.Git(t, dir, "checkout", "-q", "main")
+	path := filepath.Join(dir, ".mint", "policy.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := strings.Replace(string(data), "pre_land_checks: []\n", "pre_land_checks:\n"+items, 1)
+	if policy == string(data) {
+		t.Fatal("policy.yaml has no empty pre_land_checks to fill")
+	}
+	if err := os.WriteFile(path, []byte(policy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eval.Git(t, dir, "commit", "-qam", "chore: add pre-land checks")
+	eval.Git(t, dir, "checkout", "-q", "feat/x")
+}

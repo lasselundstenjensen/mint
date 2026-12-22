@@ -65,6 +65,10 @@ type Repo interface {
 	// UpdateBranch moves a branch from old to new only if it still points
 	// at old (compare-and-swap), so a landing never overwrites another.
 	UpdateBranch(ctx context.Context, branch, new, old string) error
+	// Worktree checks a commit out in a new temporary directory, apart
+	// from the repository's working tree, and returns the directory with
+	// a function that removes it.
+	Worktree(ctx context.Context, commit string) (string, func(context.Context) error, error)
 }
 
 // Squash says what to squash and how to commit it (ADR 0006).
