@@ -192,6 +192,10 @@ classDiagram
   revision's commits onto the target tip without a working tree, keeping
   each author, with mint as committer; a conflict stops it and is never
   resolved (ADR 0006, R-MRG-08, R-MRG-09).
+- **Squash** (`core.Squash`, `Repo.Squash`, used by squash-rebase
+  landing): the revision's whole change as one commit on the target tip,
+  with the PR's author, mint as committer and the given message
+  (R-MRG-03).
 - **Landing** (`pr.landed`, `PR.ReadyToLand`, `PR.Land`): a PR may land
   only when approved, with no open escalations, and with every
   `required_checks` entry passed on the current revision (R-MRG-01). The

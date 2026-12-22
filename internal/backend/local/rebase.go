@@ -44,6 +44,20 @@ func (s *Store) Rebase(ctx context.Context, r core.Rebase) ([]string, error) {
 	return out, nil
 }
 
+// Squash implements core.Repo: one merge-tree over the whole range, then
+// one commit-tree on the target tip.
+func (s *Store) Squash(ctx context.Context, sq core.Squash) (string, error) {
+	tree, err := s.mergeTree(ctx, sq.Base, sq.Onto, sq.Head)
+	if err != nil {
+		return "", err
+	}
+	env := []string{
+		"GIT_AUTHOR_NAME=" + sq.Author.Name, "GIT_AUTHOR_EMAIL=" + sq.Author.Email,
+		"GIT_COMMITTER_NAME=" + sq.Committer.Name, "GIT_COMMITTER_EMAIL=" + sq.Committer.Email,
+	}
+	return s.git.RunEnv(ctx, env, sq.Message, "commit-tree", tree, "-p", sq.Onto)
+}
+
 // mergeTree applies the change from parent to commit on top of tip and
 // returns the resulting tree.
 func (s *Store) mergeTree(ctx context.Context, parent, tip, commit string) (string, error) {

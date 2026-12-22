@@ -53,6 +53,19 @@ type Repo interface {
 	// ErrConflict, naming the commit and files, when a commit does not
 	// apply cleanly; nothing is resolved (R-MRG-08).
 	Rebase(ctx context.Context, r Rebase) ([]string, error)
+	// Squash writes the whole change of Base..Head as one commit on Onto
+	// without touching the working tree, for squash-rebase (R-MRG-03). It
+	// wraps ErrConflict like Rebase.
+	Squash(ctx context.Context, s Squash) (string, error)
+}
+
+// Squash says what to squash and how to commit it (ADR 0006).
+type Squash struct {
+	Base, Head string // the reviewed revision
+	Onto       string // the target tip
+	Author     Actor  // the PR's author (R-MRG-09)
+	Committer  Actor  // mint
+	Message    string // the PR summary as a Conventional Commit, with trailers
 }
 
 // Rebase says what to replay and how to commit it (ADR 0006).
