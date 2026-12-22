@@ -46,6 +46,16 @@ classDiagram
         CheckStatus Status
         string Log
     }
+    class Landing {
+        Strategy Strategy
+        int Revision
+        string Target
+        SHA From
+        SHA To
+        SHA[] Commits
+        string[] Approvers
+        string[] Checks
+    }
     class LineComment {
         string Path
         int StartLine
@@ -90,6 +100,7 @@ classDiagram
         review.submitted
         review.amended
         check.recorded
+        pr.landed
         issue.opened
         issue.edited
         issue.labelled
@@ -125,6 +136,7 @@ classDiagram
     PR "1" *-- "0..*" Review : reviews
     PR "1" *-- "1..*" Record : history (append-only)
     PR "1" *-- "0..*" Check : check results
+    PR "1" *-- "0..1" Landing : landed (state merged)
     PR --> Actor : author
     Review --> Actor : reviewer
     Review --> Revision : reviews exactly one
@@ -184,6 +196,11 @@ classDiagram
   landing): the revision's whole change as one commit on the target tip,
   with the PR's author, mint as committer and the given message
   (R-MRG-03).
+- **Landing** (`pr.landed`, `PR.ReadyToLand`, `PR.Land`): a PR may land
+  only when approved, with no open escalations, and with every
+  `required_checks` entry passed on the current revision (R-MRG-01). The
+  record keeps strategy, revision, target tips, commits, approvers and
+  checks, and makes the PR merged (R-MRG-10).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,

@@ -6,6 +6,7 @@ type Policy struct {
 	RequiredApprovals   int
 	AgentApprovalsCount bool
 	AllowSelfApproval   bool
+	RequiredChecks      []string // checks that must pass on the current revision to land
 }
 
 // counts reports whether an approval by reviewer counts towards the
