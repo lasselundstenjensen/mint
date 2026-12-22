@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -28,7 +29,8 @@ const staleLock = 10 * time.Minute
 //	6 record      pr.landed, then close the issues the PR closes
 //
 // It refuses, leaving the target untouched, when the PR is not ready, a
-// commit conflicts, the patch changed or a pre-land check fails.
+// commit conflicts, the patch changed (the rebased result then becomes the
+// next revision, to review again) or a pre-land check fails.
 func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	full, err := s.resolveID(ctx, in.PR)
 	if err != nil {
@@ -67,6 +69,9 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 		strategy = core.StrategySquash
 	}
 	commits, err := s.rebuild(ctx, p, tip, strategy)
+	if errors.Is(err, errPatchChanged) {
+		return nil, s.reviseRebased(ctx, p, tip, who)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +123,7 @@ func (s *Service) rebuild(ctx context.Context, p *core.PR, tip string, strategy 
 			return nil, err
 		}
 		if reviewed != landed {
-			return nil, patchChanged(p)
+			return nil, errPatchChanged
 		}
 		return []string{c}, nil
 	}
@@ -135,14 +140,48 @@ func (s *Service) rebuild(ctx context.Context, p *core.PR, tip string, strategy 
 		return nil, err
 	}
 	if !core.PatchEquivalent(reviewed, landed) {
-		return nil, patchChanged(p)
+		return nil, errPatchChanged
 	}
 	return commits, nil
 }
 
-func patchChanged(p *core.PR) error {
-	return fmt.Errorf("%w: rebasing PR %s onto %s changed its patch; update the source branch and review it again",
-		core.ErrRule, p.ID, p.TargetBranch)
+// errPatchChanged is rebuild's answer when the result's patch is not the
+// reviewed one.
+var errPatchChanged = errors.New("patch changed")
+
+// reviseRebased turns a rebase that changed the patch into the PR's next
+// revision (R-MRG-06): the commits rebased onto tip, without trailers,
+// kept on a mint ref so the author's branch stays as it is. The new
+// revision needs approving again, so it refuses the landing.
+//
+//	before   revision n:   base ── c1 ── c2          (approved)
+//	after    revision n+1: tip ── c1' ── c2'         refs/mint/rebased/<PR>/<n+1>
+func (s *Service) reviseRebased(ctx context.Context, p *core.PR, tip string, who core.Actor) error {
+	cur := p.Current()
+	commits, err := s.repo.Rebase(ctx, core.Rebase{Base: cur.Base, Head: cur.Head, Onto: tip, Committer: mintCommitter,
+		Message: func(m string) string { return m }})
+	if err != nil {
+		return err
+	}
+	head := commits[len(commits)-1]
+	ref, err := s.repo.KeepRebased(ctx, p.ID, cur.Number+1, head)
+	if err != nil {
+		return err
+	}
+	id, err := core.NewID(s.now())
+	if err != nil {
+		return err
+	}
+	rec, err := p.ReviseRebased(id, s.now(), who, tip, head, ref)
+	if err != nil {
+		return err
+	}
+	if err := s.append(ctx, core.KindPR, p.ID, rec); err != nil {
+		return err
+	}
+	zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("ref", ref).Int("revision", cur.Number+1).Msg("rebase changed the patch; new revision")
+	return fmt.Errorf("%w: rebasing PR %s onto %s changed its patch, so the rebased result is now revision %d (%s); review it again, then land",
+		core.ErrRule, p.ID, p.TargetBranch, cur.Number+1, ref)
 }
 
 // closeIssues closes the open issues the PR's description closes

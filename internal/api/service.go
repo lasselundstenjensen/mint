@@ -256,9 +256,9 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 		return nil, err
 	}
 	// A review must be of what is on the branch now, not a stale revision.
-	if head, err := s.repo.Resolve(ctx, p.SourceBranch); err == nil && head != p.Current().Head {
-		return nil, fmt.Errorf("%w: %s moved since revision %d was recorded: record a new revision of %s first",
-			core.ErrRule, p.SourceBranch, p.Current().Number, ShortID(full))
+	if head, err := s.repo.Resolve(ctx, p.SourceBranch); err == nil && head != p.SourceHead() {
+		return nil, fmt.Errorf("%w: %s moved since it was recorded: record a new revision of %s first",
+			core.ErrRule, p.SourceBranch, ShortID(full))
 	}
 	who, err := s.actor(ctx, in.AgentName)
 	if err != nil {
@@ -480,7 +480,7 @@ func detail(p *core.PR) *PR {
 	}
 	sort.Slice(out.Checks, func(i, j int) bool { return out.Checks[i].Name < out.Checks[j].Name })
 	for _, r := range p.Revisions {
-		out.Revisions = append(out.Revisions, Revision{Number: r.Number, Base: r.Base, Head: r.Head})
+		out.Revisions = append(out.Revisions, Revision{Number: r.Number, Base: r.Base, Head: r.Head, Rebased: r.Rebased})
 	}
 	cur := p.Current().Number
 	for _, r := range p.Reviews {
@@ -504,6 +504,9 @@ func detail(p *core.PR) *PR {
 			ev.Summary = fmt.Sprintf("opened %s -> %s at %s", r.Opened.SourceBranch, r.Opened.TargetBranch, r.Revision.Head[:12])
 		case core.RecordRevised:
 			ev.Summary = fmt.Sprintf("pushed revision %d (%s)", r.Revision.Number, r.Revision.Head[:12])
+			if r.Revision.Rebased != "" {
+				ev.Summary = fmt.Sprintf("rebasing changed the patch: revision %d (%s) on %s", r.Revision.Number, r.Revision.Head[:12], r.Revision.Rebased)
+			}
 		case core.RecordReviewed:
 			ev.Summary = fmt.Sprintf("%s on revision %d", r.Review.Verdict, r.Review.Revision)
 			if n := len(r.Review.Comments); n > 0 {

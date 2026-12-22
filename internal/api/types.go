@@ -101,11 +101,13 @@ type CriticalArea struct {
 	Owners []string `json:"owners"`
 }
 
-// Revision is one recorded head of the source branch.
+// Revision is one recorded head of the source branch, or a rebased result
+// that landing kept on the Rebased ref because it changed the patch.
 type Revision struct {
-	Number int    `json:"number"`
-	Base   string `json:"base"`
-	Head   string `json:"head"`
+	Number  int    `json:"number"`
+	Base    string `json:"base"`
+	Head    string `json:"head"`
+	Rebased string `json:"rebased,omitempty"`
 }
 
 // Review is one review of one revision.

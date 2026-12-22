@@ -24,6 +24,7 @@ classDiagram
         int Number
         SHA Base
         SHA Head
+        string Rebased
     }
     class Review {
         int Revision

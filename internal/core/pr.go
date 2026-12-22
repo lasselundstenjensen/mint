@@ -55,6 +55,17 @@ type ReviewEntry struct {
 // Current returns the latest revision.
 func (p *PR) Current() Revision { return p.Revisions[len(p.Revisions)-1] }
 
+// SourceHead is the source branch head as last recorded: the head of the
+// latest revision that is not a rebased one.
+func (p *PR) SourceHead() string {
+	for i := len(p.Revisions) - 1; i > 0; i-- {
+		if p.Revisions[i].Rebased == "" {
+			return p.Revisions[i].Head
+		}
+	}
+	return p.Revisions[0].Head
+}
+
 // ErrRule is wrapped by every error that rejects an action under mint's rules.
 var ErrRule = errors.New("rule violation")
 
@@ -230,10 +241,21 @@ func (p *PR) Revise(id string, at time.Time, actor Actor, base, head string) (Re
 	if p.Terminal() {
 		return Record{}, ruleErr("PR %s is %s", p.ID, p.State)
 	}
-	if head == p.Current().Head {
-		return Record{}, ruleErr("%s has not moved since revision %d (%s)", p.SourceBranch, p.Current().Number, short(head))
+	if head == p.SourceHead() {
+		return Record{}, ruleErr("%s has not moved since it was recorded (%s)", p.SourceBranch, short(head))
 	}
 	rev := Revision{Number: p.Current().Number + 1, Base: base, Head: head}
+	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordRevised, At: at, Actor: actor, Revision: &rev}, nil
+}
+
+// ReviseRebased records, as the next revision, the result of rebasing the
+// current revision onto base when that changed the patch (R-MRG-06). ref
+// is the mint ref that holds head.
+func (p *PR) ReviseRebased(id string, at time.Time, actor Actor, base, head, ref string) (Record, error) {
+	if p.Terminal() {
+		return Record{}, ruleErr("PR %s is %s", p.ID, p.State)
+	}
+	rev := Revision{Number: p.Current().Number + 1, Base: base, Head: head, Rebased: ref}
 	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordRevised, At: at, Actor: actor, Revision: &rev}, nil
 }
 
