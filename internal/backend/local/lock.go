@@ -5,7 +5,13 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/rs/zerolog"
 )
+
+// longWait is how long a lander may wait for the lock before the wait is
+// logged when it ends.
+const longWait = 10 * time.Second
 
 // LockPrefix is where landing locks live, one per target branch (ADR 0006).
 const LockPrefix = "refs/mint/lock/"
@@ -20,7 +26,12 @@ const LockPrefix = "refs/mint/lock/"
 // updates, so two landers never both hold it.
 func (s *Store) Lock(ctx context.Context, branch, holder string, staleAfter time.Duration) (func(context.Context) error, error) {
 	ref := LockPrefix + branch
-	gaveUp := func() error { return fmt.Errorf("waiting for the landing lock of %s: %w", branch, ctx.Err()) }
+	log := zerolog.Ctx(ctx).With().Str("branch", branch).Str("holder", holder).Logger()
+	start := time.Now()
+	gaveUp := func() error {
+		log.Warn().Dur("waited", time.Since(start)).Msg("gave up waiting for the landing lock")
+		return fmt.Errorf("waiting for the landing lock of %s: %w", branch, ctx.Err())
+	}
 	for wait := time.Millisecond; ; wait = min(2*wait, 100*time.Millisecond) {
 		now := time.Now().UTC()
 		mine, err := s.git.Run(ctx, fmt.Sprintf("holder %s\nat %s\n", holder, now.Format(time.RFC3339Nano)),
@@ -42,6 +53,12 @@ func (s *Store) Lock(ctx context.Context, branch, holder string, staleAfter time
 		}
 		if held == "" || now.Sub(at) > staleAfter {
 			if _, err := s.git.Run(ctx, "", "update-ref", ref, mine, old); err == nil {
+				if held != "" {
+					log.Warn().Dur("age", now.Sub(at)).Msg("broke a stale landing lock")
+				}
+				if waited := time.Since(start); waited > longWait {
+					log.Info().Dur("waited", waited).Msg("took the landing lock after a long wait")
+				}
 				return func(ctx context.Context) error { return s.unlock(ctx, ref, mine) }, nil
 			}
 		}
@@ -76,6 +93,7 @@ func (s *Store) lockHolder(ctx context.Context, ref string) (string, time.Time, 
 // unlock deletes the lock ref only if it still points at the holder's blob.
 func (s *Store) unlock(ctx context.Context, ref, mine string) error {
 	if _, err := s.git.Run(ctx, "", "update-ref", "-d", ref, mine); err != nil {
+		zerolog.Ctx(ctx).Warn().Str("lock", ref).Msg("could not release the landing lock: it was broken as stale")
 		return fmt.Errorf("releasing %s: the lock was broken as stale and is held by another lander: %w", ref, err)
 	}
 	return nil

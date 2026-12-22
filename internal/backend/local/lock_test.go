@@ -1,11 +1,15 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rs/zerolog"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
@@ -63,14 +67,20 @@ func TestLockSerialisesLanders(t *testing.T) {
 }
 
 // TestStaleLock: a lock older than staleAfter is broken; its old holder
-// can no longer unlock, so it cannot release the new holder's lock.
+// can no longer unlock, so it cannot release the new holder's lock. Taking
+// a free lock logs nothing; breaking one and failing to release are
+// logged as warnings.
 func TestStaleLock(t *testing.T) {
 	eval.Rule(t, "E-MRG-06")
 	s, _ := newRepo(t)
-	ctx := context.Background()
+	var logs bytes.Buffer
+	ctx := zerolog.New(&logs).WithContext(context.Background())
 	crashed, err := s.Lock(ctx, "main", "crashed", time.Minute)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("taking a free lock logged: %s", logs.String())
 	}
 
 	waiting, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
@@ -89,5 +99,11 @@ func TestStaleLock(t *testing.T) {
 	}
 	if err := unlock(ctx); err != nil {
 		t.Fatal(err)
+	}
+	for _, want := range []string{`"level":"warn","branch":"main","holder":"patient","waited"`, "gave up waiting",
+		`"holder":"next"`, "broke a stale landing lock", "could not release the landing lock"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("log lacks %q:\n%s", want, logs.String())
+		}
 	}
 }
