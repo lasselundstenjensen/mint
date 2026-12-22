@@ -85,7 +85,7 @@ func TestCheckLayout(t *testing.T) {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	if err := checkLayout(Defaults(), 3); !errors.Is(err, ErrTooOld) || !strings.Contains(err.Error(), "run mint init to migrate") {
+	if err := checkLayout(Defaults(), Layout+1); !errors.Is(err, ErrTooOld) || !strings.Contains(err.Error(), "run mint init to migrate") {
 		t.Errorf("older: got %v", err)
 	}
 	if err := CheckLayout(Defaults()); err != nil {

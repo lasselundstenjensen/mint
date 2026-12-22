@@ -39,3 +39,12 @@ default_owners: []
 
 # An agent reviewer less confident than this (0 to 1) escalates (R-REV-08).
 confidence_threshold: 0.7
+
+# Commands mint runs on the rebased result before it moves the target
+# branch (R-MRG-10). Each runs with sh in a temporary checkout of the
+# rebased commit; a non-zero exit refuses the landing. Its result is
+# recorded as a check under its name, so required_checks can name it.
+pre_land_checks: []
+  # Example:
+  # - name: test
+  #   run: go test ./...

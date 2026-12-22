@@ -257,12 +257,17 @@ classDiagram
         string[] Paths
         string[] Owners
     }
+    class PreLandCheck {
+        string Name
+        string Run
+    }
     class Label {
         string Name
         string Description
     }
     Config .. Policy : .mint/policy.yaml
     Policy "1" *-- "0..*" CriticalArea : critical_areas
+    Policy "1" *-- "0..*" PreLandCheck : pre_land_checks (layout 3)
     Config .. Label : .mint/labels.yaml (factory built in)
 ```
 

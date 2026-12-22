@@ -33,7 +33,7 @@ const (
 // Layout is the `.mint/` layout version this build of mint reads and writes
 // (R-NF-05). Raise it, and add a Step, whenever the files change in a way
 // an older mint would misread.
-const Layout = 2
+const Layout = 3
 
 // FactoryLabel is built in: it always exists and marks an issue for
 // `mint run` (R-ISS-06).
@@ -70,6 +70,15 @@ type Policy struct {
 	// ConfidenceThreshold: an agent reviewer less confident than this, on a
 	// scale from 0 to 1, escalates (R-REV-08 c).
 	ConfidenceThreshold float64 `yaml:"confidence_threshold"`
+	// PreLandChecks run on the rebased result before the target moves
+	// (R-MRG-10, ADR 0006 step 4).
+	PreLandChecks []PreLandCheck `yaml:"pre_land_checks"`
+}
+
+// PreLandCheck is a named shell command; it passes when it exits 0.
+type PreLandCheck struct {
+	Name string `yaml:"name"`
+	Run  string `yaml:"run"`
 }
 
 // CriticalArea is a named set of path globs (with ** for any depth) and the
@@ -270,6 +279,18 @@ func (p Policy) validate() error {
 	if err := checkOwners(p.DefaultOwners); err != nil {
 		return err
 	}
+	seen := map[string]bool{}
+	for _, c := range p.PreLandChecks {
+		switch {
+		case strings.TrimSpace(c.Name) == "":
+			return configErr(PolicyFile, "a pre-land check has no name")
+		case strings.TrimSpace(c.Run) == "":
+			return configErr(PolicyFile, "pre-land check %q has no run command", c.Name)
+		case seen[c.Name]:
+			return configErr(PolicyFile, "pre-land check %q is listed twice", c.Name)
+		}
+		seen[c.Name] = true
+	}
 	for _, a := range p.CriticalAreas {
 		switch {
 		case a.Name == "":
@@ -312,6 +333,7 @@ func DefaultPolicy() Policy {
 		},
 		DefaultOwners:       []string{},
 		ConfidenceThreshold: 0.7,
+		PreLandChecks:       []PreLandCheck{},
 	}
 }
 

@@ -314,7 +314,7 @@ func TestInitMigratesLayout1Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.From != 1 || res.Layout != 2 || len(res.Commits) == 0 {
+	if res.From != 1 || res.Layout != config.Layout || len(res.Commits) < config.Layout-1 {
 		t.Fatalf("%+v", res)
 	}
 	if err := core.CheckCommitMessage(res.Commits[0].Message); err != nil {
