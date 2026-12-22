@@ -36,6 +36,7 @@ type PR struct {
 	Revisions    []Revision
 	Reviews      []ReviewEntry
 	Checks       []CheckEntry // check results, in record order
+	Landed       *Landing     // set once the PR has landed
 	Records      []Record
 	Policy       Policy // the policy State was derived under
 }
@@ -100,6 +101,8 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 			} else {
 				rv.Body = r.Amend.Body
 			}
+		case RecordLanded:
+			p.Landed = r.Landing
 		case RecordChecked:
 			p.Checks = append(p.Checks, CheckEntry{Check: *r.Check, ID: r.ID, Actor: r.Actor, At: r.At})
 		case RecordClosed:
@@ -126,6 +129,8 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 // one (R-POL-02).
 func (p *PR) derive() State {
 	switch {
+	case p.Landed != nil:
+		return StateMerged
 	case p.Closed:
 		return StateClosed
 	case p.Draft:

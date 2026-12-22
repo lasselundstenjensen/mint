@@ -521,6 +521,8 @@ func detail(p *core.PR) *PR {
 			ev.Summary = "converted the PR to a draft"
 		case core.RecordChecked:
 			ev.Summary = fmt.Sprintf("check %s: %s on revision %d", r.Check.Name, r.Check.Status, r.Check.Revision)
+		case core.RecordLanded:
+			ev.Summary = fmt.Sprintf("landed revision %d on %s (%s, %d commits)", r.Landing.Revision, r.Landing.Target, r.Landing.Strategy, len(r.Landing.Commits))
 		}
 		out.Timeline = append(out.Timeline, ev)
 	}
@@ -533,6 +535,7 @@ func corePolicy(p config.Policy) core.Policy {
 		RequiredApprovals:   p.RequiredApprovals,
 		AgentApprovalsCount: p.AgentApprovalsCount,
 		AllowSelfApproval:   p.AllowSelfApproval,
+		RequiredChecks:      p.RequiredChecks,
 	}
 }
 
