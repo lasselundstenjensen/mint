@@ -172,6 +172,10 @@ classDiagram
   `Mint-Revision` (the approved revision's head), one `Reviewed-by` per
   approver of the current revision, and `Mint-Agent` for agent-authored
   commits, appended to the message's trailer block (R-MRG-02).
+- **Patch equivalence** (`core.PatchEquivalent`, used by landing in M5):
+  rebased commits must keep each reviewed commit's stable `git patch-id`,
+  in order; squash-rebase compares the combined diff's patch-id
+  (R-MRG-06).
 - **Rebase** (`core.Rebase`, `Repo.Rebase`, used by landing): replays a
   revision's commits onto the target tip without a working tree, keeping
   each author, with mint as committer; a conflict stops it and is never

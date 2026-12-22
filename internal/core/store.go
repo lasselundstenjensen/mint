@@ -39,6 +39,12 @@ type Repo interface {
 	// ReadFile returns a file's content at a commit, or ErrNotFound when the
 	// commit has no such file.
 	ReadFile(ctx context.Context, rev, path string) ([]byte, error)
+	// PatchIDs returns the stable git patch-id of each commit in
+	// base..head, oldest first; "" for a commit with no changes.
+	PatchIDs(ctx context.Context, base, head string) ([]string, error)
+	// CombinedPatchID returns the stable git patch-id of the whole diff
+	// from one commit to another, or "" when nothing changed.
+	CombinedPatchID(ctx context.Context, from, to string) (string, error)
 	// Rebase replays the commits in Base..Head onto Onto without touching
 	// the working tree, and returns the new commits, oldest first. It wraps
 	// ErrConflict, naming the commit and files, when a commit does not

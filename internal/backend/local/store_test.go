@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/lasselundstenjensen/mint/internal/eval"
 	"github.com/lasselundstenjensen/mint/internal/git"
 )
 
@@ -161,5 +162,86 @@ func TestReadFile(t *testing.T) {
 	}
 	if _, err := s.ReadFile(ctx, "main", "a.txt"); !errors.Is(err, core.ErrNotFound) {
 		t.Errorf("a.txt on main: %v, want ErrNotFound", err)
+	}
+}
+
+// TestPatchIDs: rebasing onto a moved target keeps each commit's patch-id
+// and the combined one; changing content during the rebase does not
+// (R-MRG-06).
+//
+//	main:   init ── m1 (adds other.txt)
+//	          \
+//	feat/x:    x ── c1 (a.txt = 1) ── c2 (a.txt = 2)
+//
+//	rebased:   main ── c1' ── c2'           same patch-ids as c1, c2
+//	edited:    main ── c1' ── c2'' (a.txt = 3)   c2'' differs
+func TestPatchIDs(t *testing.T) {
+	eval.Rule(t, "E-MRG-05")
+	s, g := newRepo(t)
+	ctx := context.Background()
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := g.Run(ctx, "", args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(g.Dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.txt", "1\n")
+	run("add", "a.txt")
+	run("commit", "-qm", "feat: c1")
+	write("a.txt", "2\n")
+	run("commit", "-qam", "feat: c2")
+	reviewed := run("rev-parse", "HEAD")
+	run("checkout", "-q", "main")
+	write("other.txt", "m\n")
+	run("add", "other.txt")
+	run("commit", "-qm", "feat: m1")
+	run("checkout", "-q", "-b", "rebased", reviewed)
+	run("rebase", "-q", "main")
+	rebased := run("rev-parse", "HEAD")
+	write("a.txt", "3\n")
+	run("commit", "-q", "--amend", "-am", "feat: c2")
+	edited := run("rev-parse", "HEAD")
+
+	ids := func(base, head string) []string {
+		t.Helper()
+		got, err := s.PatchIDs(ctx, base, head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	want := ids(reviewed+"~3", reviewed) // x (empty), c1, c2
+	if len(want) != 3 || want[0] != "" || want[1] == "" || want[2] == "" || want[1] == want[2] {
+		t.Fatalf("reviewed patch-ids: %q", want)
+	}
+	want = want[1:]
+	if got := ids("main", rebased); !core.PatchEquivalent(want, got[1:]) {
+		t.Errorf("rebased: %q, want %q", got, want)
+	}
+	if got := ids("main", edited); core.PatchEquivalent(want, got[1:]) {
+		t.Errorf("edited during rebase but still equivalent: %q", got)
+	}
+
+	combined := func(from, to string) string {
+		t.Helper()
+		id, err := s.CombinedPatchID(ctx, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if a, b := combined(reviewed+"~3", reviewed), combined("main", rebased); a == "" || a != b {
+		t.Errorf("combined patch-id changed by rebase: %q vs %q", a, b)
+	}
+	if a, b := combined("main", rebased), combined("main", edited); a == b {
+		t.Error("combined patch-id did not change with content")
 	}
 }
