@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
@@ -16,12 +19,13 @@ const (
 	host  = "127.0.0.1:7777"
 )
 
-// fixture makes a repository with mint set up and one open PR from
-// feat/x, and returns the server's handler and the PR.
+// fixture makes a repository with mint set up and one open PR by Alice
+// from feat/x, and returns the server's handler and the PR. Bob is the
+// git identity afterwards, so the server acts as Bob.
 //
 //	main:   init ── setup
 //	                  \
-//	feat/x:            x        PR "feat: x" (open)
+//	feat/x:            x (a.txt)    PR "feat: x" (open)
 func fixture(t *testing.T) (http.Handler, *api.PR) {
 	t.Helper()
 	ctx := context.Background()
@@ -30,7 +34,12 @@ func fixture(t *testing.T) (http.Handler, *api.PR) {
 		t.Fatal(err)
 	}
 	eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
-	eval.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: x")
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eval.Git(t, dir, "add", "a.txt")
+	eval.Git(t, dir, "commit", "-q", "-m", "feat: x")
+	defer eval.Identity(t, dir, "Bob")
 	svc, err := api.Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -40,6 +49,20 @@ func fixture(t *testing.T) (http.Handler, *api.PR) {
 		t.Fatal(err)
 	}
 	return Handler(svc, token, host), pr
+}
+
+// post sends body as JSON with the run's token and own Host, and checks
+// an API response against openapi.yaml.
+func post(t *testing.T, h http.Handler, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Host = host
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	validate(t, req, rec)
+	return rec
 }
 
 // get sends a GET with the given Host and token header (none if empty),
@@ -136,5 +159,48 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder, status int, v any) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), v); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestDiffs: a revision's diff and the interdiff of two revisions are
+// the service API's results; a bad revision number is 400 (R-PR-05).
+//
+//	GET /api/v1/prs/<id>/diff                    200  a.txt added
+//	GET /api/v1/prs/<id>/diff?revision=x         400
+//	GET /api/v1/prs/<id>/interdiff?from=1&to=1   200  no files
+func TestDiffs(t *testing.T) {
+	eval.Rule(t, "E-API-02")
+	h, pr := fixture(t)
+	var d api.Diff
+	decode(t, get(t, h, "/api/v1/prs/"+pr.ID+"/diff", host, token), http.StatusOK, &d)
+	if len(d.Files) != 1 || d.Files[0].Path != "a.txt" || d.Files[0].Status != "added" {
+		t.Errorf("diff files = %+v", d.Files)
+	}
+	var e struct{ Error string }
+	decode(t, get(t, h, "/api/v1/prs/"+pr.ID+"/diff?revision=x", host, token), http.StatusBadRequest, &e)
+	decode(t, get(t, h, "/api/v1/prs/"+pr.ID+"/interdiff?from=1&to=1", host, token), http.StatusOK, &d)
+	if len(d.Files) != 0 {
+		t.Errorf("interdiff of a revision with itself = %+v", d.Files)
+	}
+}
+
+// TestSubmitReview: a review posted to the API is recorded as the git
+// identity's review of the current revision, like through the service
+// API; a review mint's rules refuse is 422 and bad JSON is 400 (R-UI-06).
+//
+//	POST .../reviews {"verdict":"approve"}            200  approved by Bob
+//	POST .../reviews {"verdict":"request-changes"}    422  needs a body
+//	POST .../reviews {                                400
+func TestSubmitReview(t *testing.T) {
+	eval.Rule(t, "E-API-02")
+	h, pr := fixture(t)
+	path := "/api/v1/prs/" + pr.ID + "/reviews"
+	var e struct{ Error string }
+	decode(t, post(t, h, path, `{"verdict":"request-changes"}`), http.StatusUnprocessableEntity, &e)
+	decode(t, post(t, h, path, `{`), http.StatusBadRequest, &e)
+	var got api.PR
+	decode(t, post(t, h, path, `{"verdict":"approve","body":"looks good"}`), http.StatusOK, &got)
+	if got.State != "approved" || len(got.Reviews) != 1 || got.Reviews[0].Reviewer.Name != "Bob" || got.Reviews[0].Body != "looks good" {
+		t.Errorf("after the review: state %s, reviews %+v", got.State, got.Reviews)
 	}
 }

@@ -8,7 +8,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/rs/zerolog"
@@ -48,6 +50,39 @@ func routes(svc *api.Service) map[string]http.HandlerFunc {
 		},
 		"GET /api/v1/prs/{id}": func(w http.ResponseWriter, r *http.Request) {
 			out, err := svc.GetPR(r.Context(), r.PathValue("id"))
+			reply(w, r, out, err)
+		},
+		"GET /api/v1/prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) {
+			rev, err := intParam(r, "revision")
+			if err != nil {
+				reply(w, r, nil, err)
+				return
+			}
+			out, err := svc.Diff(r.Context(), r.PathValue("id"), rev)
+			reply(w, r, out, err)
+		},
+		"GET /api/v1/prs/{id}/interdiff": func(w http.ResponseWriter, r *http.Request) {
+			from, err := intParam(r, "from")
+			if err != nil {
+				reply(w, r, nil, err)
+				return
+			}
+			to, err := intParam(r, "to")
+			if err != nil {
+				reply(w, r, nil, err)
+				return
+			}
+			out, err := svc.Interdiff(r.Context(), r.PathValue("id"), from, to)
+			reply(w, r, out, err)
+		},
+		"POST /api/v1/prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) {
+			var in api.ReviewInput
+			if err := decodeBody(r, &in); err != nil {
+				reply(w, r, nil, err)
+				return
+			}
+			in.PR = r.PathValue("id")
+			out, err := svc.SubmitReview(r.Context(), in)
 			reply(w, r, out, err)
 		},
 	}
@@ -102,9 +137,39 @@ func reply(w http.ResponseWriter, r *http.Request, v any, err error) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// errBadRequest marks a request the server cannot read: bad JSON or a
+// query parameter of the wrong type.
+var errBadRequest = errors.New("bad request")
+
+// intParam reads an optional integer query parameter; missing is 0.
+func intParam(r *http.Request, name string) (int, error) {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s must be a number, not %q", errBadRequest, name, v)
+	}
+	return n, nil
+}
+
+// decodeBody reads the request body as JSON into v, refusing unknown
+// fields so a misspelt field is not silently ignored.
+func decodeBody(r *http.Request, v any) error {
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return fmt.Errorf("%w: %v", errBadRequest, err)
+	}
+	return nil
+}
+
 // statusOf maps the service API's error kinds to HTTP statuses.
 func statusOf(err error) int {
 	switch {
+	case errors.Is(err, errBadRequest):
+		return http.StatusBadRequest
 	case errors.Is(err, api.ErrNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, api.ErrConflict):
