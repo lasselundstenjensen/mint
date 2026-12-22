@@ -35,6 +35,7 @@ type PR struct {
 	Updated      time.Time
 	Revisions    []Revision
 	Reviews      []ReviewEntry
+	Checks       []CheckEntry // check results, in record order
 	Records      []Record
 	Policy       Policy // the policy State was derived under
 }
@@ -99,6 +100,8 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 			} else {
 				rv.Body = r.Amend.Body
 			}
+		case RecordChecked:
+			p.Checks = append(p.Checks, CheckEntry{Check: *r.Check, ID: r.ID, Actor: r.Actor, At: r.At})
 		case RecordClosed:
 			p.Closed = true
 		case RecordReopened:
@@ -128,14 +131,7 @@ func (p *PR) derive() State {
 	case p.Draft:
 		return StateDraft
 	}
-	cur := p.Current().Number
-	latest := map[Actor]Verdict{}
-	for _, r := range p.Reviews {
-		if r.Revision != cur || r.Retracted || (r.Verdict != Approve && r.Verdict != RequestChanges) {
-			continue
-		}
-		latest[r.Reviewer] = r.Verdict
-	}
+	_, latest := p.latestVerdicts()
 	approvals := 0
 	for reviewer, v := range latest {
 		if v == RequestChanges {
@@ -149,6 +145,25 @@ func (p *PR) derive() State {
 		return StateApproved
 	}
 	return StateOpen
+}
+
+// latestVerdicts returns each reviewer's latest approve or request-changes
+// on the current revision, leaving out retracted reviews, and the
+// reviewers in the order they first gave one.
+func (p *PR) latestVerdicts() ([]Actor, map[Actor]Verdict) {
+	cur := p.Current().Number
+	latest := map[Actor]Verdict{}
+	var order []Actor
+	for _, r := range p.Reviews {
+		if r.Revision != cur || r.Retracted || (r.Verdict != Approve && r.Verdict != RequestChanges) {
+			continue
+		}
+		if _, seen := latest[r.Reviewer]; !seen {
+			order = append(order, r.Reviewer)
+		}
+		latest[r.Reviewer] = r.Verdict
+	}
+	return order, latest
 }
 
 // OpenEscalations returns the escalations not resolved yet. An escalation

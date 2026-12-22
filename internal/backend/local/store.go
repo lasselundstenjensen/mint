@@ -402,6 +402,59 @@ func (s *Store) ReadFile(ctx context.Context, rev, path string) ([]byte, error) 
 	return []byte(out), err
 }
 
+// PatchIDs implements core.Repo.
+func (s *Store) PatchIDs(ctx context.Context, base, head string) ([]string, error) {
+	commits, err := s.git.Run(ctx, "", "rev-list", "--reverse", base+".."+head)
+	if err != nil || commits == "" {
+		return nil, err
+	}
+	patches, err := s.git.RunRaw(ctx, nil, "", "log", "--no-color", "--no-ext-diff", "-p",
+		"--format=commit %H", base+".."+head)
+	if err != nil {
+		return nil, err
+	}
+	byCommit, err := s.patchIDs(ctx, patches)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range strings.Split(commits, "\n") {
+		out = append(out, byCommit[c])
+	}
+	return out, nil
+}
+
+// CombinedPatchID implements core.Repo.
+func (s *Store) CombinedPatchID(ctx context.Context, from, to string) (string, error) {
+	diff, err := s.git.RunRaw(ctx, nil, "", "diff", "--no-color", "--no-ext-diff", from, to, "--")
+	if err != nil {
+		return "", err
+	}
+	out, err := s.git.Run(ctx, diff, "patch-id", "--stable")
+	if err != nil {
+		return "", err
+	}
+	id, _, _ := strings.Cut(out, " ") // "<patch-id> <zero commit ID>", or "" for no changes
+	return id, nil
+}
+
+// patchIDs runs git patch-id --stable on commit patches and maps each
+// commit to its patch-id. Commits without changes
+// are left out, as git patch-id prints nothing for them.
+func (s *Store) patchIDs(ctx context.Context, patches string) (map[string]string, error) {
+	out, err := s.git.Run(ctx, patches, "patch-id", "--stable")
+	if err != nil {
+		return nil, err
+	}
+	ids := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if id, commit, ok := strings.Cut(line, " "); ok {
+			ids[commit] = id
+		}
+	}
+	return ids, nil
+}
+
 // DiffFiles implements core.Repo.
 func (s *Store) DiffFiles(ctx context.Context, from, to string) ([]core.FileChange, error) {
 	status, err := s.git.RunRaw(ctx, nil, "", "diff", "--no-ext-diff", "--find-renames", "--name-status", "-z", from, to, "--")

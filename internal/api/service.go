@@ -285,6 +285,36 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	return s.GetPR(ctx, full)
 }
 
+// RecordCheck records the result of a check run on the PR's current
+// revision by any runner (R-CHK-01, R-CHK-02).
+func (s *Service) RecordCheck(ctx context.Context, in CheckInput) (*PR, error) {
+	full, err := s.resolveID(ctx, in.PR)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.load(ctx, full)
+	if err != nil {
+		return nil, err
+	}
+	who, err := s.actor(ctx, in.AgentName)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	rid, err := core.NewID(now)
+	if err != nil {
+		return nil, err
+	}
+	rec, err := p.RecordCheck(rid, now, who, core.Check{Name: in.Name, Status: core.CheckStatus(in.Status), Head: in.Head, Log: in.Log})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.append(ctx, core.KindPR, full, rec); err != nil {
+		return nil, err
+	}
+	return s.GetPR(ctx, full)
+}
+
 // escalation turns the input into a core escalation. A critical-area
 // escalation that names no owners asks the owners of the touched area
 // named by Rule, or of every touched area when Rule is empty (R-REV-11).
@@ -417,6 +447,12 @@ func detail(p *core.PR) *PR {
 	for _, e := range p.OpenEscalations() {
 		out.OpenEscalations = append(out.OpenEscalations, e.ID)
 	}
+	out.Checks = []CheckResult{}
+	for _, c := range p.CurrentChecks() {
+		out.Checks = append(out.Checks, CheckResult{ID: c.ID, Name: c.Name, Status: string(c.Status), Revision: c.Revision,
+			Head: c.Head, Log: c.Log, Actor: actor(c.Actor), At: c.At})
+	}
+	sort.Slice(out.Checks, func(i, j int) bool { return out.Checks[i].Name < out.Checks[j].Name })
 	for _, r := range p.Revisions {
 		out.Revisions = append(out.Revisions, Revision{Number: r.Number, Base: r.Base, Head: r.Head})
 	}
@@ -461,6 +497,8 @@ func detail(p *core.PR) *PR {
 			ev.Summary = "marked the PR ready for review"
 		case core.RecordDrafted:
 			ev.Summary = "converted the PR to a draft"
+		case core.RecordChecked:
+			ev.Summary = fmt.Sprintf("check %s: %s on revision %d", r.Check.Name, r.Check.Status, r.Check.Revision)
 		}
 		out.Timeline = append(out.Timeline, ev)
 	}
