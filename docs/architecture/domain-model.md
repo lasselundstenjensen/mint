@@ -291,6 +291,7 @@ appended) through the logger in the request context.
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened`, plus `issue.linked` per `Closes <issue>` in the description | title set; source and target differ; source has commits not on target; each `Closes` names an existing issue |
+| `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | target not checked out here; under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, compare-and-swap fast-forward (ADR 0006) |
 | `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |

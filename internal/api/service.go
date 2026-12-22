@@ -469,6 +469,10 @@ func detail(p *core.PR) *PR {
 	for _, e := range p.OpenEscalations() {
 		out.OpenEscalations = append(out.OpenEscalations, e.ID)
 	}
+	if l := p.Landed; l != nil {
+		out.Landing = &Landing{Strategy: string(l.Strategy), Revision: l.Revision, Target: l.Target, From: l.From, To: l.To,
+			Commits: append([]string{}, l.Commits...), Approvers: append([]string{}, l.Approvers...), Checks: append([]string{}, l.Checks...)}
+	}
 	out.Checks = []CheckResult{}
 	for _, c := range p.CurrentChecks() {
 		out.Checks = append(out.Checks, CheckResult{ID: c.ID, Name: c.Name, Status: string(c.Status), Revision: c.Revision,

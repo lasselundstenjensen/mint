@@ -47,6 +47,27 @@ type PR struct {
 	// Checks are the latest result of each check on the current revision,
 	// by name (R-CHK-01).
 	Checks []CheckResult `json:"checks"`
+	// Landing is set once the PR has landed (R-MRG-10).
+	Landing *Landing `json:"landing,omitempty"`
+}
+
+// Landing is how a PR landed.
+type Landing struct {
+	Strategy  string   `json:"strategy"` // rebase or squash
+	Revision  int      `json:"revision"`
+	Target    string   `json:"target"`
+	From      string   `json:"from"` // target tip before landing
+	To        string   `json:"to"`   // target tip after landing
+	Commits   []string `json:"commits"`
+	Approvers []string `json:"approvers"`
+	Checks    []string `json:"checks"`
+}
+
+// LandInput asks mint to land a PR (ADR 0006).
+type LandInput struct {
+	PR        string `json:"pr"`
+	Squash    bool   `json:"squash,omitempty"` // squash-rebase instead of rebase
+	AgentName string `json:"agent,omitempty"`  // set when an agent asks
 }
 
 // CheckResult is one recorded result of a named check.
