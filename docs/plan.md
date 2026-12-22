@@ -1,4 +1,4 @@
-# mint: implementation plan (draft v0.6)
+# mint: implementation plan (draft v0.7)
 
 Draft, 2026-12-14. Built on spec v0.8 (`docs/spec/`) and the merged Go
 skeleton. Each milestone ships with its code-check eval rules green in
@@ -33,6 +33,8 @@ flowchart LR
     M6 --> M11[M11 GitHub backend]
     M7 --> M11
     M6 --> V2[v2 Full UI]
+    M10 --> M12[M12 Factory overview page]
+    M6 --> M12
 ```
 
 M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
@@ -177,6 +179,19 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 - **Blocks on:** Q6 (per-domain backends?), Q7 (copy GitHub reviews into
   the repo?), a sandbox GitHub repo to confirm R-MRG-11.
 
+### M12. Factory overview page
+- **Delivers:** an on-demand HTML/HTMX page, opened against any
+  repository that uses mint, showing the factory's state at a glance:
+  open work (issues and PRs in progress, factory runs), what needs
+  attention (open escalations, refused landings, failing checks, stale
+  landing locks) and done work (landed PRs, closed issues). Read-only,
+  built on the M6 API.
+- **Why last:** it shows what M7 to M10 produce (runs, agents,
+  escalations), so it is most useful once those exist.
+- **Blocks on:** its own command, or a view inside `mint review` (the v1
+  CLI keeps few commands)? Requirement and eval IDs to add to the spec
+  when the package starts.
+
 ### v2. Full UI
 - Issues, board and traceability views on the M6 API. R-UI-01/02.
 
@@ -205,6 +220,11 @@ Answered by the maintainer, 2026-12-14.
    command except `mint init` ("run mint init"). Keep that and reword
    R-MODE-02, or run on defaults? (`docs/spec/TODO.md`)
 2. **Default labels.** Keep only `factory` by default (M2), or ship more?
+
+## Changes in v0.7
+
+- M12: factory overview page, asked for by the maintainer on PR 31
+  (2026-12-22).
 
 ## Changes in v0.6
 
