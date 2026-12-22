@@ -19,6 +19,7 @@ const (
 	RecordReopened RecordType = "pr.reopened"
 	RecordReady    RecordType = "pr.ready"
 	RecordDrafted  RecordType = "pr.drafted"
+	RecordChecked  RecordType = "check.recorded"
 
 	RecordIssueOpened     RecordType = "issue.opened"
 	RecordIssueEdited     RecordType = "issue.edited"
@@ -90,6 +91,7 @@ type Record struct {
 	Revision *Revision  `json:"revision,omitempty"`
 	Review   *Review    `json:"review,omitempty"`
 	Amend    *Amend     `json:"amend,omitempty"` // review.amended
+	Check    *Check     `json:"check,omitempty"` // check.recorded
 
 	IssueOpened *IssueText `json:"issue_opened,omitempty"` // issue.opened
 	Edit        *IssueText `json:"edit,omitempty"`         // issue.edited: the new title and body

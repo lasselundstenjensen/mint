@@ -35,6 +35,7 @@ type PR struct {
 	Updated      time.Time
 	Revisions    []Revision
 	Reviews      []ReviewEntry
+	Checks       []CheckEntry // check results, in record order
 	Records      []Record
 	Policy       Policy // the policy State was derived under
 }
@@ -99,6 +100,8 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 			} else {
 				rv.Body = r.Amend.Body
 			}
+		case RecordChecked:
+			p.Checks = append(p.Checks, CheckEntry{Check: *r.Check, ID: r.ID, Actor: r.Actor, At: r.At})
 		case RecordClosed:
 			p.Closed = true
 		case RecordReopened:
