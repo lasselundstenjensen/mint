@@ -39,6 +39,21 @@ type Repo interface {
 	// ReadFile returns a file's content at a commit, or ErrNotFound when the
 	// commit has no such file.
 	ReadFile(ctx context.Context, rev, path string) ([]byte, error)
+	// Rebase replays the commits in Base..Head onto Onto without touching
+	// the working tree, and returns the new commits, oldest first. It wraps
+	// ErrConflict, naming the commit and files, when a commit does not
+	// apply cleanly; nothing is resolved (R-MRG-08).
+	Rebase(ctx context.Context, r Rebase) ([]string, error)
+}
+
+// Rebase says what to replay and how to commit it (ADR 0006).
+type Rebase struct {
+	Base, Head string // the reviewed revision
+	Onto       string // the target tip
+	Committer  Actor  // mint; each commit keeps its author (R-MRG-09)
+	// Message builds each new commit message from the original, for
+	// example by adding trailers.
+	Message func(original string) string
 }
 
 // FileChange is one changed file in a diff.

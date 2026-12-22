@@ -27,7 +27,7 @@ func (g *Git) RunEnv(ctx context.Context, env []string, stdin string, args ...st
 	return strings.TrimRight(out, "\n"), err
 }
 
-// RunRaw returns stdout exactly as git wrote it.
+// RunRaw returns stdout exactly as git wrote it, also when git fails.
 func (g *Git) RunRaw(ctx context.Context, env []string, stdin string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = g.Dir
@@ -38,7 +38,9 @@ func (g *Git) RunRaw(ctx context.Context, env []string, stdin string, args ...st
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
-		return "", &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
+		// stdout is returned too: some commands, such as merge-tree, report
+		// on stdout when they fail.
+		return out.String(), &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
 	}
 	return out.String(), nil
 }
