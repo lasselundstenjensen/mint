@@ -320,3 +320,33 @@ func TestCommentsIgnoreUserDiffConfig(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckResultsFromAnyRunner: any runner records check results through
+// the API; a result counts only for the current revision's head (R-CHK-01,
+// R-CHK-02).
+func TestCheckResultsFromAnyRunner(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-CHK-01") {
+		t.Run(backend, func(t *testing.T) {
+			dir, svc, pr := codePR(t)
+			head := pr.Revisions[0].Head
+			p := must[*api.PR](t)(svc.RecordCheck(ctx, api.CheckInput{PR: pr.ID, Name: "test", Status: "pass",
+				Head: head, Log: "https://ci.example/runs/1", AgentName: "ci"}))
+			if len(p.Checks) != 1 || p.Checks[0].Name != "test" || p.Checks[0].Status != "pass" ||
+				p.Checks[0].Log != "https://ci.example/runs/1" || p.Checks[0].Actor.Kind != "agent" {
+				t.Fatalf("checks: %+v", p.Checks)
+			}
+			p = revise(t, dir, svc, pr.ID, map[string]string{"a.txt": "changed\n"})
+			if len(p.Checks) != 0 {
+				t.Errorf("checks after a new revision: %+v", p.Checks)
+			}
+			_, err := svc.RecordCheck(ctx, api.CheckInput{PR: pr.ID, Name: "test", Status: "pass", Head: head})
+			if !errors.Is(err, api.ErrRule) {
+				t.Errorf("result for the old revision: %v, want a rule violation", err)
+			}
+			ref := "refs/mint/pr/" + pr.ID
+			for _, n := range strings.Fields(eval.Git(t, dir, "ls-tree", "--name-only", "-r", ref)) {
+				eval.ValidateJSON(t, "record", []byte(eval.Git(t, dir, "cat-file", "-p", ref+":"+n)))
+			}
+		})
+	}
+}

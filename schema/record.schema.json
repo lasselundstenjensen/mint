@@ -32,6 +32,7 @@
         "pr.reopened",
         "pr.ready",
         "pr.drafted",
+        "check.recorded",
         "issue.opened",
         "issue.edited",
         "issue.labelled",
@@ -223,6 +224,38 @@
         }
       }
     },
+    "check": {
+      "type": "object",
+      "required": [
+        "name",
+        "revision",
+        "head",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "head": {
+          "$ref": "#/$defs/sha"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "log": {
+          "type": "string"
+        }
+      }
+    },
     "issue": {
       "$ref": "#/$defs/ulid"
     },
@@ -295,6 +328,20 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "check.recorded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "check"
+        ]
+      }
+    },
     {
       "if": {
         "properties": {
