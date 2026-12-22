@@ -43,6 +43,32 @@ type PR struct {
 	// OpenEscalations are the IDs of escalate reviews that no asked human
 	// has resolved yet by approving the current revision (R-REV-10).
 	OpenEscalations []string `json:"open_escalations"`
+	// Checks are the latest result of each check on the current revision,
+	// by name (R-CHK-01).
+	Checks []CheckResult `json:"checks"`
+}
+
+// CheckResult is one recorded result of a named check.
+type CheckResult struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Status   string    `json:"status"` // pass or fail
+	Revision int       `json:"revision"`
+	Head     string    `json:"head"`
+	Log      string    `json:"log,omitempty"`
+	Actor    Actor     `json:"actor"`
+	At       time.Time `json:"at"`
+}
+
+// CheckInput records the result of a check run by any runner (R-CHK-02).
+// Head is the commit the check ran on; it must be the current revision's.
+type CheckInput struct {
+	PR        string `json:"pr"`
+	Name      string `json:"name"`
+	Status    string `json:"status"`
+	Head      string `json:"head"`
+	Log       string `json:"log,omitempty"`
+	AgentName string `json:"agent,omitempty"`
 }
 
 // CriticalArea is a critical area a PR touches, with the changed paths
