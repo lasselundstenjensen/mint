@@ -5,6 +5,7 @@ package server
 
 import (
 	"crypto/subtle"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +16,11 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/api"
 )
 
+// openAPI describes the API (ADR 0007, R-ARCH-05).
+//
+//go:embed openapi.yaml
+var openAPI []byte
+
 // cookieName holds the run's token in the browser.
 const cookieName = "mint_token"
 
@@ -22,15 +28,29 @@ const cookieName = "mint_token"
 // name host (the server's own address) in its Host header (ADR 0007).
 func Handler(svc *api.Service, token, host string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/prs", func(w http.ResponseWriter, r *http.Request) {
-		out, err := svc.ListPRs(r.Context(), r.URL.Query().Get("state"))
-		reply(w, r, out, err)
-	})
-	mux.HandleFunc("GET /api/v1/prs/{id}", func(w http.ResponseWriter, r *http.Request) {
-		out, err := svc.GetPR(r.Context(), r.PathValue("id"))
-		reply(w, r, out, err)
-	})
+	for pattern, h := range routes(svc) {
+		mux.HandleFunc(pattern, h)
+	}
 	return guard(mux, token, host)
+}
+
+// routes are the API's operations by ServeMux pattern; each one is in
+// openapi.yaml (E-API-02).
+func routes(svc *api.Service) map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/openapi.yaml": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/yaml")
+			w.Write(openAPI)
+		},
+		"GET /api/v1/prs": func(w http.ResponseWriter, r *http.Request) {
+			out, err := svc.ListPRs(r.Context(), r.URL.Query().Get("state"))
+			reply(w, r, out, err)
+		},
+		"GET /api/v1/prs/{id}": func(w http.ResponseWriter, r *http.Request) {
+			out, err := svc.GetPR(r.Context(), r.PathValue("id"))
+			reply(w, r, out, err)
+		},
+	}
 }
 
 // guard lets a request through only with the server's own Host and the
