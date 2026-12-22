@@ -168,6 +168,10 @@ classDiagram
   none) approves the current revision after it was raised; agent
   approvals never resolve it (R-REV-10).
   `merged` is reached only by landing (M5).
+- **Trailers** (`core.Trailers`, used by landing in M5): `Mint-PR`,
+  `Mint-Revision` (the approved revision's head), one `Reviewed-by` per
+  approver of the current revision, and `Mint-Agent` for agent-authored
+  commits, appended to the message's trailer block (R-MRG-02).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,

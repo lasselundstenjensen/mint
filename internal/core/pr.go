@@ -131,14 +131,7 @@ func (p *PR) derive() State {
 	case p.Draft:
 		return StateDraft
 	}
-	cur := p.Current().Number
-	latest := map[Actor]Verdict{}
-	for _, r := range p.Reviews {
-		if r.Revision != cur || r.Retracted || (r.Verdict != Approve && r.Verdict != RequestChanges) {
-			continue
-		}
-		latest[r.Reviewer] = r.Verdict
-	}
+	_, latest := p.latestVerdicts()
 	approvals := 0
 	for reviewer, v := range latest {
 		if v == RequestChanges {
@@ -152,6 +145,25 @@ func (p *PR) derive() State {
 		return StateApproved
 	}
 	return StateOpen
+}
+
+// latestVerdicts returns each reviewer's latest approve or request-changes
+// on the current revision, leaving out retracted reviews, and the
+// reviewers in the order they first gave one.
+func (p *PR) latestVerdicts() ([]Actor, map[Actor]Verdict) {
+	cur := p.Current().Number
+	latest := map[Actor]Verdict{}
+	var order []Actor
+	for _, r := range p.Reviews {
+		if r.Revision != cur || r.Retracted || (r.Verdict != Approve && r.Verdict != RequestChanges) {
+			continue
+		}
+		if _, seen := latest[r.Reviewer]; !seen {
+			order = append(order, r.Reviewer)
+		}
+		latest[r.Reviewer] = r.Verdict
+	}
+	return order, latest
 }
 
 // OpenEscalations returns the escalations not resolved yet. An escalation
