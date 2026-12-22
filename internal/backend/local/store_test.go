@@ -245,3 +245,61 @@ func TestPatchIDs(t *testing.T) {
 		t.Error("combined patch-id did not change with content")
 	}
 }
+
+// TestRecordsOfAll: every item's records in one call match what Records
+// returns item by item, including items with several record commits.
+//
+//	refs/mint/pr/A ── opened ── approved      All: {A: [opened approved],
+//	refs/mint/pr/B ── opened                        B: [opened]}
+func TestRecordsOfAll(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newRepo(t)
+	if all, err := s.RecordsOfAll(ctx, core.KindPR); err != nil || len(all) != 0 {
+		t.Fatalf("no PRs yet: %v %v", all, err)
+	}
+	a, b := opened(t), opened(t)
+	for _, r := range []core.Record{a, b} {
+		if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recs, _ := s.Records(ctx, core.KindPR, a.PR)
+	p, err := core.Replay(recs, core.Policy{RequiredApprovals: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	rid, _ := core.NewID(now)
+	approved, err := p.SubmitReview(rid, now, core.Actor{Name: "Bob", Email: "bob@example.com", Kind: core.Human}, core.Approve, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(ctx, core.KindPR, a.PR, approved); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.RecordsOfAll(ctx, core.KindPR)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("items: %d, want 2", len(all))
+	}
+	for _, id := range []string{a.PR, b.PR} {
+		one, err := s.Records(ctx, core.KindPR, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(all[id]) != len(one) {
+			t.Fatalf("%s: %d records, want %d", id, len(all[id]), len(one))
+		}
+		for i := range one {
+			if all[id][i].ID != one[i].ID || all[id][i].Type != one[i].Type {
+				t.Errorf("%s record %d: %s %s, want %s %s", id, i, all[id][i].ID, all[id][i].Type, one[i].ID, one[i].Type)
+			}
+		}
+	}
+	if issues, err := s.RecordsOfAll(ctx, core.KindIssue); err != nil || len(issues) != 0 {
+		t.Errorf("issues: %v %v, want none", issues, err)
+	}
+}

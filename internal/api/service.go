@@ -129,13 +129,14 @@ func (s *Service) closedIssues(ctx context.Context, description string) ([]strin
 // ListPRs returns all PRs, newest first. Filtering and search come later
 // (R-ARCH-04).
 func (s *Service) ListPRs(ctx context.Context, state string) ([]PRSummary, error) {
-	ids, err := s.store.List(ctx, core.KindPR)
+	all, err := s.store.RecordsOfAll(ctx, core.KindPR)
 	if err != nil {
 		return nil, err
 	}
+	policies := map[string]config.Policy{} // by target branch
 	out := []PRSummary{}
-	for _, id := range ids {
-		p, err := s.load(ctx, id)
+	for _, recs := range all {
+		p, err := s.replay(ctx, recs, policies)
 		if err != nil {
 			return nil, err
 		}
@@ -382,11 +383,21 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A PR is judged under the policy of the branch it targets, never the
-	// policy it proposes (R-POL-03). The target is fixed when the PR opens.
-	pol, err := s.policyAt(ctx, targetBranch(recs))
-	if err != nil {
-		return nil, err
+	return s.replay(ctx, recs, map[string]config.Policy{})
+}
+
+// replay derives a PR from its records. A PR is judged under the policy
+// of the branch it targets, never the policy it proposes (R-POL-03); the
+// target is fixed when the PR opens. policies caches policies by branch.
+func (s *Service) replay(ctx context.Context, recs []core.Record, policies map[string]config.Policy) (*core.PR, error) {
+	target := targetBranch(recs)
+	pol, ok := policies[target]
+	if !ok {
+		var err error
+		if pol, err = s.policyAt(ctx, target); err != nil {
+			return nil, err
+		}
+		policies[target] = pol
 	}
 	return core.Replay(recs, corePolicy(pol))
 }

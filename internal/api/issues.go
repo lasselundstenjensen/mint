@@ -214,16 +214,12 @@ func anyActive(prs []string, active map[string]bool) bool {
 }
 
 func (s *Service) issues(ctx context.Context) ([]*core.Issue, error) {
-	ids, err := s.store.List(ctx, core.KindIssue)
+	all, err := s.store.RecordsOfAll(ctx, core.KindIssue)
 	if err != nil {
 		return nil, err
 	}
 	var out []*core.Issue
-	for _, id := range ids {
-		recs, err := s.store.Records(ctx, core.KindIssue, id)
-		if err != nil {
-			return nil, err
-		}
+	for _, recs := range all {
 		is, err := core.ReplayIssue(recs)
 		if err != nil {
 			return nil, err
