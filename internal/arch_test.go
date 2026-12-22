@@ -22,8 +22,8 @@ func imports(t *testing.T, pkg string) []string {
 }
 
 func TestLayering(t *testing.T) {
-	eval.Rule(t, "E-ARCH-01", "E-ARCH-02")
-	front := []string{"internal/api", "cmd/"}
+	eval.Rule(t, "E-ARCH-01", "E-ARCH-02", "E-UI-03")
+	front := []string{"internal/api", "internal/server", "cmd/"}
 	rules := map[string][]string{
 		// The core depends on nothing else in mint.
 		"internal/core": {"internal/backend", "internal/api", "internal/config", "internal/workspace", "internal/git", "cmd/"},
@@ -43,13 +43,17 @@ func TestLayering(t *testing.T) {
 			}
 		}
 	}
-	out, err := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, mod+"cmd/mint").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, dep := range strings.Fields(string(out)) {
-		if strings.HasPrefix(dep, mod) && dep != mod+"internal/api" {
-			t.Errorf("the CLI may only import the service API, not %s", dep)
+	// The front-ends, the CLI and the server (API and UI), may only
+	// import the service API; only direct imports matter.
+	for _, pkg := range []string{"cmd/mint", "internal/server"} {
+		out, err := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, mod+pkg).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dep := range strings.Fields(string(out)) {
+			if strings.HasPrefix(dep, mod) && dep != mod+"internal/api" {
+				t.Errorf("%s may only import the service API, not %s", pkg, dep)
+			}
 		}
 	}
 }
