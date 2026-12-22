@@ -5,6 +5,7 @@ package local
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -196,7 +197,26 @@ func (s *Store) Records(ctx context.Context, kind core.Kind, id string) ([]core.
 }
 
 func parseBatch(out string, n int) ([]core.Record, error) {
+	objects, err := splitBatch(out, n)
+	if err != nil {
+		return nil, err
+	}
 	var recs []core.Record
+	for _, o := range objects {
+		var r core.Record
+		if err := json.Unmarshal([]byte(o.body), &r); err != nil {
+			return nil, fmt.Errorf("record %s: %w", o.sha, err)
+		}
+		recs = append(recs, r)
+	}
+	return recs, nil
+}
+
+type object struct{ sha, body string }
+
+// splitBatch splits git cat-file --batch output into its n objects.
+func splitBatch(out string, n int) ([]object, error) {
+	var objects []object
 	rest := out
 	for i := 0; i < n; i++ {
 		header, body, ok := strings.Cut(rest, "\n")
@@ -211,14 +231,77 @@ func parseBatch(out string, n int) ([]core.Record, error) {
 		if size+1 > len(body) {
 			return nil, errors.New("truncated cat-file output")
 		}
-		var r core.Record
-		if err := json.Unmarshal([]byte(body[:size]), &r); err != nil {
-			return nil, fmt.Errorf("record %s: %w", sha, err)
-		}
-		recs = append(recs, r)
+		objects = append(objects, object{sha, body[:size]})
 		rest = body[size+1:] // each object is followed by a newline
 	}
-	return recs, nil
+	return objects, nil
+}
+
+// RecordsOfAll reads the records of every item of a kind with three git
+// processes, however many items there are: one lists the refs, one reads
+// each item's records tree, one reads every record (R-NF-01).
+func (s *Store) RecordsOfAll(ctx context.Context, kind core.Kind) (map[string][]core.Record, error) {
+	prefix := refPrefix(kind)
+	refs, err := s.git.Run(ctx, "", "for-each-ref", "--format=%(objectname) %(refname)", prefix)
+	if err != nil {
+		return nil, err
+	}
+	var ids, trees []string
+	for _, l := range strings.Split(refs, "\n") {
+		if tip, ref, ok := strings.Cut(l, " "); ok {
+			ids = append(ids, strings.TrimPrefix(ref, prefix))
+			trees = append(trees, tip+":records")
+		}
+	}
+	all := map[string][]core.Record{}
+	if len(ids) == 0 {
+		return all, nil
+	}
+	out, err := s.git.RunRaw(ctx, nil, strings.Join(trees, "\n")+"\n", "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	treeObjects, err := splitBatch(out, len(ids))
+	if err != nil {
+		return nil, err
+	}
+	var blobs []string
+	count := map[string]int{}
+	for i, t := range treeObjects {
+		shas, err := treeEntries(t.body, len(t.sha)/2)
+		if err != nil {
+			return nil, fmt.Errorf("%s %s: %w", kind, ids[i], err)
+		}
+		blobs = append(blobs, shas...)
+		count[ids[i]] = len(shas)
+	}
+	out, err = s.git.RunRaw(ctx, nil, strings.Join(blobs, "\n")+"\n", "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	recs, err := parseBatch(out, len(blobs))
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids { // blobs are in ids order
+		all[id], recs = recs[:count[id]:count[id]], recs[count[id]:]
+	}
+	return all, nil
+}
+
+// treeEntries returns the object IDs in a raw tree object, in name order.
+// Each entry is "<mode> <name>\0" followed by the binary object ID.
+func treeEntries(tree string, hashLen int) ([]string, error) {
+	var shas []string
+	for rest := tree; rest != ""; {
+		nul := strings.IndexByte(rest, 0)
+		if nul < 0 || nul+1+hashLen > len(rest) {
+			return nil, errors.New("malformed tree object")
+		}
+		shas = append(shas, hex.EncodeToString([]byte(rest[nul+1:nul+1+hashLen])))
+		rest = rest[nul+1+hashLen:]
+	}
+	return shas, nil
 }
 
 // List returns all IDs of a kind, oldest first.

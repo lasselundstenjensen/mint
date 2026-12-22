@@ -97,22 +97,46 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
+	closes, err := s.closedIssues(ctx, in.Description)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.append(ctx, core.KindPR, id, rec); err != nil {
 		return nil, err
 	}
+	for _, issue := range closes {
+		if _, err := s.LinkIssue(ctx, issue, id, in.AgentName); err != nil {
+			return nil, err
+		}
+	}
 	return s.GetPR(ctx, id)
+}
+
+// closedIssues resolves the "Closes <issue>" references in a PR
+// description to issue IDs, or fails if one names no issue (R-ISS-03).
+func (s *Service) closedIssues(ctx context.Context, description string) ([]string, error) {
+	var out []string
+	for _, ref := range core.ClosingRefs(description) {
+		id, err := s.resolve(ctx, core.KindIssue, ref)
+		if err != nil {
+			return nil, fmt.Errorf("closes %s: %w", ref, err)
+		}
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 // ListPRs returns all PRs, newest first. Filtering and search come later
 // (R-ARCH-04).
 func (s *Service) ListPRs(ctx context.Context, state string) ([]PRSummary, error) {
-	ids, err := s.store.List(ctx, core.KindPR)
+	all, err := s.store.RecordsOfAll(ctx, core.KindPR)
 	if err != nil {
 		return nil, err
 	}
+	policies := map[string]config.Policy{} // by target branch
 	out := []PRSummary{}
-	for _, id := range ids {
-		p, err := s.load(ctx, id)
+	for _, recs := range all {
+		p, err := s.replay(ctx, recs, policies)
 		if err != nil {
 			return nil, err
 		}
@@ -138,6 +162,10 @@ func (s *Service) GetPR(ctx context.Context, id string) (*PR, error) {
 	out := detail(p)
 	if out.Issues, err = s.linkedIssues(ctx, p.ID); err != nil {
 		return nil, err
+	}
+	out.Closes = []string{}
+	for _, ref := range core.ClosingRefs(p.Description) {
+		out.Closes = append(out.Closes, matching(out.Issues, ref)...)
 	}
 	if err := s.placeComments(ctx, p, out); err != nil {
 		return nil, err
@@ -355,11 +383,21 @@ func (s *Service) load(ctx context.Context, id string) (*core.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A PR is judged under the policy of the branch it targets, never the
-	// policy it proposes (R-POL-03). The target is fixed when the PR opens.
-	pol, err := s.policyAt(ctx, targetBranch(recs))
-	if err != nil {
-		return nil, err
+	return s.replay(ctx, recs, map[string]config.Policy{})
+}
+
+// replay derives a PR from its records. A PR is judged under the policy
+// of the branch it targets, never the policy it proposes (R-POL-03); the
+// target is fixed when the PR opens. policies caches policies by branch.
+func (s *Service) replay(ctx context.Context, recs []core.Record, policies map[string]config.Policy) (*core.PR, error) {
+	target := targetBranch(recs)
+	pol, ok := policies[target]
+	if !ok {
+		var err error
+		if pol, err = s.policyAt(ctx, target); err != nil {
+			return nil, err
+		}
+		policies[target] = pol
 	}
 	return core.Replay(recs, corePolicy(pol))
 }
@@ -402,12 +440,7 @@ func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (s
 	if err != nil {
 		return "", err
 	}
-	var match []string
-	for _, id := range ids {
-		if strings.HasPrefix(id, p) || strings.HasSuffix(id, p) {
-			match = append(match, id)
-		}
-	}
+	match := matching(ids, p)
 	switch len(match) {
 	case 0:
 		return "", fmt.Errorf("%s %s: %w: list them to see their ids", name, prefix, core.ErrNotFound)
@@ -501,4 +534,15 @@ func corePolicy(p config.Policy) core.Policy {
 		AgentApprovalsCount: p.AgentApprovalsCount,
 		AllowSelfApproval:   p.AllowSelfApproval,
 	}
+}
+
+// matching returns the IDs that start or end with ref.
+func matching(ids []string, ref string) []string {
+	var out []string
+	for _, id := range ids {
+		if strings.HasPrefix(id, ref) || strings.HasSuffix(id, ref) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
