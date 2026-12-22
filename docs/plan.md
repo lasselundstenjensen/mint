@@ -1,4 +1,4 @@
-# mint: implementation plan (draft v0.7)
+# mint: implementation plan (draft v0.8)
 
 Draft, 2026-12-14. Built on spec v0.8 (`docs/spec/`) and the merged Go
 skeleton. Each milestone ships with its code-check eval rules green in
@@ -10,8 +10,9 @@ Status (2026-12-15): M1 to M3 are built (PRs 7 to 9). v0.6 folds in what
 they taught; see "Changes in v0.6" at the end.
 
 A milestone may land as several small PRs; it is done when all of them
-have merged and its eval rules are green. Once M5 and M6 are done, mint
-develops itself through its own factory, checks and landing (dogfooding).
+have merged and its eval rules are green. Once M11 is done, mint
+develops itself through its own factory, reviews, checks and landing
+(dogfooding).
 
 v1 CLI (R-CLI-01): `init`, `add`, `label`, `run`, `status`, `review`.
 Everything else is service API, used by agents and the UI.
@@ -94,8 +95,8 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
   rebase and squash-rebase; trailers; patch-equivalence; conflicts back to
   the author; landing record; trace and verify as API calls; ADR numbering
   at landing; `Closes` closes issues.
-- **Decided:** with M6, this is where mint starts landing its own PRs
-  through its own checks and merge queue (cross-cutting answer 1).
+- **Decided (2026-12-22):** mint does not land its own PRs yet; that
+  starts after M11 (cross-cutting answer 1).
 - **Closes:** R-CHK-01/02, R-MRG-01..10, R-CORE-04, R-ADR-04/05,
   R-ISS-03 · E-CHK-01, E-MRG-01..09, E-ADR-02/03, E-ISS-01, E-NF-01.
 - **Fast reads (E-NF-01):** listing and status read every record ref one
@@ -115,9 +116,9 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 - **Delivers:** localhost HTTP/JSON API with OpenAPI schema and change
   events; `mint review` opening an HTMX review UI: PR list with the three
   filters, diff, interdiff, threads, verdicts, escalation questions.
-- **Decided:** once M5 and M6 are done, mint's own PRs are reviewed in
-  `mint review` and landed by mint; later milestones (M7 onward) are built
-  this way (cross-cutting answer 1).
+- **Decided (2026-12-22):** mint's own PRs are not reviewed in
+  `mint review` yet; self-review waits until after M11 (cross-cutting
+  answer 1).
 - **Closes:** R-ARCH-04/05/08, R-UI-03..06, R-CLI-09 · E-API-01..04,
   E-UI-01..03.
 - **Review threads:** M3 anchors line comments and marks them outdated,
@@ -205,10 +206,10 @@ To confirm later: HTMX vendored into the binary (M6).
 
 Answered by the maintainer, 2026-12-14.
 
-1. Once M5 and M6 are done, should mint land its own PRs through mint?
-   **Yes.** From then on mint develops itself through its own factory,
-   checks and landing (see M5, M6). As each later milestone lands (M7
-   factory loop, M8 to M10 agents), mint's own development uses it too.
+1. When should mint review and land its own PRs through mint? **After
+   M11**, once the reviewer agent is ready as planned (decided
+   2026-12-22; it was "once M5 and M6 are done"). Until then mint's PRs
+   are reviewed and merged on GitHub as now.
 2. One PR per milestone, or several small PRs? **Several small PRs.** A
    milestone may be split into as many small PRs as fit; each keeps CI
    green and cites the requirement and eval IDs it covers.
@@ -220,6 +221,11 @@ Answered by the maintainer, 2026-12-14.
    command except `mint init` ("run mint init"). Keep that and reword
    R-MODE-02, or run on defaults? (`docs/spec/TODO.md`)
 2. **Default labels.** Keep only `factory` by default (M2), or ship more?
+
+## Changes in v0.8
+
+- mint reviews and lands its own PRs only after M11, not after M5 and
+  M6 (maintainer, 2026-12-22). The milestone order is unchanged.
 
 ## Changes in v0.7
 
