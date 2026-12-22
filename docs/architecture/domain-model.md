@@ -180,6 +180,10 @@ classDiagram
   revision's commits onto the target tip without a working tree, keeping
   each author, with mint as committer; a conflict stops it and is never
   resolved (ADR 0006, R-MRG-08, R-MRG-09).
+- **Squash** (`core.Squash`, `Repo.Squash`, used by squash-rebase
+  landing): the revision's whole change as one commit on the target tip,
+  with the PR's author, mint as committer and the given message
+  (R-MRG-03).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,
