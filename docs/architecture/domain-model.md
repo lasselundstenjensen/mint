@@ -176,6 +176,10 @@ classDiagram
   rebased commits must keep each reviewed commit's stable `git patch-id`,
   in order; squash-rebase compares the combined diff's patch-id
   (R-MRG-06).
+- **Rebase** (`core.Rebase`, `Repo.Rebase`, used by landing): replays a
+  revision's commits onto the target tip without a working tree, keeping
+  each author, with mint as committer; a conflict stops it and is never
+  resolved (ADR 0006, R-MRG-08, R-MRG-09).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,
