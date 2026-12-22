@@ -123,6 +123,10 @@ type Revision struct {
 	Number int    `json:"number"`
 	Base   string `json:"base"`
 	Head   string `json:"head"`
+	// Rebased is the mint ref holding a revision that landing made by
+	// rebasing, because the rebase changed the patch (R-MRG-06). It is
+	// empty for a revision of the source branch.
+	Rebased string `json:"rebased,omitempty"`
 }
 
 // Verdict is a reviewer's decision (R-REV-01).

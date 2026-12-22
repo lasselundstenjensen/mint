@@ -208,3 +208,74 @@ func setPreLandChecks(t *testing.T, dir, items string) {
 	eval.Git(t, dir, "commit", "-qam", "chore: add pre-land checks")
 	eval.Git(t, dir, "checkout", "-q", "feat/x")
 }
+
+// TestLandPatchChanged: when the rebase merges cleanly but changes the
+// patch (main edited a line inside the PR's diff context), landing is
+// refused, main stays put, and the rebased result becomes revision 2 on
+// refs/mint/rebased/<PR>/2, without trailers, leaving feat/x untouched.
+// Revision 2 needs a new approval, and then lands as it is (E-MRG-05).
+//
+//	a.txt      base     main (m1)   feat/x (c1)   rebased revision 2
+//	line 1     1        one         1             one
+//	line 3     3        3           three         three
+//
+// Line 1 sits in the three lines of context around line 3, so the
+// rebased commit's patch-id differs from c1's.
+func TestLandPatchChanged(t *testing.T) {
+	for _, backend := range eval.Backends(t, "E-MRG-05") {
+		t.Run(backend, func(t *testing.T) {
+			dir, svc := setUp(t, "Alice")
+			write := func(content, msg string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				eval.Git(t, dir, "commit", "-qam", msg)
+			}
+			eval.Git(t, dir, "checkout", "-q", "main")
+			if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1\n2\n3\n4\n5\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			eval.Git(t, dir, "add", "a.txt")
+			eval.Git(t, dir, "commit", "-qm", "feat: base")
+			eval.Git(t, dir, "checkout", "-q", "-B", "feat/x")
+			write("1\n2\nthree\n4\n5\n", "feat: c1")
+			eval.Git(t, dir, "checkout", "-q", "main")
+			write("one\n2\n3\n4\n5\n", "feat: m1")
+			eval.Git(t, dir, "checkout", "-q", "feat/x")
+			pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: three"}))
+			source := eval.Git(t, dir, "rev-parse", "feat/x")
+			eval.Identity(t, dir, "Bob")
+			must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			before := eval.Git(t, dir, "rev-parse", "main")
+
+			_, err := svc.Land(ctx, api.LandInput{PR: pr.ID})
+			if !errors.Is(err, api.ErrRule) || !strings.Contains(err.Error(), "revision 2") {
+				t.Fatalf("err = %v, want refused with a new revision 2", err)
+			}
+			if eval.Git(t, dir, "rev-parse", "main") != before || eval.Git(t, dir, "rev-parse", "feat/x") != source {
+				t.Fatal("refused landing moved main or feat/x")
+			}
+			got := must[*api.PR](t)(svc.GetPR(ctx, pr.ID))
+			ref := "refs/mint/rebased/" + pr.ID + "/2"
+			if got.Revision != 2 || got.State == "approved" || got.Revisions[1].Head != eval.Git(t, dir, "rev-parse", ref) ||
+				got.Revisions[1].Base != before {
+				t.Fatalf("after refusal: revision %d, state %s, revisions %+v", got.Revision, got.State, got.Revisions)
+			}
+			if eval.Git(t, dir, "show", ref+":a.txt") != "one\n2\nthree\n4\n5" ||
+				eval.Git(t, dir, "show", "-s", "--format=%(trailers:only)", ref) != "" {
+				t.Error("revision 2 is not the clean rebase of c1 onto main")
+			}
+			prRef := "refs/mint/pr/" + pr.ID
+			for _, n := range strings.Fields(eval.Git(t, dir, "ls-tree", "--name-only", "-r", prRef)) {
+				eval.ValidateJSON(t, "record", []byte(eval.Git(t, dir, "cat-file", "-p", prRef+":"+n)))
+			}
+
+			must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
+			landed := must[*api.PR](t)(svc.Land(ctx, api.LandInput{PR: pr.ID}))
+			if landed.State != "merged" || landed.Landing.Revision != 2 || eval.Git(t, dir, "rev-parse", "main^") != before {
+				t.Fatalf("revision 2 did not land: %+v", landed.Landing)
+			}
+		})
+	}
+}

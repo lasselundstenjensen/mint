@@ -104,3 +104,12 @@ func (s *Store) UpdateBranch(ctx context.Context, branch, new, old string) error
 	}
 	return nil
 }
+
+// KeepRebased implements core.Repo with a create-only update-ref.
+func (s *Store) KeepRebased(ctx context.Context, pr string, revision int, head string) (string, error) {
+	ref := fmt.Sprintf("refs/mint/rebased/%s/%d", pr, revision)
+	if _, err := s.git.Run(ctx, "", "update-ref", ref, head, strings.Repeat("0", len(head))); err != nil {
+		return "", fmt.Errorf("%w: %s already exists", core.ErrConflict, ref)
+	}
+	return ref, nil
+}

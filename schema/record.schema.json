@@ -123,6 +123,10 @@
         },
         "head": {
           "$ref": "#/$defs/sha"
+        },
+        "rebased": {
+          "type": "string",
+          "pattern": "^refs/mint/rebased/"
         }
       }
     },

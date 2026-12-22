@@ -69,6 +69,10 @@ type Repo interface {
 	// from the repository's working tree, and returns the directory with
 	// a function that removes it.
 	Worktree(ctx context.Context, commit string) (string, func(context.Context) error, error)
+	// KeepRebased keeps a rebased result that became a new revision of a
+	// PR (R-MRG-06) on refs/mint/rebased/<pr>/<revision>, so it is shared
+	// like the records, and returns the ref. The ref is written once.
+	KeepRebased(ctx context.Context, pr string, revision int, head string) (string, error)
 }
 
 // Squash says what to squash and how to commit it (ADR 0006).
