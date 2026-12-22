@@ -23,7 +23,7 @@ type Landing struct {
 	To        string   `json:"to"`        // target tip after landing
 	Commits   []string `json:"commits"`   // the landed commits, oldest first
 	Approvers []string `json:"approvers"` // "Name <email>" of the current revision's approvers
-	Checks    []string `json:"checks"`    // the required checks that passed
+	Checks    []string `json:"checks"`    // the required, then pre-land, checks that passed
 }
 
 // ReadyToLand returns nil when the PR may land under its policy: approved
@@ -50,8 +50,9 @@ func (p *PR) ReadyToLand() error {
 }
 
 // Land records that the PR landed from its current revision. It fills in
-// the revision, target, approvers and passed checks; the caller gives the
-// strategy and resulting commits.
+// the revision, target and approvers, and lists the required checks
+// before the pre-land checks the caller ran; the caller gives the strategy,
+// resulting commits and those pre-land checks.
 func (p *PR) Land(id string, at time.Time, actor Actor, l Landing) (Record, error) {
 	if err := p.ReadyToLand(); err != nil {
 		return Record{}, err
@@ -61,6 +62,6 @@ func (p *PR) Land(id string, at time.Time, actor Actor, l Landing) (Record, erro
 	}
 	l.Revision, l.Target = p.Current().Number, p.TargetBranch
 	l.Approvers = TrailersFor(p, "").ReviewedBy
-	l.Checks = append([]string{}, p.Policy.RequiredChecks...)
+	l.Checks = append(append([]string{}, p.Policy.RequiredChecks...), l.Checks...)
 	return Record{Schema: Schema, ID: id, PR: p.ID, Type: RecordLanded, At: at, Actor: actor, Landing: &l}, nil
 }
