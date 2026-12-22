@@ -172,6 +172,10 @@ classDiagram
   `Mint-Revision` (the approved revision's head), one `Reviewed-by` per
   approver of the current revision, and `Mint-Agent` for agent-authored
   commits, appended to the message's trailer block (R-MRG-02).
+- **Patch equivalence** (`core.PatchEquivalent`, used by landing in M5):
+  rebased commits must keep each reviewed commit's stable `git patch-id`,
+  in order; squash-rebase compares the combined diff's patch-id
+  (R-MRG-06).
 - `review.amended` edits a review's body or retracts it; the original
   record stays (R-REV-04). Only the reviewer can amend.
 - A `LineComment` points to lines of the new file at the reviewed head,
