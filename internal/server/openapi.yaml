@@ -1,0 +1,228 @@
+# mint's service API over local HTTP (ADR 0007). Hand-written: every
+# route in server.go is listed here, and the tests validate every
+# response they get against these schemas (E-API-02).
+openapi: 3.1.0
+info:
+  title: mint
+  version: v1
+  description: >-
+    Local API of mint. Every request needs the run's token, as
+    "Authorization: Bearer <token>" or the cookie set by opening
+    /?token=<token>, and the server's own address as Host.
+security:
+  - token: []
+paths:
+  /api/v1/openapi.yaml:
+    get:
+      summary: This document.
+      responses:
+        "200":
+          description: The OpenAPI document.
+          content:
+            application/yaml: {}
+  /api/v1/prs:
+    get:
+      summary: List PRs, newest first.
+      parameters:
+        - name: state
+          in: query
+          description: Only PRs in this state.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The PRs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PRSummary"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}:
+    get:
+      summary: One PR, by full ID or a unique prefix or suffix.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The PR.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer}
+  responses:
+    Error:
+      description: Not found (404), conflict (409) or refused by mint's rules (422).
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: {type: string}
+    SHA: {type: string, pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"}
+    Time: {type: string, format: date-time}
+    Strings:
+      type: array
+      items: {type: string}
+    Actor:
+      type: object
+      required: [name, email, kind]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        email: {type: string}
+        kind: {enum: [human, agent]}
+    PRSummary:
+      type: object
+      required: [id, title, state, author, source_branch, target_branch, revision, created, updated]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        state: {type: string}
+        author: {$ref: "#/components/schemas/Actor"}
+        source_branch: {type: string}
+        target_branch: {type: string}
+        revision: {type: integer, minimum: 1}
+        created: {$ref: "#/components/schemas/Time"}
+        updated: {$ref: "#/components/schemas/Time"}
+      additionalProperties: false
+    PR:
+      type: object
+      required: [id, title, state, author, source_branch, target_branch, revision, created, updated,
+        description, issues, closes, revisions, reviews, timeline, critical_areas, open_escalations, checks]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        title: {type: string}
+        state: {type: string}
+        author: {$ref: "#/components/schemas/Actor"}
+        source_branch: {type: string}
+        target_branch: {type: string}
+        revision: {type: integer, minimum: 1}
+        created: {$ref: "#/components/schemas/Time"}
+        updated: {$ref: "#/components/schemas/Time"}
+        description: {type: string}
+        issues: {$ref: "#/components/schemas/Strings"}
+        closes: {$ref: "#/components/schemas/Strings"}
+        revisions:
+          type: array
+          items: {$ref: "#/components/schemas/Revision"}
+        reviews:
+          type: array
+          items: {$ref: "#/components/schemas/Review"}
+        timeline:
+          type: array
+          items: {$ref: "#/components/schemas/TimelineEvent"}
+        critical_areas:
+          type: array
+          items: {$ref: "#/components/schemas/CriticalArea"}
+        open_escalations: {$ref: "#/components/schemas/Strings"}
+        checks:
+          type: array
+          items: {$ref: "#/components/schemas/CheckResult"}
+        landing: {$ref: "#/components/schemas/Landing"}
+    Revision:
+      type: object
+      required: [number, base, head]
+      additionalProperties: false
+      properties:
+        number: {type: integer, minimum: 1}
+        base: {$ref: "#/components/schemas/SHA"}
+        head: {$ref: "#/components/schemas/SHA"}
+        rebased: {type: string, description: "The mint ref holding a revision that landing made by rebasing (R-MRG-06)."}
+    Review:
+      type: object
+      required: [id, reviewer, revision, head, verdict, current, retracted, amendments, comments, at]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        reviewer: {$ref: "#/components/schemas/Actor"}
+        revision: {type: integer, minimum: 1}
+        head: {$ref: "#/components/schemas/SHA"}
+        verdict: {type: string}
+        body: {type: string}
+        current: {type: boolean}
+        retracted: {type: boolean}
+        amendments: {$ref: "#/components/schemas/Strings"}
+        comments:
+          type: array
+          items: {$ref: "#/components/schemas/ReviewComment"}
+        escalation: {$ref: "#/components/schemas/Escalation"}
+        at: {$ref: "#/components/schemas/Time"}
+    ReviewComment:
+      type: object
+      required: [path, start_line, end_line, body, commit, revision, outdated, current_start_line, current_end_line]
+      additionalProperties: false
+      properties:
+        path: {type: string}
+        start_line: {type: integer}
+        end_line: {type: integer}
+        body: {type: string}
+        commit: {$ref: "#/components/schemas/SHA"}
+        revision: {type: integer}
+        outdated: {type: boolean}
+        current_start_line: {type: integer}
+        current_end_line: {type: integer}
+    Escalation:
+      type: object
+      required: [trigger, question, assessment, owners]
+      additionalProperties: false
+      properties:
+        trigger: {enum: [critical-area, critical-finding, low-confidence, judgement]}
+        rule: {type: string}
+        question: {type: string}
+        assessment: {type: string}
+        owners: {$ref: "#/components/schemas/Strings"}
+    TimelineEvent:
+      type: object
+      required: [id, type, actor, at, summary]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        type: {type: string}
+        actor: {$ref: "#/components/schemas/Actor"}
+        at: {$ref: "#/components/schemas/Time"}
+        summary: {type: string}
+    CriticalArea:
+      type: object
+      required: [name, paths, owners]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        paths: {$ref: "#/components/schemas/Strings"}
+        owners: {$ref: "#/components/schemas/Strings"}
+    CheckResult:
+      type: object
+      required: [id, name, status, revision, head, actor, at]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        name: {type: string}
+        status: {enum: [pass, fail]}
+        revision: {type: integer}
+        head: {$ref: "#/components/schemas/SHA"}
+        log: {type: string}
+        actor: {$ref: "#/components/schemas/Actor"}
+        at: {$ref: "#/components/schemas/Time"}
+    Landing:
+      type: object
+      required: [strategy, revision, target, from, to, commits, approvers, checks]
+      additionalProperties: false
+      properties:
+        strategy: {enum: [rebase, squash]}
+        revision: {type: integer, minimum: 1}
+        target: {type: string}
+        from: {$ref: "#/components/schemas/SHA"}
+        to: {$ref: "#/components/schemas/SHA"}
+        commits:
+          type: array
+          items: {$ref: "#/components/schemas/SHA"}
+        approvers: {$ref: "#/components/schemas/Strings"}
+        checks: {$ref: "#/components/schemas/Strings"}
