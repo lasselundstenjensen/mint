@@ -54,7 +54,8 @@ func reviewRun(t *testing.T, dir string, browserErr error, visit func(address st
 // no browser opens, the printed address still works
 // (R-UI-04, R-UI-05, R-CLI-09).
 func TestReview(t *testing.T) {
-	eval.Backends(t, "E-UI-01", "E-API-03", "E-CLI-01")
+	eval.Rule(t, "E-API-03")
+	eval.Backends(t, "E-UI-01", "E-CLI-01")
 	dir := eval.Repo(t, "Alice")
 	mint(t, dir, "init")
 
