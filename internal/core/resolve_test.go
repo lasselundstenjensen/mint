@@ -27,9 +27,25 @@ func revise(head string) step {
 	return func(p *PR, rid string, at time.Time) (Record, error) { return p.Revise(rid, at, alice, "b1", head) }
 }
 
-// stateAfter opens a PR by alice, applies the steps one minute apart and
-// returns its state under the default policy (one human approval).
-func stateAfter(t *testing.T, steps ...step) State {
+func requestChangesBy(a Actor) step {
+	return func(p *PR, rid string, at time.Time) (Record, error) {
+		return p.SubmitReview(rid, at, a, RequestChanges, "Fix it.")
+	}
+}
+
+// retractLast retracts the latest review, as its reviewer.
+func retractLast(p *PR, rid string, at time.Time) (Record, error) {
+	r := p.Reviews[len(p.Reviews)-1]
+	return p.AmendReview(rid, at, r.Reviewer, r.ID, "", true)
+}
+
+func act(a Action) step {
+	return func(p *PR, rid string, at time.Time) (Record, error) { return p.Act(rid, at, alice, a) }
+}
+
+// prAfter opens a PR by alice, applies the steps one minute apart and
+// returns it under the default policy (one human approval).
+func prAfter(t *testing.T, steps ...step) *PR {
 	t.Helper()
 	recs := openPR(t)
 	at := t0
@@ -41,7 +57,44 @@ func stateAfter(t *testing.T, steps ...step) State {
 		}
 		recs = append(recs, r)
 	}
-	return replay(t, recs).State
+	return replay(t, recs)
+}
+
+// TestNeedsHumanReview: an active PR waits for a human until one approves
+// the current revision and every escalation is resolved (R-UI-05,
+// R-CLI-08). Only a person's standing approval counts.
+//
+//	opened ──► needs a human
+//	       ├─► agent approves ───────────────► still needs one
+//	       ├─► bob approves ─────────────────► done
+//	       │        ├─► new revision ────────► needs one again
+//	       │        ├─► bob retracts ────────► needs one again
+//	       │        └─► bob requests changes ► needs one again
+//	       ├─► escalate to sec, bob approves ► still needs sec
+//	       │                    sec approves ► done
+//	       └─► draft, or closed ─────────────► nobody's turn
+func TestNeedsHumanReview(t *testing.T) {
+	eval.Rule(t, "E-CLI-05", "E-UI-01")
+	for _, c := range []struct {
+		name  string
+		steps []step
+		want  bool
+	}{
+		{"opened", nil, true},
+		{"agent approves", []step{approveBy(robot)}, true},
+		{"human approves", []step{approveBy(bob)}, false},
+		{"new revision", []step{approveBy(bob), revise("h2")}, true},
+		{"approval retracted", []step{approveBy(bob), retractLast}, true},
+		{"approval withdrawn", []step{approveBy(bob), requestChangesBy(bob)}, true},
+		{"other human approves an escalation", []step{escalateTo(sec.Email), approveBy(bob)}, true},
+		{"asked human approves", []step{escalateTo(sec.Email), approveBy(sec)}, false},
+		{"draft", []step{act(ActionDraft)}, false},
+		{"closed", []step{act(ActionClose)}, false},
+	} {
+		if got := prAfter(t, c.steps...).NeedsHumanReview(); got != c.want {
+			t.Errorf("%s: needs human review %v, want %v", c.name, got, c.want)
+		}
+	}
 }
 
 // TestEscalationNeedsOwnerApproval: an escalated PR is not approved until a
@@ -70,7 +123,7 @@ func TestEscalationNeedsOwnerApproval(t *testing.T) {
 		{"no owners", []step{escalateTo(), approveBy(bob)}, StateApproved},
 	}
 	for _, c := range cases {
-		if got := stateAfter(t, c.steps...); got != c.want {
+		if got := prAfter(t, c.steps...).State; got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}

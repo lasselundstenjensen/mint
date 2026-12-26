@@ -176,7 +176,7 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 		}
 		active[p.ID] = true
 		st.PRs.Open++
-		if !p.Draft && !humanApproved(p) {
+		if p.NeedsHumanReview() {
 			st.PRs.AwaitingHumanReview++
 		}
 	}
@@ -192,16 +192,6 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 	}
 	zerolog.Ctx(ctx).Info().Int("issues", len(issues)).Int("prs", len(prIDs)).Msg("status counted")
 	return st, nil
-}
-
-func humanApproved(p *core.PR) bool {
-	cur := p.Current().Number
-	for _, r := range p.Reviews {
-		if r.Revision == cur && r.Verdict == core.Approve && r.Reviewer.Kind == core.Human {
-			return true
-		}
-	}
-	return false
 }
 
 func anyActive(prs []string, active map[string]bool) bool {

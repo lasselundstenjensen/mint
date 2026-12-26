@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -203,6 +204,17 @@ func (p *PR) OpenEscalations() []ReviewEntry {
 		}
 	}
 	return open
+}
+
+// NeedsHumanReview reports whether the PR waits for a person: it is not a
+// draft, merged or closed, and no human approves the current revision or
+// an escalation is still open.
+func (p *PR) NeedsHumanReview() bool {
+	if p.Draft || p.Terminal() {
+		return false
+	}
+	human := slices.ContainsFunc(p.Approvers(), func(a Actor) bool { return a.Kind == Human })
+	return !human || len(p.OpenEscalations()) > 0
 }
 
 func (p *PR) review(id string) *ReviewEntry {

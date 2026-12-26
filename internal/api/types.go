@@ -27,6 +27,10 @@ type PRSummary struct {
 	Revision     int       `json:"revision"`
 	Created      time.Time `json:"created"`
 	Updated      time.Time `json:"updated"`
+	// NeedsHumanReview is set while the PR waits for a person: no human
+	// approves the current revision, or an escalation is open. Drafts and
+	// merged or closed PRs wait for nobody.
+	NeedsHumanReview bool `json:"needs_human_review"`
 }
 
 // PR is the full detail of a PR, including its timeline.
@@ -323,8 +327,8 @@ type IssueCounts struct {
 	Done       int `json:"done"`
 }
 
-// PRCounts counts PRs. Awaiting human review means not a draft, not
-// merged or closed, and no human approval of the current revision.
+// PRCounts counts PRs. Awaiting human review counts the PRs whose
+// NeedsHumanReview is set.
 type PRCounts struct {
 	Open                int `json:"open"`
 	AwaitingHumanReview int `json:"awaiting_human_review"`
