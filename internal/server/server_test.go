@@ -42,8 +42,10 @@ func fixture(t *testing.T) (http.Handler, *api.PR) {
 	return Handler(svc, token, host), pr
 }
 
-// get sends a GET with the given Host and token header (none if empty).
-func get(h http.Handler, path, hostHeader, bearer string) *httptest.ResponseRecorder {
+// get sends a GET with the given Host and token header (none if empty),
+// and checks an API response against openapi.yaml.
+func get(t *testing.T, h http.Handler, path, hostHeader, bearer string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.Host = hostHeader
 	if bearer != "" {
@@ -51,6 +53,7 @@ func get(h http.Handler, path, hostHeader, bearer string) *httptest.ResponseReco
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
+	validate(t, req, rec)
 	return rec
 }
 
@@ -75,12 +78,12 @@ func TestAccess(t *testing.T) {
 		{"foreign host", "evil.example:7777", token, http.StatusForbidden},
 		{"ok", host, token, http.StatusOK},
 	} {
-		if got := get(h, "/api/v1/prs", c.host, c.bearer).Code; got != c.want {
+		if got := get(t, h, "/api/v1/prs", c.host, c.bearer).Code; got != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
 		}
 	}
 
-	rec := get(h, "/?token="+token, host, "")
+	rec := get(t, h, "/?token="+token, host, "")
 	cookies := rec.Result().Cookies()
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" || len(cookies) != 1 ||
 		cookies[0].Value != token || cookies[0].SameSite != http.SameSiteStrictMode || !cookies[0].HttpOnly {
@@ -96,26 +99,28 @@ func TestAccess(t *testing.T) {
 	}
 }
 
-// TestPRs: the PR list and detail are the service API's results as JSON;
-// an unknown PR is 404 with the error as JSON (R-ARCH-05).
+// TestPRs: the PR list and detail are the service API's results as JSON,
+// matching openapi.yaml; an unknown PR is 404 with the error as JSON
+// (R-ARCH-05, E-API-02).
 //
 //	GET /api/v1/prs          200  [PRSummary]  the open PR
 //	GET /api/v1/prs/<id>     200  PR           its detail
 //	GET /api/v1/prs/ZZZZ     404  {"error": …}
 func TestPRs(t *testing.T) {
+	eval.Rule(t, "E-API-02")
 	h, pr := fixture(t)
 	var list []api.PRSummary
-	decode(t, get(h, "/api/v1/prs", host, token), http.StatusOK, &list)
+	decode(t, get(t, h, "/api/v1/prs", host, token), http.StatusOK, &list)
 	if len(list) != 1 || list[0].ID != pr.ID {
 		t.Errorf("list = %+v, want the one PR", list)
 	}
 	var one api.PR
-	decode(t, get(h, "/api/v1/prs/"+pr.ID, host, token), http.StatusOK, &one)
+	decode(t, get(t, h, "/api/v1/prs/"+pr.ID, host, token), http.StatusOK, &one)
 	if one.ID != pr.ID || one.Title != "feat: x" {
 		t.Errorf("detail = %+v", one)
 	}
 	var e struct{ Error string }
-	decode(t, get(h, "/api/v1/prs/ZZZZZZZZ", host, token), http.StatusNotFound, &e)
+	decode(t, get(t, h, "/api/v1/prs/ZZZZZZZZ", host, token), http.StatusNotFound, &e)
 	if e.Error == "" {
 		t.Error("404 without an error message")
 	}
