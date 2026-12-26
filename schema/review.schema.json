@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/review.schema.json",
+  "title": "mint review --json, printed once the UI is up",
+  "type": "object",
+  "required": [
+    "url"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri"
+    }
+  }
+}

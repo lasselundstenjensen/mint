@@ -1,5 +1,5 @@
-// Command mint is the CLI front-end. It holds no domain logic and talks only
-// to the service API (R-ARCH-03).
+// Command mint is the CLI front-end. It holds no domain logic: it talks to
+// the service API (R-ARCH-03) and starts the local server for mint review.
 package main
 
 import (
@@ -36,7 +36,7 @@ Flags (after the command): --json, -C DIR
 var Commands = []string{"init", "add", "label", "run", "status", "review"}
 
 // planned names the milestone that builds each command not built yet.
-var planned = map[string]string{"run": "M7", "review": "M6"}
+var planned = map[string]string{"run": "M7"}
 
 func main() {
 	var w io.Writer = io.Discard
@@ -231,6 +231,12 @@ func dispatch(ctx context.Context, args []string, c *common, stdin io.Reader, ou
 			return err
 		}
 		return emit(out, c, st, func(w io.Writer) { printStatus(w, st) })
+
+	case "review":
+		if len(pos) > 0 {
+			return usageErr("mint review takes no arguments")
+		}
+		return review(ctx, svc, c, out)
 	}
 	return fmt.Errorf("%w: mint %s is planned for milestone %s (see docs/plan.md); use a released mint that has it",
 		errNotBuilt, cmd, planned[cmd])
