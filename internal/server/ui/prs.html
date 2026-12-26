@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Current.Label}} · mint</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><h1>Pull requests</h1></header>
+<nav aria-label="Filter">
+{{- range .Tabs}}
+<a href="/?show={{.Name}}"{{if eq .Name $.Current.Name}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>
+{{- end}}
+</nav>
+<main>
+{{- if .PRs}}
+<ul class="prs">
+{{- range .PRs}}
+<li>
+<h2>{{.Title}}</h2>
+<span class="state {{.State}}">{{.State}}</span>
+<p><code>{{short .ID}}</code> by {{.Author.Name}}{{if eq .Author.Kind "agent"}} (agent){{end}}, <code>{{.SourceBranch}}</code> into <code>{{.TargetBranch}}</code>, revision {{.Revision}}, updated <time datetime="{{.Updated.Format "2006-01-02T15:04:05Z07:00"}}">{{.Updated.Local.Format "2 Jan 2006 15:04"}}</time></p>
+</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="empty">{{.Current.Empty}}</p>
+{{- end}}
+</main>
+</body>
+</html>

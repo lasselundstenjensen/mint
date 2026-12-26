@@ -1,5 +1,5 @@
-// Package server serves the service API as JSON over local HTTP, and
-// later the review UI, from one server (ADR 0007, R-ARCH-05). It uses
+// Package server serves the service API as JSON over local HTTP and the
+// review UI, from one server (ADR 0007, R-ARCH-05). It uses
 // only the service API (R-UI-03).
 package server
 
@@ -26,11 +26,14 @@ var openAPI []byte
 // cookieName holds the run's token in the browser.
 const cookieName = "mint_token"
 
-// Handler serves the API for svc. Every request must carry token and
+// Handler serves the API and the review UI for svc. Every request must carry token and
 // name host (the server's own address) in its Host header (ADR 0007).
 func Handler(svc *api.Service, token, host string) http.Handler {
 	mux := http.NewServeMux()
 	for pattern, h := range routes(svc) {
+		mux.HandleFunc(pattern, h)
+	}
+	for pattern, h := range uiRoutes(svc) {
 		mux.HandleFunc(pattern, h)
 	}
 	return guard(mux, token, host)
@@ -96,7 +99,7 @@ func routes(svc *api.Service) map[string]http.HandlerFunc {
 //	Host is not ours        403
 //	?token=<token>          303, sets the cookie
 //	no or wrong token       401
-//	otherwise               the API
+//	otherwise               the API or page
 func guard(next http.Handler, token, host string) http.Handler {
 	ok := func(got string) bool { return subtle.ConstantTimeCompare([]byte(got), []byte(token)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
