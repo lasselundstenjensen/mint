@@ -23,6 +23,15 @@ type Store interface {
 	// RecordsOfAll returns the records of every item of a kind, by ID, in
 	// a few reads however many items there are (R-NF-01).
 	RecordsOfAll(ctx context.Context, kind Kind) (map[string][]Record, error)
+	// Versions returns a token per item that changes whenever records are
+	// added to it, in one cheap read, to notice changes by anyone.
+	Versions(ctx context.Context) (map[Item]string, error)
+}
+
+// Item names one PR or issue.
+type Item struct {
+	Kind Kind
+	ID   string
 }
 
 // Repo answers questions about the code repository the PRs are about.

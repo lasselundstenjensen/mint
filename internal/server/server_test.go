@@ -28,6 +28,13 @@ const (
 //	feat/x:            x (a.txt)    PR "feat: x" (open)
 func fixture(t *testing.T) (http.Handler, *api.PR) {
 	t.Helper()
+	svc, pr := openPR(t)
+	return Handler(svc, token, host), pr
+}
+
+// openPR makes the repository and PR of fixture and returns the service.
+func openPR(t *testing.T) (*api.Service, *api.PR) {
+	t.Helper()
 	ctx := context.Background()
 	dir := eval.Repo(t, "Alice")
 	if _, err := api.Init(ctx, dir); err != nil {
@@ -48,7 +55,7 @@ func fixture(t *testing.T) (http.Handler, *api.PR) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Handler(svc, token, host), pr
+	return svc, pr
 }
 
 // post sends body as JSON with the run's token and own Host, and checks

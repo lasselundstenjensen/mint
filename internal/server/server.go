@@ -47,6 +47,7 @@ func routes(svc *api.Service) map[string]http.HandlerFunc {
 			w.Header().Set("Content-Type", "application/yaml")
 			w.Write(openAPI)
 		},
+		"GET /api/v1/events": func(w http.ResponseWriter, r *http.Request) { streamEvents(svc, w, r) },
 		"GET /api/v1/prs": func(w http.ResponseWriter, r *http.Request) {
 			out, err := svc.ListPRs(r.Context(), r.URL.Query().Get("state"))
 			reply(w, r, out, err)

@@ -20,6 +20,17 @@ paths:
           description: The OpenAPI document.
           content:
             application/yaml: {}
+  /api/v1/events:
+    get:
+      summary: Server-sent events for PRs and issues that change, by anyone, while connected (R-ARCH-08).
+      responses:
+        "200":
+          description: >-
+            The stream. mint looks for changes once a second; an item that
+            changed several times in between gives one event.
+          content:
+            text/event-stream:
+              itemSchema: {$ref: "#/components/schemas/ChangeEvent"}
   /api/v1/prs:
     get:
       summary: List PRs, newest first.
@@ -117,6 +128,20 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
   schemas:
+    ChangeEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event: {enum: [pr.changed, issue.changed]}
+        data:
+          type: string
+          contentMediaType: application/json
+          contentSchema:
+            type: object
+            required: [id]
+            additionalProperties: false
+            properties:
+              id: {type: string, description: The PR or issue that was created or changed.}
     Error:
       type: object
       required: [error]
