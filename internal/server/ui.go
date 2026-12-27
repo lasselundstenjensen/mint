@@ -13,6 +13,9 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/api"
 )
 
+// uiFiles holds the UI's templates and stylesheet. They are compiled into
+// the binary; nothing is read from disk when mint runs.
+//
 //go:embed ui
 var uiFiles embed.FS
 
