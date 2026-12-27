@@ -38,6 +38,8 @@ type Item struct {
 type Repo interface {
 	// Resolve returns the commit SHA a branch or revision points at.
 	Resolve(ctx context.Context, rev string) (string, error)
+	// Message returns the full commit message.
+	Message(ctx context.Context, commit string) (string, error)
 	// MergeBase returns the best common ancestor of two commits.
 	MergeBase(ctx context.Context, a, b string) (string, error)
 	// CurrentBranch returns the checked-out branch name.
