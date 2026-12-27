@@ -35,7 +35,7 @@ func spec(t *testing.T) map[string]any {
 	return out.(map[string]any)
 }
 
-// TestOpenAPIDocument: the schema is OpenAPI 3.1 at the API's version,
+// TestOpenAPIDocument: the schema is OpenAPI 3.2 at the API's version,
 // it lists exactly the server's routes, and every JSON response schema
 // in it compiles (E-API-02).
 //
@@ -44,8 +44,8 @@ func spec(t *testing.T) map[string]any {
 func TestOpenAPIDocument(t *testing.T) {
 	eval.Rule(t, "E-API-02")
 	doc := spec(t)
-	if v, _ := doc["openapi"].(string); !strings.HasPrefix(v, "3.1.") {
-		t.Errorf("openapi = %q, want 3.1.x", v)
+	if v, _ := doc["openapi"].(string); !strings.HasPrefix(v, "3.2.") {
+		t.Errorf("openapi = %q, want 3.2.x", v)
 	}
 	if v := doc["info"].(map[string]any)["version"]; v != api.Version {
 		t.Errorf("info.version = %v, want %s", v, api.Version)

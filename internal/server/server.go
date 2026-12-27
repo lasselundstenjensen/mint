@@ -1,5 +1,5 @@
 // Package server serves the service API as JSON over local HTTP and the
-// review UI, from one server (ADR 0007, R-ARCH-05). It uses
+// review UI, from one server (ADR 0008, R-ARCH-05). It uses
 // only the service API (R-UI-03).
 package server
 
@@ -18,7 +18,7 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/api"
 )
 
-// openAPI describes the API (ADR 0007, R-ARCH-05).
+// openAPI describes the API (ADR 0008, R-ARCH-05).
 //
 //go:embed openapi.yaml
 var openAPI []byte
@@ -27,7 +27,7 @@ var openAPI []byte
 const cookieName = "mint_token"
 
 // Handler serves the API and the review UI for svc. Every request must carry token and
-// name host (the server's own address) in its Host header (ADR 0007).
+// name host (the server's own address) in its Host header (ADR 0008).
 func Handler(svc *api.Service, token, host string) http.Handler {
 	mux := http.NewServeMux()
 	for pattern, h := range routes(svc) {
