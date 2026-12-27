@@ -40,6 +40,9 @@ type Repo interface {
 	Resolve(ctx context.Context, rev string) (string, error)
 	// Message returns the full commit message.
 	Message(ctx context.Context, commit string) (string, error)
+	// Log returns the commits reachable from one commit but not from
+	// another, oldest first; all of them when from is empty.
+	Log(ctx context.Context, from, to string) ([]Commit, error)
 	// MergeBase returns the best common ancestor of two commits.
 	MergeBase(ctx context.Context, a, b string) (string, error)
 	// CurrentBranch returns the checked-out branch name.
@@ -84,6 +87,13 @@ type Repo interface {
 	// PR (R-MRG-06) on refs/mint/rebased/<pr>/<revision>, so it is shared
 	// like the records, and returns the ref. The ref is written once.
 	KeepRebased(ctx context.Context, pr string, revision int, head string) (string, error)
+}
+
+// Commit is one commit as Repo.Log reads it.
+type Commit struct {
+	SHA       string
+	Committer string // email
+	Message   string
 }
 
 // Squash says what to squash and how to commit it (ADR 0006).
