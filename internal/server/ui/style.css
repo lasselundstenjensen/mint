@@ -55,11 +55,13 @@ section h3 { margin: 12px 0 0; font-size: 16px; }
 article + article { margin-top: 20px; }
 .question { padding: 16px; border: 2px solid var(--warn); border-radius: 6px; }
 .question + section { border-top: 0; }
-.review { display: grid; justify-items: start; gap: 8px; }
+.review section { display: grid; justify-items: start; gap: 8px; }
+.review .file { display: block; }
+.review .comment { width: 100%; margin: 0; }
 .review textarea { width: 100%; padding: 8px 10px; font: inherit; resize: vertical; }
 .review fieldset { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0; padding: 0; border: 0; }
 .review fieldset label { padding: 6px 0; }
-.review button { min-height: 40px; padding: 0 16px; font: inherit; }
+.review section > button { min-height: 40px; padding: 0 16px; font: inherit; }
 .refused { padding: 10px 14px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
 .verdict { font-weight: 400; }
 .verdict.approve { color: var(--ok); }
@@ -78,3 +80,6 @@ article + article { margin-top: 20px; }
 .added { background: var(--added); }
 .removed { background: var(--removed); }
 .lines .muted { font-size: inherit; }
+.lines button { width: 100%; padding: 0 0 0 16px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.lines button:hover { color: var(--accent); text-decoration: underline; }
+.lines .box td { padding: 12px 16px; border: solid var(--line); border-width: 1px 0; font: 16px/1.5 system-ui, sans-serif; }

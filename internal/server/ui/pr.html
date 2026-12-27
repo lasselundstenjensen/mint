@@ -47,26 +47,10 @@
 <p class="muted">No reviews yet.</p>
 {{- end}}
 </section>
-{{- if not (or (eq .PR.State "closed") (eq .PR.State "merged"))}}
-<section>
-<h2>Your review of revision {{.PR.Revision}}</h2>
-{{- with .Form.Error}}
-<p class="refused" role="alert">{{.}}</p>
-{{- end}}
+{{- if open .PR}}
 <form class="review" method="post" action="/prs/{{.PR.ID}}/reviews">
-<input type="hidden" name="revision" value="{{.PR.Revision}}">
-<label for="body">What do you think?</label>
-<textarea id="body" name="body" rows="5">
-{{.Form.Body}}</textarea>
-<fieldset>
-<legend>Verdict</legend>
-<label><input type="radio" name="verdict" value="comment"{{if eq .Form.Verdict "comment"}} checked{{end}} required> Comment only</label>
-<label><input type="radio" name="verdict" value="approve"{{if eq .Form.Verdict "approve"}} checked{{end}}> Approve</label>
-<label><input type="radio" name="verdict" value="request-changes"{{if eq .Form.Verdict "request-changes"}} checked{{end}}> Request changes</label>
-</fieldset>
-<button>Submit review</button>
+{{template "verdict" .}}
 </form>
-</section>
 {{- end}}
 </main>
 </body>
