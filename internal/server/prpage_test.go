@@ -23,6 +23,13 @@ import (
 //	Bob       requests changes, comments on a.txt   revision 2
 func reviewedPR(t *testing.T) (http.Handler, string) {
 	t.Helper()
+	_, h, id := reviewedPRService(t)
+	return h, id
+}
+
+// reviewedPRService is reviewedPR, with the service behind the handler.
+func reviewedPRService(t *testing.T) (*api.Service, http.Handler, string) {
+	t.Helper()
 	ctx := context.Background()
 	dir := eval.Repo(t, "Alice")
 	check := func(err error) {
@@ -61,7 +68,7 @@ func reviewedPR(t *testing.T) (http.Handler, string) {
 	_, err = svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "request-changes", Body: "Please rename it.",
 		Comments: []api.CommentInput{{Path: "a.txt", StartLine: 2, Body: "Why two lines?"}}})
 	check(err)
-	return Handler(svc, token, host), pr.ID
+	return svc, Handler(svc, token, host), pr.ID
 }
 
 var (
@@ -85,6 +92,7 @@ func text(page string) string {
 //	             reviewer (agent) escalate, with the assessment
 //	             Bob request-changes, with a.txt line 2
 func TestPRPage(t *testing.T) {
+	eval.Rule(t, "E-UI-02")
 	h, id := reviewedPR(t)
 	rec := get(t, h, "/prs/"+id, host, token)
 	if rec.Code != http.StatusOK {

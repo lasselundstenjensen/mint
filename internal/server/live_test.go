@@ -8,12 +8,13 @@ import (
 )
 
 // TestLivePages: every page listens to the event stream and has one part
-// that is fetched again when a PR changes. The review form is never in
-// that part, so nothing half-written is lost (R-ARCH-08).
+// that is fetched again when a PR changes. Nothing half-written is lost
+// (R-ARCH-08): the review form is never in that part, and HTMX keeps the
+// reply boxes that are (hx-preserve).
 //
 //	page           fetched again            left alone
 //	/?show=others  filters and list         -
-//	/prs/<id>      everything but the form  review form
+//	/prs/<id>      everything but the form  review form, reply boxes
 //	.../diff       title, state, revision   diff, comment boxes, review form
 func TestLivePages(t *testing.T) {
 	h, id := reviewedPR(t)
@@ -34,7 +35,8 @@ func TestLivePages(t *testing.T) {
 		if !strings.Contains(page, `hx-get="`+c.source+`"`) {
 			t.Errorf("%s does not fetch %s again", c.path, c.source)
 		}
-		if !strings.Contains(parts[0][1], c.live) || strings.Contains(parts[0][1], "<form") {
+		replaced := regexp.MustCompile(`(?s)<details [^>]*hx-preserve.*?</details>`).ReplaceAllString(parts[0][1], "")
+		if !strings.Contains(replaced, c.live) || strings.Contains(replaced, "<textarea") || strings.Contains(replaced, `class="review"`) {
 			t.Errorf("%s: live part is\n%s", c.path, parts[0][1])
 		}
 		for _, src := range regexp.MustCompile(`<script src="([^"]+)"`).FindAllStringSubmatch(page, -1) {

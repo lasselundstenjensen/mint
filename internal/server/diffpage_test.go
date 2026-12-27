@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 var diffRow = regexp.MustCompile(`(?s)<tr class="(\w+)">(.*?)</tr>`)
@@ -22,6 +24,7 @@ var diffRow = regexp.MustCompile(`(?s)<tr class="(\w+)">(.*?)</tr>`)
 //	?to=x                             400
 //	?to=9                             404
 func TestDiffPage(t *testing.T) {
+	eval.Rule(t, "E-UI-02")
 	h, id := reviewedPR(t)
 	path := "/prs/" + id + "/diff"
 	for _, c := range []struct{ query, want string }{

@@ -1,7 +1,7 @@
 {{template "head" .PR.Title}}
 <nav aria-label="Back"><a href="/">All pull requests</a> <a href="/prs/{{.PR.ID}}/diff">Changes</a></nav>
 <main>
-<live-part hx-get="/prs/{{.PR.ID}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="live-part > *">
+<live-part hx-get="/prs/{{.PR.ID}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="live-part > *" hx-target="this">
 <header class="pr">
 <h1>{{.PR.Title}}</h1>
 <span class="state {{.PR.State}}">{{.PR.State}}</span>
@@ -26,7 +26,7 @@
 </section>
 <section>
 <h2>Reviews</h2>
-{{- range .PR.Reviews}}
+{{- range $review := .PR.Reviews}}
 <article>
 <h3>{{template "actor" .Reviewer}} <span class="verdict {{.Verdict}}">{{.Verdict}}</span></h3>
 <p class="muted">on revision {{.Revision}}{{if not .Current}}, not the current one{{end}}{{if .Retracted}}, retracted{{end}}, {{template "time" .At}}</p>
@@ -40,6 +40,39 @@
 <div class="comment">
 <p class="muted"><code>{{.Path}}</code> line {{.StartLine}}{{if ne .StartLine .EndLine}} to {{.EndLine}}{{end}}{{if .Outdated}}, outdated{{end}}</p>
 <p class="text">{{.Body}}</p>
+{{- range .Replies}}
+<div class="reply">
+<p class="muted">{{template "actor" .Author}}, {{template "time" .At}}</p>
+<p class="text">{{.Body}}</p>
+</div>
+{{- end}}
+{{- with .ResolvedBy}}
+<p class="resolved">Resolved by {{template "actor" .}}</p>
+{{- end}}
+{{- if and (eq $.Refused.Review $review.ID) (eq $.Refused.Comment .Number)}}
+<p class="refused" role="alert">{{$.Refused.Error}}</p>
+{{- end}}
+{{- if open $.PR}}
+{{- /* The forms repeat hx-select: a refresh may replace them before their answer arrives, and then they inherit nothing. */}}
+<div class="thread">
+<details id="reply-{{$review.ID}}-{{.Number}}" hx-preserve>
+<summary>Reply</summary>
+<form class="reply-box" hx-post="/prs/{{$.PR.ID}}/threads" hx-select="live-part > *">
+<input type="hidden" name="review" value="{{$review.ID}}"><input type="hidden" name="comment" value="{{.Number}}"><input type="hidden" name="action" value="reply">
+<textarea id="text-{{$review.ID}}-{{.Number}}" name="body" rows="3" aria-label="Reply to {{.Path}} line {{.StartLine}}" required></textarea>
+<button>Send reply</button>
+</form>
+</details>
+<form hx-post="/prs/{{$.PR.ID}}/threads" hx-select="live-part > *">
+<input type="hidden" name="review" value="{{$review.ID}}"><input type="hidden" name="comment" value="{{.Number}}">
+{{- if .ResolvedBy}}
+<button name="action" value="reopen">Reopen</button>
+{{- else}}
+<button name="action" value="resolve">Resolve</button>
+{{- end}}
+</form>
+</div>
+{{- end}}
 </div>
 {{- end}}
 </article>
