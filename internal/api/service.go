@@ -245,7 +245,8 @@ func (s *Service) UpdatePR(ctx context.Context, id, agent string) (*PR, error) {
 	return s.GetPR(ctx, full)
 }
 
-// SubmitReview records a review of the PR's current revision.
+// SubmitReview records a review of the PR's current revision. It refuses
+// one written for an earlier revision (ReviewInput.Revision).
 func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error) {
 	full, err := s.resolveID(ctx, in.PR)
 	if err != nil {
@@ -254,6 +255,10 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	p, err := s.load(ctx, full)
 	if err != nil {
 		return nil, err
+	}
+	if cur := p.Current().Number; in.Revision != 0 && in.Revision != cur {
+		return nil, fmt.Errorf("%w: %s is now at revision %d: look at what changed since revision %d, then review again",
+			ErrRule, ShortID(full), cur, in.Revision)
 	}
 	// A review must be of what is on the branch now, not a stale revision.
 	if head, err := s.repo.Resolve(ctx, p.SourceBranch); err == nil && head != p.SourceHead() {

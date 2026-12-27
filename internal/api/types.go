@@ -250,7 +250,10 @@ type OpenPRInput struct {
 
 // ReviewInput are the fields for submitting a review.
 type ReviewInput struct {
-	PR        string         `json:"pr"`
+	PR string `json:"pr"`
+	// Revision is the one the reviewer looked at. When it is given and no
+	// longer the current one, the review is refused.
+	Revision  int            `json:"revision,omitempty"`
 	Verdict   string         `json:"verdict"`
 	Body      string         `json:"body"`
 	Comments  []CommentInput `json:"comments,omitempty"`

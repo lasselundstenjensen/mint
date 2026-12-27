@@ -53,6 +53,12 @@ section h3 { margin: 12px 0 0; font-size: 16px; }
 article + article { margin-top: 20px; }
 .question { padding: 16px; border: 2px solid var(--warn); border-radius: 6px; }
 .question + section { border-top: 0; }
+.review { display: grid; justify-items: start; gap: 8px; }
+.review textarea { width: 100%; padding: 8px 10px; font: inherit; resize: vertical; }
+.review fieldset { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0; padding: 0; border: 0; }
+.review fieldset label { padding: 6px 0; }
+.review button { min-height: 40px; padding: 0 16px; font: inherit; }
+.refused { padding: 10px 14px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
 .verdict { font-weight: 400; }
 .verdict.approve { color: var(--ok); }
 .verdict.request-changes, .verdict.escalate { color: var(--warn); }
