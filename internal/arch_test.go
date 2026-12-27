@@ -4,6 +4,7 @@ package internal_test
 
 import (
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,15 +45,19 @@ func TestLayering(t *testing.T) {
 		}
 	}
 	// The front-ends, the CLI and the server (API and UI), may only
-	// import the service API; only direct imports matter.
-	for _, pkg := range []string{"cmd/mint", "internal/server"} {
+	// import the service API, and the CLI the server it starts; only
+	// direct imports matter.
+	for pkg, allowed := range map[string][]string{
+		"internal/server": {mod + "internal/api"},
+		"cmd/mint":        {mod + "internal/api", mod + "internal/server"},
+	} {
 		out, err := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, mod+pkg).Output()
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, dep := range strings.Fields(string(out)) {
-			if strings.HasPrefix(dep, mod) && dep != mod+"internal/api" {
-				t.Errorf("%s may only import the service API, not %s", pkg, dep)
+			if strings.HasPrefix(dep, mod) && !slices.Contains(allowed, dep) {
+				t.Errorf("%s may only import %v, not %s", pkg, allowed, dep)
 			}
 		}
 	}

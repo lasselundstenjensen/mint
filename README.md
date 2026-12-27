@@ -9,14 +9,15 @@ for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
 ## Status
 
-Milestones M1 to M3 of [`docs/plan.md`](docs/plan.md). `mint init` sets up
+Milestones M1 to M5 of [`docs/plan.md`](docs/plan.md), and part of M6. `mint init` sets up
 `.mint/` and the record refspecs. Issues work end to end (`mint add`,
 `mint label`, `mint status`, M2). The service API (local backend) opens,
 revises, reviews (with line comments), closes and reopens PRs, shows
-diffs and interdiffs, and syncs records between clones (M3); the
-front-ends for that come
-with the review UI (M6) and the factory (M7). Landing, policy, the GitHub
-backend and agents are not built yet.
+diffs and interdiffs, and syncs records between clones (M3). It applies
+the merge policy and escalations (M4), and lands approved PRs with
+pre-land checks (M5). `mint review` lists the PRs in the browser; reviewing
+there is being built (M6). The factory (M7), agents and the GitHub backend
+are not built yet.
 
 ## Build and test
 
@@ -50,7 +51,7 @@ mint label                     # open issues with their labels, and label option
 mint label ID LABEL [--remove] # add or remove one label (from .mint/labels.yaml)
 mint run       # run the factory on issues (M7)
 mint status    # counts of issues and PRs
-mint review    # open the review UI (M6)
+mint review    # open the review UI in the browser, until Ctrl-C
 ```
 
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
