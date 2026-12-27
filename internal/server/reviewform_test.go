@@ -42,6 +42,7 @@ func reviews(t *testing.T, h http.Handler, id string) []api.Review {
 //	form on the page     303 back to the page   review 1 ─┐
 //	same review, JSON    200                    review 2 ─┴ equal
 func TestReviewForm(t *testing.T) {
+	t.Parallel()
 	for _, verdict := range []string{"approve", "request-changes", "comment"} {
 		t.Run(verdict, func(t *testing.T) {
 			h, pr := fixture(t)
@@ -74,6 +75,7 @@ func TestReviewForm(t *testing.T) {
 //	revision 1, approve                        422  "now at revision 2", text kept
 //	revision x                                 400
 func TestRefusedReview(t *testing.T) {
+	t.Parallel()
 	h, id := reviewedPR(t)
 	before := len(reviews(t, h, id))
 	path := "/prs/" + id + "/reviews"
@@ -102,6 +104,7 @@ func TestRefusedReview(t *testing.T) {
 // TestNoFormOnClosedPR: closed and landed PRs take no reviews, so their
 // pages have no form.
 func TestNoFormOnClosedPR(t *testing.T) {
+	t.Parallel()
 	h := prsFixture(t)
 	links := regexp.MustCompile(`/prs/[0-9A-Z]+`).FindAllString(get(t, h, "/?show=closed", host, token).Body.String(), -1)
 	if len(links) != 2 {

@@ -21,6 +21,7 @@ import (
 //	form               a.txt:1 "Why?"   a.txt:1 ""
 //	recorded           a.txt:1 "Why?"
 func TestLineComments(t *testing.T) {
+	t.Parallel()
 	h, pr := fixture(t)
 	page := "/prs/" + pr.ID
 	link := regexp.MustCompile(`hx-get="([^"]+)"`).FindStringSubmatch(get(t, h, page+"/diff", host, token).Body.String())
@@ -52,6 +53,7 @@ func TestLineComments(t *testing.T) {
 //	from merge base to 1             neither
 //	from 1 to 2                      neither
 func TestCommentableDiffs(t *testing.T) {
+	t.Parallel()
 	h, id := reviewedPR(t)
 	for query, want := range map[string]bool{"": true, "?from=0&to=2": true, "?to=1": false, "?from=1&to=2": false} {
 		body := get(t, h, "/prs/"+id+"/diff"+query, host, token).Body.String()
@@ -69,6 +71,7 @@ func TestCommentableDiffs(t *testing.T) {
 //	verdict unknown           still a comment box
 //	revision 1 is outdated    in the text: "a.txt line 1 in revision 1: Why?"
 func TestRefusedLineComments(t *testing.T) {
+	t.Parallel()
 	h, id := reviewedPR(t)
 	form := url.Values{"revision": {"2"}, "verdict": {"nonsense"}, "body": {"Hm."},
 		"path": {"a.txt"}, "line": {"1"}, "comment": {"Why?"}}
@@ -97,6 +100,7 @@ func TestRefusedLineComments(t *testing.T) {
 //
 //	diff page: a b&c#d%.txt    comment?path=…    box: a b&amp;c#d%.txt
 func TestCommentBoxPath(t *testing.T) {
+	t.Parallel()
 	const path = "a b&c#d%.txt"
 	diff := api.Diff{Files: []api.DiffFile{{Path: path, Hunks: []api.DiffHunk{{Lines: []api.DiffLine{{Kind: "added", NewLine: 1}}}}}}}
 	page := httptest.NewRecorder()
