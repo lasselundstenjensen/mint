@@ -43,8 +43,10 @@ func (s *Server) URL() string { return "http://" + s.listener.Addr().String() + 
 // Serve answers requests until ctx ends, then lets the running ones
 // finish for up to five seconds.
 func (s *Server) Serve(ctx context.Context) error {
-	// Requests keep ctx's logger but not its end.
-	s.http.BaseContext = func(net.Listener) context.Context { return context.WithoutCancel(ctx) }
+	// Requests keep ctx's logger but not its end; event streams, which
+	// never finish by themselves, watch stopping.
+	base := context.WithValue(context.WithoutCancel(ctx), stopping{}, ctx.Done())
+	s.http.BaseContext = func(net.Listener) context.Context { return base }
 	failed := make(chan error, 1)
 	go func() { failed <- s.http.Serve(s.listener) }()
 	zerolog.Ctx(ctx).Info().Str("address", s.listener.Addr().String()).Msg("review UI started")

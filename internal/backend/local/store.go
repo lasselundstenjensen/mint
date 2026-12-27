@@ -320,6 +320,29 @@ func (s *Store) List(ctx context.Context, kind core.Kind) ([]string, error) {
 	return ids, nil
 }
 
+// Versions implements core.Store: an item's version is its ref's tip.
+func (s *Store) Versions(ctx context.Context) (map[core.Item]string, error) {
+	kinds := []core.Kind{core.KindPR, core.KindIssue}
+	args := []string{"for-each-ref", "--format=%(objectname) %(refname)"}
+	for _, kind := range kinds {
+		args = append(args, refPrefix(kind))
+	}
+	out, err := s.git.Run(ctx, "", args...)
+	if err != nil {
+		return nil, err
+	}
+	versions := map[core.Item]string{}
+	for _, line := range strings.Split(out, "\n") {
+		tip, ref, _ := strings.Cut(line, " ")
+		for _, kind := range kinds {
+			if id, ok := strings.CutPrefix(ref, refPrefix(kind)); ok {
+				versions[core.Item{Kind: kind, ID: id}] = tip
+			}
+		}
+	}
+	return versions, nil
+}
+
 // Resolve implements core.Repo.
 func (s *Store) Resolve(ctx context.Context, rev string) (string, error) {
 	out, err := s.git.Run(ctx, "", "rev-parse", "--verify", "--quiet", rev+"^{commit}")
