@@ -86,6 +86,42 @@ func TestThread(t *testing.T) {
 	}
 }
 
+// TestThreadAcrossClones: people work in their own clones, and syncing
+// gives every clone the union of the records. Each record names the git
+// identity that made it, so both clones end up with the same thread, and
+// know who did what:
+//
+//	Alice's clone               Bob's clone
+//	-----------------------     --------------------------
+//	10:01 replies "Because."    10:02 resolves the thread
+//	10:03 resolves the thread
+//	         └────────── sync ─────────┘
+//	reply by Alice, resolved by Bob (the first to do so)
+func TestThreadAcrossClones(t *testing.T) {
+	shared, review := reviewedWithComments(t)
+	at := func(minute int) time.Time { return t0.Add(time.Hour + time.Duration(minute)*time.Minute) }
+	must := func(r Record, err error) Record {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	reply := must(replay(t, shared).Reply(id(t, at(1)), at(1), alice, review, 1, "Because."))
+	byBob := must(replay(t, shared).ResolveThread(id(t, at(2)), at(2), bob, review, 1))
+	byAlice := must(replay(t, append(shared[:len(shared):len(shared)], reply)).ResolveThread(id(t, at(3)), at(3), alice, review, 1))
+
+	for name, synced := range map[string][]Record{
+		"Alice's clone": append(shared[:len(shared):len(shared)], reply, byAlice, byBob),
+		"Bob's clone":   append(shared[:len(shared):len(shared)], byBob, reply, byAlice),
+	} {
+		th := replay(t, synced).Reviews[0].Threads[0]
+		if len(th.Replies) != 1 || th.Replies[0].Author != alice || th.ResolvedBy == nil || *th.ResolvedBy != bob {
+			t.Errorf("%s: %+v, want a reply by Alice, resolved by Bob", name, th)
+		}
+	}
+}
+
 func TestThreadRefusals(t *testing.T) {
 	recs, review := reviewedWithComments(t)
 	at := t0.Add(time.Hour)
