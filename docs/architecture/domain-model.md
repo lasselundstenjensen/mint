@@ -303,7 +303,7 @@ appended) through the logger in the request context.
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
 | `Service.RecordCheck` | `check.recorded` | PR not merged or closed; check named; status `pass` or `fail`; ran on the current revision's head. `GetPR` shows the latest result per check name on the current revision (R-CHK-01) |
-| `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits |
+| `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits, also given per file line by line with old and new line numbers |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
 | Page `GET /` (review UI, `?show=`) | none | `ListPRs` as HTML in three filters: `needs-review` (default, `needs_human_review`), `others` (the rest that are open) and `closed` (closed or merged); every PR is in exactly one (R-UI-05) |

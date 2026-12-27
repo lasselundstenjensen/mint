@@ -97,9 +97,39 @@ func (s *Service) diff(ctx context.Context, pr string, fromRev, toRev int, from,
 	if err != nil {
 		return nil, err
 	}
+	hunks, err := hunksByPath(patch)
+	if err != nil {
+		return nil, err
+	}
 	out := &Diff{PR: pr, FromRevision: fromRev, ToRevision: toRev, From: from, To: to, Patch: patch, Files: []DiffFile{}}
 	for _, f := range files {
-		out.Files = append(out.Files, DiffFile{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions})
+		out.Files = append(out.Files, DiffFile{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions,
+			Hunks: append([]DiffHunk{}, hunks[f.Path]...)})
+	}
+	return out, nil
+}
+
+// hunksByPath are the patch's hunks by the file's path, the old one if it
+// was deleted. A file that becomes a symlink is in the patch twice, as
+// deleted and as added; both parts are under its path.
+func hunksByPath(patch string) (map[string][]DiffHunk, error) {
+	files, err := core.ParseDiff(patch)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]DiffHunk{}
+	for _, f := range files {
+		path := f.NewPath
+		if path == "" {
+			path = f.OldPath
+		}
+		for _, h := range f.Hunks {
+			hunk := DiffHunk{Lines: []DiffLine{}}
+			for _, l := range h.Lines {
+				hunk.Lines = append(hunk.Lines, DiffLine{Kind: string(l.Kind), OldLine: l.Old, NewLine: l.New, Text: l.Text, NoNewline: l.NoNewline})
+			}
+			out[path] = append(out[path], hunk)
+		}
 	}
 	return out, nil
 }
