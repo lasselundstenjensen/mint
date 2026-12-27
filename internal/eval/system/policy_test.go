@@ -172,3 +172,41 @@ func TestEscalationRoutedToAreaOwners(t *testing.T) {
 		})
 	}
 }
+
+// TestEscalationTakesNoOtherText: an escalate review is its question and
+// assessment (R-REV-09). A body or line comments sent along are refused,
+// so nothing the reviewer wrote is lost without them knowing.
+//
+//	escalation +            result
+//	nothing                 recorded
+//	body                    rule violation, nothing recorded
+//	line comment            rule violation, nothing recorded
+func TestEscalationTakesNoOtherText(t *testing.T) {
+	dir := eval.Repo(t, "Alice")
+	if _, err := api.Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
+	write(t, dir, "a.txt", "a\n")
+	eval.Git(t, dir, "add", ".")
+	eval.Git(t, dir, "commit", "-qm", "feat: x")
+	svc := must[*api.Service](t)(api.Open(ctx, dir))
+	pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: x"}))
+	in := api.ReviewInput{PR: pr.ID, Verdict: "escalate", AgentName: "reviewer",
+		Escalation: &api.EscalationInput{Trigger: "judgement", Question: "Is a.txt the right name?", Assessment: "It is vague."}}
+
+	withBody, withComment := in, in
+	withBody.Body = "Also see the readme."
+	withComment.Comments = []api.CommentInput{{Path: "a.txt", StartLine: 1, Body: "Why?"}}
+	for name, in := range map[string]api.ReviewInput{"body": withBody, "line comment": withComment} {
+		if _, err := svc.SubmitReview(ctx, in); !errors.Is(err, api.ErrRule) {
+			t.Errorf("escalate with a %s: %v, want a rule violation", name, err)
+		}
+	}
+	if p := must[*api.PR](t)(svc.GetPR(ctx, pr.ID)); len(p.Reviews) != 0 {
+		t.Errorf("%d reviews recorded, want none", len(p.Reviews))
+	}
+	if p := must[*api.PR](t)(svc.SubmitReview(ctx, in)); len(p.OpenEscalations) != 1 {
+		t.Errorf("open escalations: %v, want 1", p.OpenEscalations)
+	}
+}
