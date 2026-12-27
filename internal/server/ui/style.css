@@ -32,9 +32,28 @@ nav a[aria-current] { border-color: var(--accent); color: var(--ink); font-weigh
   border-bottom: 1px solid var(--line);
 }
 .prs h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.prs h2 a { color: inherit; text-decoration: none; }
+.prs h2 a:hover { color: var(--accent); text-decoration: underline; }
 .prs p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 code { font: 0.95em ui-monospace, monospace; }
 .state { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .state.approved, .state.merged { color: var(--ok); }
 .state.changes-requested { color: var(--warn); }
 .empty { padding: 48px 0; color: var(--muted); text-align: center; }
+.muted { color: var(--muted); font-size: 14px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pr { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 20px 0; }
+.pr h1 { margin: 0; overflow-wrap: anywhere; }
+.pr .state { align-self: center; }
+.pr p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+section { padding: 16px 0; border-top: 1px solid var(--line); }
+section p { margin: 4px 0; }
+section h2 { margin: 0 0 8px; font-size: 18px; }
+section h3 { margin: 12px 0 0; font-size: 16px; }
+article + article { margin-top: 20px; }
+.question { padding: 16px; border: 2px solid var(--warn); border-radius: 6px; }
+.question + section { border-top: 0; }
+.verdict { font-weight: 400; }
+.verdict.approve { color: var(--ok); }
+.verdict.request-changes, .verdict.escalate { color: var(--warn); }
+.comment { margin: 12px 0 0 16px; }

@@ -25,7 +25,8 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.S
 // call the service API in-process, like the JSON routes (ADR 0007).
 func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /{$}": func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
+		"GET /{$}":      func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
+		"GET /prs/{id}": func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
 		"GET /style.css": func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, uiFiles, "ui/style.css")
 		},
@@ -84,6 +85,23 @@ func prListPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	render(w, r, "prs.html", map[string]any{"Tabs": tabs, "Current": tabs[at], "PRs": prs})
+}
+
+// prPage shows one PR: its description, its reviews, and first the
+// escalations that still wait for a human's answer (R-UI-06).
+func prPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	pr, err := svc.GetPR(r.Context(), r.PathValue("id"))
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	var questions []api.Review
+	for _, review := range pr.Reviews {
+		if slices.Contains(pr.OpenEscalations, review.ID) {
+			questions = append(questions, review)
+		}
+	}
+	render(w, r, "pr.html", map[string]any{"PR": pr, "Questions": questions})
 }
 
 // render writes a page. It renders to a buffer first, so a template that
