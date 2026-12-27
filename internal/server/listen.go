@@ -32,7 +32,7 @@ func Listen(svc *api.Service) (*Server, error) {
 	// Two rand.Text values: over 256 random bits.
 	token := rand.Text() + rand.Text()
 	sync := newSyncer(svc)
-	handler := guard(sync.afterChanges(handlers(svc)), token, l.Addr().String())
+	handler := guard(sync.afterChanges(handlers(svc, sync)), token, l.Addr().String())
 	return &Server{
 		http:     &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second},
 		listener: l,
