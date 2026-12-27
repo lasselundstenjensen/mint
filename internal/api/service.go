@@ -69,15 +69,7 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 	if in.TargetBranch == "" {
 		in.TargetBranch = "main"
 	}
-	head, err := s.repo.Resolve(ctx, in.SourceBranch)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.repo.Resolve(ctx, in.TargetBranch)
-	if err != nil {
-		return nil, err
-	}
-	base, err := s.repo.MergeBase(ctx, target, head)
+	base, head, err := s.baseAndHead(ctx, in.SourceBranch, in.TargetBranch)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +102,25 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 		}
 	}
 	return s.GetPR(ctx, id)
+}
+
+// baseAndHead returns the merge base of two branches and the source's
+// head. Branches that are missing or unrelated break a rule: the caller
+// named them.
+func (s *Service) baseAndHead(ctx context.Context, source, target string) (base, head string, err error) {
+	head, err = s.repo.Resolve(ctx, source)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	tip, err := s.repo.Resolve(ctx, target)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	base, err = s.repo.MergeBase(ctx, tip, head)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	return base, head, nil
 }
 
 // closedIssues resolves the "Closes <issue>" references in a PR
@@ -214,15 +225,7 @@ func (s *Service) UpdatePR(ctx context.Context, id, agent string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	head, err := s.repo.Resolve(ctx, p.SourceBranch)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.repo.Resolve(ctx, p.TargetBranch)
-	if err != nil {
-		return nil, err
-	}
-	base, err := s.repo.MergeBase(ctx, target, head)
+	base, head, err := s.baseAndHead(ctx, p.SourceBranch, p.TargetBranch)
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +444,7 @@ func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (s
 	name := map[core.Kind]string{core.KindPR: "PR", core.KindIssue: "issue"}[kind]
 	p := strings.ToUpper(strings.TrimPrefix(prefix, "#"))
 	if p == "" {
-		return "", fmt.Errorf("no %s id given: give the id or its last 8 characters", name)
+		return "", fmt.Errorf("%w: no %s id given: give the id or its last 8 characters", ErrRule, name)
 	}
 	ids, err := s.store.List(ctx, kind)
 	if err != nil {
@@ -454,7 +457,7 @@ func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (s
 	case 1:
 		return match[0], nil
 	}
-	return "", fmt.Errorf("%s id %q matches %d %ss: give more characters", name, prefix, len(match), name)
+	return "", fmt.Errorf("%w: %s id %q matches %d %ss: give more characters", ErrRule, name, prefix, len(match), name)
 }
 
 // ShortID is the last 8 characters of an ID, its random part.
