@@ -191,3 +191,31 @@ func TestParseDiffQuotedPaths(t *testing.T) {
 		t.Errorf("path with a space parsed as %q", files[1].NewPath)
 	}
 }
+
+// TestParseDiffHeaderLookalikes: changed lines that look like file headers
+// are content. git shows the removed SQL comment "-- old" as "--- old" and
+// the added line "++ new" as "+++ new".
+//
+//	old a.sql     new a.sql
+//	1 -- old      1 ++ new
+//	2 (blank)     2 more
+//	3 select 1    3 (blank)
+//	              4 select 1    a comment on old line 3 moves to line 4
+func TestParseDiffHeaderLookalikes(t *testing.T) {
+	eval.Rule(t, "E-REV-01")
+	files, err := ParseDiff("diff --git a/a.sql b/a.sql\nindex 1..2 100644\n--- a/a.sql\n+++ b/a.sql\n" +
+		"@@ -1,2 +1,3 @@\n--- old\n+++ new\n+more\n\n" + // blank line 2, as diff.suppressBlankEmpty prints it
+		"diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-a\n+b\n")
+	if err != nil || len(files) != 2 {
+		t.Fatalf("%+v %v", files, err)
+	}
+	if f := files[0]; f.OldPath != "a.sql" || f.NewPath != "a.sql" {
+		t.Errorf("paths %q and %q, want a.sql for both", f.OldPath, f.NewPath)
+	}
+	if start, end, ok := files[0].MapLines(3, 3); start != 4 || end != 4 || !ok {
+		t.Errorf("old line 3 is at %d-%d %v, want 4", start, end, ok)
+	}
+	if f := files[1]; f.OldPath != "b.txt" || f.NewPath != "b.txt" {
+		t.Errorf("the next file's paths are %q and %q, want b.txt", f.OldPath, f.NewPath)
+	}
+}
