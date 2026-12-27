@@ -444,7 +444,7 @@ func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (s
 	name := map[core.Kind]string{core.KindPR: "PR", core.KindIssue: "issue"}[kind]
 	p := strings.ToUpper(strings.TrimPrefix(prefix, "#"))
 	if p == "" {
-		return "", fmt.Errorf("no %s id given: give the id or its last 8 characters", name)
+		return "", fmt.Errorf("%w: no %s id given: give the id or its last 8 characters", ErrRule, name)
 	}
 	ids, err := s.store.List(ctx, kind)
 	if err != nil {
@@ -457,7 +457,7 @@ func (s *Service) resolve(ctx context.Context, kind core.Kind, prefix string) (s
 	case 1:
 		return match[0], nil
 	}
-	return "", fmt.Errorf("%s id %q matches %d %ss: give more characters", name, prefix, len(match), name)
+	return "", fmt.Errorf("%w: %s id %q matches %d %ss: give more characters", ErrRule, name, prefix, len(match), name)
 }
 
 // ShortID is the last 8 characters of an ID, its random part.
