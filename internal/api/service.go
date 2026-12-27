@@ -69,15 +69,7 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 	if in.TargetBranch == "" {
 		in.TargetBranch = "main"
 	}
-	head, err := s.repo.Resolve(ctx, in.SourceBranch)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.repo.Resolve(ctx, in.TargetBranch)
-	if err != nil {
-		return nil, err
-	}
-	base, err := s.repo.MergeBase(ctx, target, head)
+	base, head, err := s.baseAndHead(ctx, in.SourceBranch, in.TargetBranch)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +102,25 @@ func (s *Service) OpenPR(ctx context.Context, in OpenPRInput) (*PR, error) {
 		}
 	}
 	return s.GetPR(ctx, id)
+}
+
+// baseAndHead returns the merge base of two branches and the source's
+// head. Branches that are missing or unrelated break a rule: the caller
+// named them.
+func (s *Service) baseAndHead(ctx context.Context, source, target string) (base, head string, err error) {
+	head, err = s.repo.Resolve(ctx, source)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	tip, err := s.repo.Resolve(ctx, target)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	base, err = s.repo.MergeBase(ctx, tip, head)
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %v", ErrRule, err)
+	}
+	return base, head, nil
 }
 
 // closedIssues resolves the "Closes <issue>" references in a PR
@@ -214,15 +225,7 @@ func (s *Service) UpdatePR(ctx context.Context, id, agent string) (*PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	head, err := s.repo.Resolve(ctx, p.SourceBranch)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.repo.Resolve(ctx, p.TargetBranch)
-	if err != nil {
-		return nil, err
-	}
-	base, err := s.repo.MergeBase(ctx, target, head)
+	base, head, err := s.baseAndHead(ctx, p.SourceBranch, p.TargetBranch)
 	if err != nil {
 		return nil, err
 	}
