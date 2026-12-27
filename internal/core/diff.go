@@ -11,6 +11,25 @@ import (
 type Hunk struct {
 	OldStart, OldLines int
 	NewStart, NewLines int
+	Lines              []DiffLine
+}
+
+// LineKind says what a diff does to a line.
+type LineKind string
+
+const (
+	LineUnchanged LineKind = "unchanged"
+	LineAdded     LineKind = "added"
+	LineRemoved   LineKind = "removed"
+)
+
+// DiffLine is one line of a hunk, with its line numbers in the old and
+// new file: 0 where the line is not in that file.
+type DiffLine struct {
+	Kind      LineKind
+	Old, New  int
+	Text      string
+	NoNewline bool // the file ends here without a newline
 }
 
 // FileDiff is the hunks of one file in a unified diff.
@@ -19,34 +38,27 @@ type FileDiff struct {
 	Hunks            []Hunk
 }
 
-// ParseDiff reads the file headers and hunk headers of a git unified diff
-// (git diff -U<n>), and skips the line contents. It expects git's default
+// ParseDiff reads a git unified diff (git diff -U<n>). It expects git's default
 // "a/" and "b/" path prefixes, so callers must run git diff with
 // --src-prefix=a/ --dst-prefix=b/ to override any diff.noprefix or
 // diff.mnemonicPrefix setting in the user's git config.
 func ParseDiff(patch string) ([]FileDiff, error) {
 	var files []FileDiff
 	var cur *FileDiff
-	// Lines of the current hunk still to come. While there are any, a line
-	// is content, even if it looks like a header: a removed "-- x" is "--- x".
-	oldLeft, newLeft := 0, 0
+	var hunk *hunkReader // the hunk last started in this file
 	for _, line := range strings.Split(patch, "\n") {
-		if oldLeft > 0 || newLeft > 0 {
-			switch {
-			case strings.HasPrefix(line, "-"):
-				oldLeft--
-			case strings.HasPrefix(line, "+"):
-				newLeft--
-			case strings.HasPrefix(line, `\`): // "\ No newline at end of file"
-			default: // unchanged; blank with diff.suppressBlankEmpty
-				oldLeft--
-				newLeft--
-			}
+		// Until the hunk is full a line is content, even if it looks like
+		// a header: a removed "-- x" is "--- x".
+		if hunk != nil && hunk.more() {
+			hunk.read(line)
 			continue
 		}
 		switch {
+		case hunk != nil && strings.HasPrefix(line, `\`):
+			hunk.read(line)
 		case strings.HasPrefix(line, "diff --git "):
 			files = append(files, FileDiff{})
+			hunk = nil
 			cur = &files[len(files)-1]
 		case cur == nil:
 		case strings.HasPrefix(line, "--- "):
@@ -63,10 +75,46 @@ func ParseDiff(patch string) ([]FileDiff, error) {
 				return nil, err
 			}
 			cur.Hunks = append(cur.Hunks, h)
-			oldLeft, newLeft = h.OldLines, h.NewLines
+			hunk = &hunkReader{hunk: &cur.Hunks[len(cur.Hunks)-1], old: h.OldStart, new: h.NewStart}
 		}
 	}
 	return files, nil
+}
+
+// hunkReader reads the lines of one hunk. old and new are the line
+// numbers its next line has in the old and new file.
+type hunkReader struct {
+	hunk     *Hunk
+	old, new int
+}
+
+// more reports whether the hunk has lines still to come.
+func (r *hunkReader) more() bool {
+	return r.old < r.hunk.OldStart+r.hunk.OldLines || r.new < r.hunk.NewStart+r.hunk.NewLines
+}
+
+func (r *hunkReader) read(line string) {
+	l := DiffLine{Kind: LineUnchanged, Old: r.old, New: r.new}
+	switch {
+	case strings.HasPrefix(line, `\`): // "\ No newline at end of file", about the line before
+		if n := len(r.hunk.Lines); n > 0 {
+			r.hunk.Lines[n-1].NoNewline = true
+		}
+		return
+	case strings.HasPrefix(line, "-"):
+		l.Kind, l.New = LineRemoved, 0
+		r.old++
+	case strings.HasPrefix(line, "+"):
+		l.Kind, l.Old = LineAdded, 0
+		r.new++
+	default:
+		r.old++
+		r.new++
+	}
+	if line != "" { // unchanged blank lines are "" with diff.suppressBlankEmpty
+		l.Text = line[1:]
+	}
+	r.hunk.Lines = append(r.hunk.Lines, l)
 }
 
 // diffPath turns a "---" or "+++" header path into a repository path.

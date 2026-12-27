@@ -3,6 +3,7 @@ package system
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -348,5 +349,60 @@ func TestCheckResultsFromAnyRunner(t *testing.T) {
 				eval.ValidateJSON(t, "record", []byte(eval.Git(t, dir, "cat-file", "-p", ref+":"+n)))
 			}
 		})
+	}
+}
+
+// TestDiffLines: the diff's lines land on the right file for every kind
+// of change (R-PR-05).
+//
+//	file       change                  lines (- removed, + added)
+//	gone.txt   deleted                 -gone
+//	kind       file becomes a symlink  -file +target
+//	new.txt    moved from old.txt      (none)
+//	raw.bin    binary added            (none)
+//	text.txt   last line changed       -b +c
+func TestDiffLines(t *testing.T) {
+	eval.Rule(t, "E-PR-03")
+	dir := eval.Repo(t, "Alice")
+	if _, err := api.Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "gone.txt", "gone\n")
+	write(t, dir, "kind", "file\n")
+	write(t, dir, "old.txt", "one\ntwo\nthree\n")
+	write(t, dir, "text.txt", "a\nb\n")
+	eval.Git(t, dir, "add", ".")
+	eval.Git(t, dir, "commit", "-qm", "feat: add files")
+	eval.Git(t, dir, "checkout", "-q", "-b", "feat/x")
+	eval.Git(t, dir, "rm", "-q", "gone.txt", "kind")
+	eval.Git(t, dir, "mv", "old.txt", "new.txt")
+	if err := os.Symlink("target", filepath.Join(dir, "kind")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "raw.bin", "\x00\x01")
+	write(t, dir, "text.txt", "a\nc\n")
+	eval.Git(t, dir, "add", ".")
+	eval.Git(t, dir, "commit", "-qm", "feat: change files")
+	svc := must[*api.Service](t)(api.Open(ctx, dir))
+	pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: change files"}))
+
+	got := map[string]string{}
+	for _, f := range must[*api.Diff](t)(svc.Diff(ctx, pr.ID, 0)).Files {
+		var changed []string
+		for _, h := range f.Hunks {
+			for _, l := range h.Lines {
+				switch l.Kind {
+				case "removed":
+					changed = append(changed, "-"+l.Text)
+				case "added":
+					changed = append(changed, "+"+l.Text)
+				}
+			}
+		}
+		got[f.Path] = strings.Join(changed, " ")
+	}
+	want := map[string]string{"gone.txt": "-gone", "kind": "-file +target", "new.txt": "", "raw.bin": "", "text.txt": "-b +c"}
+	if !maps.Equal(got, want) {
+		t.Errorf("changed lines\n%q, want\n%q", got, want)
 	}
 }

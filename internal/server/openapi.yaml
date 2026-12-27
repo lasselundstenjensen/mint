@@ -301,7 +301,7 @@ components:
         patch: {type: string, description: "Exactly git diff from to."}
     DiffFile:
       type: object
-      required: [path, status, additions, deletions]
+      required: [path, status, additions, deletions, hunks]
       additionalProperties: false
       properties:
         path: {type: string}
@@ -309,6 +309,28 @@ components:
         status: {type: string}
         additions: {type: integer, description: "-1 for binary files"}
         deletions: {type: integer, description: "-1 for binary files"}
+        hunks:
+          description: The file's part of the patch; none for binary files and pure renames.
+          type: array
+          items: {$ref: "#/components/schemas/DiffHunk"}
+    DiffHunk:
+      type: object
+      required: [lines]
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          items: {$ref: "#/components/schemas/DiffLine"}
+    DiffLine:
+      type: object
+      required: [kind, old_line, new_line, text]
+      additionalProperties: false
+      properties:
+        kind: {enum: [unchanged, added, removed]}
+        old_line: {type: integer, description: "0: not in the old file"}
+        new_line: {type: integer, description: "0: not in the new file"}
+        text: {type: string}
+        no_newline: {type: boolean, description: "The file ends here without a newline."}
     ReviewInput:
       type: object
       required: [verdict]

@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -217,5 +218,31 @@ func TestParseDiffHeaderLookalikes(t *testing.T) {
 	}
 	if f := files[1]; f.OldPath != "b.txt" || f.NewPath != "b.txt" {
 		t.Errorf("the next file's paths are %q and %q, want b.txt", f.OldPath, f.NewPath)
+	}
+}
+
+// TestParseDiffLines: each hunk keeps its lines, numbered as in the file
+// they are in.
+//
+//	old             new             lines: old new
+//	7 keep          7 keep          unchanged  7   7  keep
+//	8 -- old        8 new           removed    8   -  -- old
+//	                9 (blank)       added      -   8  new
+//	                                added      -   9  (blank), no newline at the end
+func TestParseDiffLines(t *testing.T) {
+	eval.Rule(t, "E-PR-03")
+	files, err := ParseDiff("diff --git a/a.sql b/a.sql\n--- a/a.sql\n+++ b/a.sql\n" +
+		"@@ -7,2 +7,3 @@ select\n keep\n--- old\n+new\n+\n\\ No newline at end of file\n")
+	if err != nil || len(files) != 1 || len(files[0].Hunks) != 1 {
+		t.Fatalf("%+v %v", files, err)
+	}
+	want := []DiffLine{
+		{Kind: LineUnchanged, Old: 7, New: 7, Text: "keep"},
+		{Kind: LineRemoved, Old: 8, Text: "-- old"},
+		{Kind: LineAdded, New: 8, Text: "new"},
+		{Kind: LineAdded, New: 9, Text: "", NoNewline: true},
+	}
+	if got := files[0].Hunks[0].Lines; !slices.Equal(got, want) {
+		t.Errorf("lines\n%+v, want\n%+v", got, want)
 	}
 }

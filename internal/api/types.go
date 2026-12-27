@@ -198,6 +198,24 @@ type DiffFile struct {
 	Status    string `json:"status"`
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
+	// Hunks are the file's part of the patch, line by line; none for
+	// binary files and pure renames.
+	Hunks []DiffHunk `json:"hunks"`
+}
+
+// DiffHunk is a run of changed lines with the unchanged lines around it.
+type DiffHunk struct {
+	Lines []DiffLine `json:"lines"`
+}
+
+// DiffLine is one line of a diff. Its line number is 0 for the side of
+// the diff it is not on.
+type DiffLine struct {
+	Kind      string `json:"kind"` // unchanged, added or removed
+	OldLine   int    `json:"old_line"`
+	NewLine   int    `json:"new_line"`
+	Text      string `json:"text"`
+	NoNewline bool   `json:"no_newline,omitempty"` // the file ends here without a newline
 }
 
 // SyncResult reports a sync of records with a remote (R-PR-07).
