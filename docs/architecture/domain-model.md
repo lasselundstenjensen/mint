@@ -173,6 +173,11 @@ classDiagram
   derived by `core.ReplayIssue`. Labels must be listed in
   `.mint/labels.yaml`. A link is an `issue.linked` record on the issue; the
   PR shows it by looking up the issues that link to it.
+- What the factory does next for an issue is `core.NextStep`, derived from
+  the issue and its linked PRs and stored nowhere: author (no PR that is
+  open or landed), review (no agent reviewed the current revision), fix
+  (changes requested of an agent's PR), land (`ReadyToLand`), wait (a human
+  has to act) or done (R-FAC-02, R-FAC-03).
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
 - **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
