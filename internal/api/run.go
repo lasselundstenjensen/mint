@@ -133,6 +133,9 @@ func (s *Service) runIssue(ctx context.Context, issue string, agents Agents) Run
 		}
 		switch step.Kind {
 		case core.StepDone:
+			if err := s.finishLanding(ctx, step.PR); err != nil {
+				return RunResult{Outcome: OutcomeFailed, PR: step.PR, Why: err.Error()}
+			}
 			return RunResult{Outcome: OutcomeDone, PR: step.PR}
 		case core.StepWait:
 			return RunResult{Outcome: OutcomeWaiting, PR: step.PR, Why: step.Why}
@@ -159,6 +162,19 @@ func (s *Service) runIssue(ctx context.Context, issue string, agents Agents) Run
 	}
 }
 
+// finishLanding closes the issues of a landed PR, in case an earlier run
+// was stopped before it did.
+func (s *Service) finishLanding(ctx context.Context, pr string) error {
+	if pr == "" {
+		return nil // the issue was closed without a PR
+	}
+	p, err := s.load(ctx, pr)
+	if err == nil {
+		_, err = s.closeIssues(ctx, p, "mint")
+	}
+	return err
+}
+
 // nextStep loads an issue and its PRs and decides what comes next.
 func (s *Service) nextStep(ctx context.Context, issue string) (core.Step, error) {
 	is, err := s.loadIssue(ctx, issue)
@@ -173,7 +189,41 @@ func (s *Service) nextStep(ctx context.Context, issue string) (core.Step, error)
 		}
 		prs = append(prs, p)
 	}
-	return core.NextStep(is, prs), nil
+	step := core.NextStep(is, prs)
+	if step.Kind != core.StepAuthor {
+		return step, nil
+	}
+	// A run that was stopped can leave a PR that is not linked yet.
+	pr, err := s.unlinkedPR(ctx, is)
+	if err != nil || pr == nil {
+		return step, err
+	}
+	if _, err := s.LinkIssue(ctx, issue, pr.ID, "author"); err != nil {
+		return step, err
+	}
+	return core.NextStep(is, append(prs, pr)), nil
+}
+
+// unlinkedPR finds an open PR by the author agent that closes the issue
+// but is not linked to it; nil if there is none.
+func (s *Service) unlinkedPR(ctx context.Context, is *core.Issue) (*core.PR, error) {
+	open, err := s.ListPRs(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, sum := range open {
+		if sum.Author.Kind != string(core.Agent) || slices.Contains(is.Links, sum.ID) {
+			continue
+		}
+		p, err := s.load(ctx, sum.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !p.Terminal() && slices.Contains(core.ClosingRefs(p.Description), is.ID) {
+			return p, nil
+		}
+	}
+	return nil, nil
 }
 
 func (s *Service) takeStep(ctx context.Context, issue string, step core.Step, agents Agents) error {
@@ -257,9 +307,18 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 	if b, err := s.repo.CurrentBranch(ctx); err == nil && b == pr.SourceBranch {
 		return fmt.Errorf("%w: %s is checked out here; switch to another branch so the fixer can add to it", ErrRule, b)
 	}
-	from := pr.Revisions[len(pr.Revisions)-1].Head
+	p, err := s.load(ctx, pr.ID)
+	if err != nil {
+		return err
+	}
+	from := p.Current().Head
 	old, err := s.repo.Resolve(ctx, "refs/heads/"+pr.SourceBranch)
 	if err != nil {
+		return err
+	}
+	if old != p.SourceHead() {
+		// Someone, or a run that was stopped, already added commits.
+		_, err := s.UpdatePR(ctx, pr.ID, "fixer")
 		return err
 	}
 	head, err := s.inWorktree(ctx, from, func(dir string) error {

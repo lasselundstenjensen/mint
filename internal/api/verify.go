@@ -111,7 +111,7 @@ func (s *Service) checkLanding(ctx context.Context, id string) (landing, error) 
 	if p.Policy.RequiredApprovals > 0 && len(p.Approvers()) == 0 {
 		l.problems = append(l.problems, "nobody approved PR "+id)
 	}
-	same, err := s.samePatch(ctx, p)
+	same, err := s.samePatch(ctx, p.Current(), *p.Landed)
 	if err != nil {
 		return landing{}, fmt.Errorf("comparing PR %s with what landed: %w: fetch its source branch, then verify again", id, err)
 	}
@@ -121,10 +121,9 @@ func (s *Service) checkLanding(ctx context.Context, id string) (landing, error) 
 	return l, nil
 }
 
-// samePatch reports whether a landed PR carries the patch of its approved
+// samePatch reports whether a landing carries the patch of the approved
 // revision: per commit, or as a whole when it was squashed (R-MRG-06).
-func (s *Service) samePatch(ctx context.Context, p *core.PR) (bool, error) {
-	rev, l := p.Current(), p.Landed
+func (s *Service) samePatch(ctx context.Context, rev core.Revision, l core.Landing) (bool, error) {
 	if l.Strategy == core.StrategySquash {
 		reviewed, err := s.repo.CombinedPatchID(ctx, rev.Base, rev.Head)
 		if err != nil {
