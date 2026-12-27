@@ -81,7 +81,7 @@ func get(t *testing.T, h http.Handler, path, hostHeader, bearer string) *httptes
 }
 
 // TestAccess: every request needs the run's token and the server's own
-// Host (ADR 0007). The token in the URL is swapped for a cookie.
+// Host (ADR 0008). The token in the URL is swapped for a cookie.
 //
 //	request                               status
 //	no token                              401
