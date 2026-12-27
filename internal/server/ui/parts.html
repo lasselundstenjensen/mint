@@ -1,0 +1,14 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.}} · mint</title>
+<link rel="stylesheet" href="/style.css">
+</head>{{end}}
+
+{{define "actor"}}{{.Name}}{{if eq .Kind "agent"}} (agent){{end}}{{end}}
+
+{{define "time"}}<time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Local.Format "2 Jan 2006 15:04"}}</time>{{end}}
+
+{{define "facts"}}<code>{{short .ID}}</code> by {{template "actor" .Author}}, <code>{{.SourceBranch}}</code> into <code>{{.TargetBranch}}</code>, revision {{.Revision}}, updated {{template "time" .Updated}}{{end}}

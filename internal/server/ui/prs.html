@@ -1,11 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Current.Label}} · mint</title>
-<link rel="stylesheet" href="/style.css">
-</head>
+{{template "head" .Current.Label}}
 <body>
 <header><h1>Pull requests</h1></header>
 <nav aria-label="Filter">
@@ -18,9 +11,9 @@
 <ul class="prs">
 {{- range .PRs}}
 <li>
-<h2>{{.Title}}</h2>
+<h2><a href="/prs/{{.ID}}">{{.Title}}</a></h2>
 <span class="state {{.State}}">{{.State}}</span>
-<p><code>{{short .ID}}</code> by {{.Author.Name}}{{if eq .Author.Kind "agent"}} (agent){{end}}, <code>{{.SourceBranch}}</code> into <code>{{.TargetBranch}}</code>, revision {{.Revision}}, updated <time datetime="{{.Updated.Format "2006-01-02T15:04:05Z07:00"}}">{{.Updated.Local.Format "2 Jan 2006 15:04"}}</time></p>
+<p>{{template "facts" .}}</p>
 </li>
 {{- end}}
 </ul>

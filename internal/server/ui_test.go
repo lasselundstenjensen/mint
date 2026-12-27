@@ -63,10 +63,10 @@ func prsFixture(t *testing.T) http.Handler {
 	return Handler(svc, token, host)
 }
 
-var titles = regexp.MustCompile(`<h2>feat: ([a-z-]+)</h2>`)
+var titles = regexp.MustCompile(`<h2><a href="/prs/[0-9A-Z]+">feat: ([a-z-]+)</a></h2>`)
 
 // TestPRListPage: the front page lists exactly the PRs that need human
-// review, newest first; the other two filters list the rest of the open
+// review, newest first, each linked to its page; the other two filters list the rest of the open
 // ones, and the closed or merged ones (R-UI-05, E-UI-01). Every filter
 // shows its count. See prsFixture for the PRs.
 //

@@ -1,0 +1,52 @@
+{{template "head" .PR.Title}}
+<body>
+<nav aria-label="Back"><a href="/">All pull requests</a></nav>
+<header class="pr">
+<h1>{{.PR.Title}}</h1>
+<span class="state {{.PR.State}}">{{.PR.State}}</span>
+<p>{{template "facts" .PR}}</p>
+</header>
+<main>
+{{- range .Questions}}
+<section class="question">
+<h2>Needs an answer</h2>
+<p class="text">{{.Escalation.Question}}</p>
+<h3>Assessment by {{template "actor" .Reviewer}}</h3>
+<p class="text">{{.Escalation.Assessment}}</p>
+<p class="muted">Asked of {{range $i, $o := .Escalation.Owners}}{{if $i}}, {{end}}{{$o}}{{else}}any human{{end}}. Their approval of this revision settles it.</p>
+</section>
+{{- end}}
+<section>
+<h2>Description</h2>
+{{- if .PR.Description}}
+<p class="text">{{.PR.Description}}</p>
+{{- else}}
+<p class="muted">No description.</p>
+{{- end}}
+</section>
+<section>
+<h2>Reviews</h2>
+{{- range .PR.Reviews}}
+<article>
+<h3>{{template "actor" .Reviewer}} <span class="verdict {{.Verdict}}">{{.Verdict}}</span></h3>
+<p class="muted">on revision {{.Revision}}{{if not .Current}}, not the current one{{end}}{{if .Retracted}}, retracted{{end}}, {{template "time" .At}}</p>
+{{- if .Body}}
+<p class="text">{{.Body}}</p>
+{{- end}}
+{{- with .Escalation}}
+<p class="text">Assessment: {{.Assessment}}</p>
+{{- end}}
+{{- range .Comments}}
+<div class="comment">
+<p class="muted"><code>{{.Path}}</code> line {{.StartLine}}{{if ne .StartLine .EndLine}} to {{.EndLine}}{{end}}{{if .Outdated}}, outdated{{end}}</p>
+<p class="text">{{.Body}}</p>
+</div>
+{{- end}}
+</article>
+{{- else}}
+<p class="muted">No reviews yet.</p>
+{{- end}}
+</section>
+</main>
+</body>
+</html>
