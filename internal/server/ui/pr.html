@@ -1,6 +1,6 @@
 {{template "head" .PR.Title}}
 <body>
-<nav aria-label="Back"><a href="/">All pull requests</a></nav>
+<nav aria-label="Back"><a href="/">All pull requests</a> <a href="/prs/{{.PR.ID}}/diff">Changes</a></nav>
 <header class="pr">
 <h1>{{.PR.Title}}</h1>
 <span class="state {{.PR.State}}">{{.PR.State}}</span>

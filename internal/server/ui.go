@@ -28,8 +28,9 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.S
 // call the service API in-process, like the JSON routes (ADR 0008).
 func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /{$}":      func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
-		"GET /prs/{id}": func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
+		"GET /{$}":           func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
+		"GET /prs/{id}":      func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
+		"GET /prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
 		"GET /style.css": func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, uiFiles, "ui/style.css")
 		},
@@ -138,6 +139,37 @@ func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int
 		}
 	}
 	renderStatus(w, r, status, "pr.html", map[string]any{"PR": pr, "Questions": questions, "Form": form})
+}
+
+// diffPage shows what revision ?to= (by default the current one) changes
+// since its merge base, or since revision ?from= (R-UI-06).
+func diffPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	from, err := intParam(r, "from")
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	to, err := intParam(r, "to")
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	pr, err := svc.GetPR(r.Context(), r.PathValue("id"))
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	var diff *api.Diff
+	if from == 0 {
+		diff, err = svc.Diff(r.Context(), pr.ID, to)
+	} else {
+		diff, err = svc.Interdiff(r.Context(), pr.ID, from, to)
+	}
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	render(w, r, "diff.html", map[string]any{"PR": pr, "Diff": diff})
 }
 
 // render writes a page with status 200.
