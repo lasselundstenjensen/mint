@@ -292,6 +292,8 @@ func (s *Service) SubmitReview(ctx context.Context, in ReviewInput) (*PR, error)
 	switch {
 	case in.Escalation != nil && in.Verdict != string(core.Escalate):
 		return nil, fmt.Errorf("%w: only an escalate review carries an escalation", ErrRule)
+	case in.Escalation != nil && (in.Body != "" || len(in.Comments) > 0):
+		return nil, fmt.Errorf("%w: an escalate review says everything in its question and assessment: leave out the body and line comments", ErrRule)
 	case in.Escalation != nil:
 		esc, err := s.escalation(ctx, p, *in.Escalation)
 		if err != nil {

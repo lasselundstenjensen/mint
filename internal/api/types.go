@@ -238,7 +238,7 @@ type ReviewInput struct {
 	Comments  []CommentInput `json:"comments,omitempty"`
 	AgentName string         `json:"agent,omitempty"`
 	// Escalation is required with the escalate verdict and not allowed
-	// with the others.
+	// with the others. An escalate review takes no Body or Comments.
 	Escalation *EscalationInput `json:"escalation,omitempty"`
 }
 

@@ -315,8 +315,9 @@ components:
       additionalProperties: false
       properties:
         verdict: {enum: [approve, request-changes, comment, escalate]}
-        body: {type: string}
+        body: {type: string, description: "Not allowed on an escalate review."}
         comments:
+          description: Not allowed on an escalate review.
           type: array
           items: {$ref: "#/components/schemas/CommentInput"}
         agent: {type: string, description: "Set when an agent reviews."}
