@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/run.schema.json",
+  "title": "mint run --json: how each issue came out of the run",
+  "type": "object",
+  "required": ["results"],
+  "additionalProperties": false,
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["issue", "title", "pr", "outcome", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "issue": {"type": "string", "minLength": 1},
+          "title": {"type": "string"},
+          "pr": {"type": "string"},
+          "outcome": {"enum": ["done", "waiting", "failed"]},
+          "why": {"type": "string"}
+        }
+      }
+    }
+  }
+}

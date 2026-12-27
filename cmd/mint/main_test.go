@@ -87,8 +87,8 @@ func TestJSONOutput(t *testing.T) {
 	out, _, _ = mint(t, dir, "status", "--json")
 	eval.ValidateJSON(t, "status", []byte(out))
 
-	// Failures, and commands not built yet, answer in JSON on stderr.
-	for _, args := range [][]string{{"run"}, {"nope"}, {"label", "ZZZZZZZZ", "factory"}, {"add"}} {
+	// Failures answer in JSON on stderr.
+	for _, args := range [][]string{{"run", "ZZZZZZZZ"}, {"nope"}, {"label", "ZZZZZZZZ", "factory"}, {"add"}} {
 		out, errOut, code := mint(t, dir, append(args, "--json")...)
 		if code == 0 || out != "" {
 			t.Fatalf("mint %v: exit %d, stdout %q", args, code, out)
@@ -202,6 +202,7 @@ func TestFailuresAreActionable(t *testing.T) {
 		tc{ready, []string{"label", "only-one"}},
 		tc{ready, []string{"label", "--remove"}},
 		tc{ready, []string{"status", "extra"}},
+		tc{ready, []string{"run", "ZZZZZZZZ"}},
 	)
 	for _, cmd := range Commands[1:] {
 		cases = append(cases, tc{notGit, []string{cmd}}, tc{fresh, []string{cmd}},

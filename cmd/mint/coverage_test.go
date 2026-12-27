@@ -38,7 +38,7 @@ var coverage = map[string][]string{
 // E-API-01 gets its tag on TestAPICoverage once only mint init is left.
 var notServed = map[string]string{
 	"mint init": "the server only runs once mint is set up",
-	"mint run":  "built in M7",
+	"mint run":  "runs start on the command line; no API operation starts one yet",
 	"board":     "not built, and in no milestone yet (R-BRD-01 to R-BRD-03)",
 }
 

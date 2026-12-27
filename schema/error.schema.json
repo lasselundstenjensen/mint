@@ -7,6 +7,6 @@
   "additionalProperties": false,
   "properties": {
     "error": {"type": "string", "minLength": 1},
-    "kind": {"enum": ["error", "rule", "not_found", "config", "usage", "not_built"]}
+    "kind": {"enum": ["error", "rule", "not_found", "config", "usage"]}
   }
 }
