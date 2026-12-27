@@ -213,7 +213,8 @@ func (s *Service) placeComments(ctx context.Context, p *core.PR, out *PR) error 
 
 // Sync fetches the remote's records, merges items changed in both clones
 // by taking the union of their records, and pushes (R-PR-07). Records that
-// differ on both sides are reported as a conflict, never overwritten.
+// differ on both sides are reported as a conflict, never overwritten; all
+// other items still sync.
 func (s *Service) Sync(ctx context.Context, remote string) (*SyncResult, error) {
 	sy, ok := s.store.(core.Syncer)
 	if !ok {

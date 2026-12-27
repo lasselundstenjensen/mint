@@ -306,18 +306,13 @@ func TestRecordsOfAll(t *testing.T) {
 	}
 }
 
-// TestLocksStayLocal: landing locks under refs/mint/lock/ never leave the
-// clone, by plain git push and fetch or by sync, while records do
-// (ADR 0006: landing moves the local target only).
-//
-//	clone                          remote
-//	refs/mint/pr/<id>    ──push──► refs/mint/pr/<id>
-//	refs/mint/lock/main  ──✗
-//	                     ◄──✗───── refs/mint/lock/main   (another clone's)
-func TestLocksStayLocal(t *testing.T) {
+// withRemote makes a repository with one PR record and an empty bare
+// remote "origin".
+func withRemote(t *testing.T) (s *Store, g, remote *git.Git, r core.Record) {
+	t.Helper()
 	ctx := context.Background()
-	s, g := newRepo(t)
-	remote := &git.Git{Dir: t.TempDir()}
+	s, g = newRepo(t)
+	remote = &git.Git{Dir: t.TempDir()}
 	for _, args := range [][]string{{"init", "-q", "--bare"}} {
 		if _, err := remote.Run(ctx, "", args...); err != nil {
 			t.Fatal(err)
@@ -329,10 +324,24 @@ func TestLocksStayLocal(t *testing.T) {
 	if _, err := s.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
-	r := opened(t)
+	r = opened(t)
 	if err := s.Append(ctx, core.KindPR, r.PR, r); err != nil {
 		t.Fatal(err)
 	}
+	return s, g, remote, r
+}
+
+// TestLocksStayLocal: landing locks under refs/mint/lock/ never leave the
+// clone, by plain git push and fetch or by sync, while records do
+// (ADR 0006: landing moves the local target only).
+//
+//	clone                          remote
+//	refs/mint/pr/<id>    ──push──► refs/mint/pr/<id>
+//	refs/mint/lock/main  ──✗
+//	                     ◄──✗───── refs/mint/lock/main   (another clone's)
+func TestLocksStayLocal(t *testing.T) {
+	ctx := context.Background()
+	s, g, remote, r := withRemote(t)
 	lock := func(repo *git.Git) {
 		t.Helper()
 		blob, err := repo.Run(ctx, "holder x\n", "hash-object", "-w", "--stdin")
@@ -375,5 +384,25 @@ func TestLocksStayLocal(t *testing.T) {
 	}
 	if got := refs(g); strings.Contains(got, "refs/mint/lock/") {
 		t.Fatalf("remote lock fetched:\n%s", got)
+	}
+}
+
+// TestSyncReportsRefusedPush: a remote that refuses every push is an error
+// after three tries, not a sync that looks fine.
+//
+//	push -> refused -> fetch, merge, push -> refused -> ... -> error
+func TestSyncReportsRefusedPush(t *testing.T) {
+	ctx := context.Background()
+	s, _, remote, _ := withRemote(t)
+	tries := filepath.Join(t.TempDir(), "tries")
+	hook := "#!/bin/sh\necho x >> '" + tries + "'\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(remote.Dir, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := s.Sync(ctx, "origin"); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("sync against a refusing remote: %+v, %v", res, err)
+	}
+	if got, _ := os.ReadFile(tries); strings.Count(string(got), "x") != 3 {
+		t.Fatalf("tried %d times, want 3", strings.Count(string(got), "x"))
 	}
 }

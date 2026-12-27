@@ -23,9 +23,10 @@ func syncPrefix(remote string) string { return "refs/mint-sync/" + remote + "/" 
 // appended to one item hold two commit chains; every record is its own
 // file with a unique name, so the merge is the union of both trees, in a
 // merge commit with both tips as parents. A record that exists on both
-// sides with different content cannot be merged: the item is left as it
-// is and reported as a conflict. A push rejected because the remote moved
-// meanwhile is retried.
+// sides with different content cannot be merged: that item is left as it
+// is on both sides and reported as a conflict, while the others still sync
+// (ADR 0009). A push rejected because the remote moved meanwhile is tried
+// three times in all.
 func (s *Store) Sync(ctx context.Context, remote string) (*core.SyncResult, error) {
 	if remote == "" || strings.ContainsAny(remote, " /:") {
 		return nil, fmt.Errorf("invalid remote name %q: give a remote from git remote", remote)
@@ -34,16 +35,20 @@ func (s *Store) Sync(ctx context.Context, remote string) (*core.SyncResult, erro
 	var err error
 	for attempt := 0; attempt < 3; attempt++ {
 		res, err = s.syncOnce(ctx, remote)
-		if err != nil || res.Pushed || len(res.Conflicts) > 0 {
+		if !errors.Is(err, errRejected) {
 			break
 		}
 	}
 	if err == nil && len(res.Conflicts) > 0 {
-		err = fmt.Errorf("%w: %s hold records that differ between this clone and %s; they were not merged: compare the records with git diff refs/mint/<kind>/<id> %s<kind>/<id>",
+		err = fmt.Errorf("%w: %s hold records that differ between this clone and %s; they were not synced: compare the records with git diff refs/mint/<kind>/<id> %s<kind>/<id>",
 			core.ErrConflict, strings.Join(res.Conflicts, ", "), remote, syncPrefix(remote))
 	}
 	return res, err
 }
+
+// errRejected marks a push the remote refused, for example because it moved
+// after the fetch.
+var errRejected = errors.New("the remote refused the push")
 
 func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, error) {
 	res := &core.SyncResult{Remote: remote}
@@ -96,14 +101,15 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 			res.Merged = append(res.Merged, item)
 		}
 	}
-	if len(res.Conflicts) > 0 {
-		return res, nil
-	}
 	// No "+": the remote only ever moves forward (R-CORE-04).
-	if _, err := s.git.Run(ctx, "", "push", "--quiet", "--porcelain", remote, "refs/mint/*:refs/mint/*", noLocks); err != nil {
+	push := []string{"push", "--quiet", "--porcelain", remote, "refs/mint/*:refs/mint/*", noLocks}
+	for _, item := range res.Conflicts {
+		push = append(push, "^refs/mint/"+item)
+	}
+	if _, err := s.git.Run(ctx, "", push...); err != nil {
 		var ge *git.GitError
 		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "rejected") || strings.Contains(ge.Stderr, "failed to push")) {
-			return res, nil // the remote moved meanwhile: the caller retries
+			return nil, fmt.Errorf("pushing mint records to %s failed: %w: %s", remote, errRejected, ge.Stderr)
 		}
 		return nil, fmt.Errorf("pushing mint records to %s failed: %w", remote, err)
 	}
