@@ -118,6 +118,11 @@ type Syncer interface {
 	// Sync fetches the remote's records, merges diverged items by taking
 	// the union of their records, and pushes the result.
 	Sync(ctx context.Context, remote string) (*SyncResult, error)
+	// SyncRemote names the remote to sync with unasked: origin, or the only
+	// one. It is empty when there is none, or several without an origin.
+	SyncRemote(ctx context.Context) (string, error)
+	// LastSync is when records were last pushed to a remote; zero if never.
+	LastSync(ctx context.Context) (time.Time, error)
 }
 
 // SyncResult reports what a sync did.
