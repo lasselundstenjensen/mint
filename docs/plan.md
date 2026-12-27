@@ -1,4 +1,4 @@
-# mint: implementation plan (draft v0.8)
+# mint: implementation plan (draft v0.9)
 
 Draft, 2026-12-14. Built on spec v0.8 (`docs/spec/`) and the merged Go
 skeleton. Each milestone ships with its code-check eval rules green in
@@ -6,8 +6,9 @@ mint's GitHub CI and the domain model diagram updated. Milestones marked
 **ADR** add architecture and need an ADR that the maintainer proposes and approves
 (R-ADR-15).
 
-Status (2026-12-15): M1 to M3 are built (PRs 7 to 9). v0.6 folds in what
-they taught; see "Changes in v0.6" at the end.
+Status (2026-12-27): M1 to M4 are built. M5 still lacks trace, verify and
+ADR numbering at landing; the sync front-end follows ADR 0009. M6 still
+lacks the last API routes.
 
 A milestone may land as several small PRs; it is done when all of them
 have merged and its eval rules are green. Once M11 is done, mint
@@ -119,7 +120,7 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 - **Decided (2026-12-22):** mint's own PRs are not reviewed in
   `mint review` yet; self-review waits until after M11 (cross-cutting
   answer 1).
-- **Closes:** R-ARCH-04/05/08, R-UI-03..06, R-CLI-09 · E-API-01..04,
+- **Closes:** R-ARCH-04/05/08, R-UI-03..06, R-CLI-09 · E-API-02..04,
   E-UI-01..03.
 - **Review threads:** M3 anchors line comments and marks them outdated,
   but has no replies or resolving. Add reply and resolve records (new
@@ -195,6 +196,11 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 
 ### v2. Full UI
 - Issues, board and traceability views on the M6 API. R-UI-01/02.
+- **Local board:** the configured columns, the records of moves between
+  them, their API and the page, built together (R-BRD-01..03, E-BRD-01).
+  E-API-01 gets its tag then, since it asks for the board. The GitHub
+  Projects board of M11 (R-BRD-04) maps this one, so if M11 comes first,
+  that part of it waits for v2.
 
 ## Stack rule
 
@@ -221,6 +227,12 @@ Answered by the maintainer, 2026-12-14.
    command except `mint init` ("run mint init"). Keep that and reword
    R-MODE-02, or run on defaults? (`docs/spec/TODO.md`)
 2. **Default labels.** Keep only `factory` by default (M2), or ship more?
+
+## Changes in v0.9
+
+- The local board (R-BRD-01..03) was in no milestone; it is now part of
+  v2, so E-API-01 closes there instead of in M6.
+- Status brought up to date, with what M5 and M6 still lack.
 
 ## Changes in v0.8
 

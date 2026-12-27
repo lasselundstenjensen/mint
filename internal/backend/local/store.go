@@ -352,6 +352,32 @@ func (s *Store) Resolve(ctx context.Context, rev string) (string, error) {
 	return out, nil
 }
 
+// Message implements core.Repo.
+func (s *Store) Message(ctx context.Context, commit string) (string, error) {
+	return s.git.Run(ctx, "", "show", "--no-patch", "--format=%B", commit)
+}
+
+// Log implements core.Repo.
+func (s *Store) Log(ctx context.Context, from, to string) ([]core.Commit, error) {
+	commits := to
+	if from != "" {
+		commits = from + ".." + to
+	}
+	out, err := s.git.RunRaw(ctx, nil, "", "log", "-z", "--reverse", "--topo-order", "--format=%H%n%ce%n%B", commits)
+	if err != nil {
+		return nil, err
+	}
+	var log []core.Commit
+	for _, entry := range strings.Split(strings.TrimRight(out, "\x00"), "\x00") {
+		if entry == "" {
+			continue
+		}
+		f := strings.SplitN(entry, "\n", 3)
+		log = append(log, core.Commit{SHA: f[0], Committer: f[1], Message: strings.TrimRight(f[2], "\n")})
+	}
+	return log, nil
+}
+
 // MergeBase implements core.Repo.
 func (s *Store) MergeBase(ctx context.Context, a, b string) (string, error) {
 	out, err := s.git.Run(ctx, "", "merge-base", a, b)
