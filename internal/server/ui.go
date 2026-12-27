@@ -22,7 +22,10 @@ import (
 //go:embed ui
 var uiFiles embed.FS
 
-var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.ShortID}).ParseFS(uiFiles, "ui/*.html"))
+var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.ShortID, "open": isOpen}).ParseFS(uiFiles, "ui/*.html"))
+
+// isOpen reports whether the PR still takes reviews.
+func isOpen(pr *api.PR) bool { return pr.State != "closed" && pr.State != "merged" }
 
 // uiRoutes are the review UI's pages and files by ServeMux pattern. Pages
 // call the service API in-process, like the JSON routes (ADR 0008).
@@ -34,6 +37,12 @@ func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 		"GET /style.css": func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, uiFiles, "ui/style.css")
 		},
+		// HTMX 2.0.11, 0BSD: dist/htmx.min.js of the npm package htmx.org,
+		// unchanged (ADR 0008).
+		"GET /htmx.js": func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, uiFiles, "ui/htmx-2.0.11.min.js")
+		},
+		"GET /prs/{id}/comment":  commentBox,
 		"POST /prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) { submitReview(svc, w, r) },
 	}
 }
@@ -100,20 +109,69 @@ func prPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 
 // reviewForm is what was typed in the review form, and why mint refused it.
 type reviewForm struct {
+	Revision             int // the one reviewed
 	Verdict, Body, Error string
+	Comments             []api.CommentInput
+}
+
+// readReviewForm reads the form. Each comment box sends a path, a line and
+// a comment; boxes left empty are dropped.
+func readReviewForm(r *http.Request) (reviewForm, error) {
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		return reviewForm{}, fmt.Errorf("%w: the form names no revision", errBadRequest)
+	}
+	f := reviewForm{Revision: revision, Verdict: r.PostFormValue("verdict"), Body: formText(r.PostFormValue("body"))}
+	paths, lines, comments := r.PostForm["path"], r.PostForm["line"], r.PostForm["comment"]
+	if len(paths) != len(comments) || len(lines) != len(comments) {
+		return reviewForm{}, fmt.Errorf("%w: %d comments, %d paths and %d lines", errBadRequest, len(comments), len(paths), len(lines))
+	}
+	for i, comment := range comments {
+		if strings.TrimSpace(comment) == "" {
+			continue
+		}
+		line, err := strconv.Atoi(lines[i])
+		if err != nil {
+			return reviewForm{}, fmt.Errorf("%w: line must be a number, not %q", errBadRequest, lines[i])
+		}
+		f.Comments = append(f.Comments, api.CommentInput{Path: paths[i], StartLine: line, Body: formText(comment)})
+	}
+	return f, nil
+}
+
+// formText undoes the line endings browsers send.
+func formText(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
+// commentsToText moves the line comments into the text, for when the lines
+// they were written on may have moved.
+func (f *reviewForm) commentsToText() {
+	for _, c := range f.Comments {
+		f.Body = strings.TrimSpace(fmt.Sprintf("%s\n\n%s line %d in revision %d: %s", f.Body, c.Path, c.StartLine, f.Revision, c.Body))
+	}
+	f.Comments = nil
+}
+
+// commentBox is the box HTMX puts under the diff line that was clicked.
+func commentBox(w http.ResponseWriter, r *http.Request) {
+	line, err := intParam(r, "line")
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	render(w, r, "commentrow", api.CommentInput{Path: r.URL.Query().Get("path"), StartLine: line})
 }
 
 // submitReview records the review form of the PR's page and goes back to
 // the page. A review mint refuses shows the page again with the reason
 // and what was typed.
 func submitReview(svc *api.Service, w http.ResponseWriter, r *http.Request) {
-	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	form, err := readReviewForm(r)
 	if err != nil {
-		pageError(w, r, fmt.Errorf("%w: the form names no revision", errBadRequest))
+		pageError(w, r, err)
 		return
 	}
-	form := reviewForm{Verdict: r.PostFormValue("verdict"), Body: strings.ReplaceAll(r.PostFormValue("body"), "\r\n", "\n")}
-	pr, err := svc.SubmitReview(r.Context(), api.ReviewInput{PR: r.PathValue("id"), Revision: revision, Verdict: form.Verdict, Body: form.Body})
+	pr, err := svc.SubmitReview(r.Context(), api.ReviewInput{PR: r.PathValue("id"), Revision: form.Revision,
+		Verdict: form.Verdict, Body: form.Body, Comments: form.Comments})
 	switch {
 	case errors.Is(err, api.ErrRule):
 		form.Error = err.Error()
@@ -131,6 +189,9 @@ func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int
 	if err != nil {
 		pageError(w, r, err)
 		return
+	}
+	if form.Revision != pr.Revision {
+		form.commentsToText()
 	}
 	var questions []api.Review
 	for _, review := range pr.Reviews {
@@ -169,7 +230,9 @@ func diffPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 		pageError(w, r, err)
 		return
 	}
-	render(w, r, "diff.html", map[string]any{"PR": pr, "Diff": diff})
+	// Comments can be anchored to the lines of this diff only (R-REV-02).
+	reviewable := isOpen(pr) && diff.FromRevision == 0 && diff.ToRevision == pr.Revision
+	render(w, r, "diff.html", map[string]any{"PR": pr, "Diff": diff, "Reviewable": reviewable, "Form": reviewForm{}})
 }
 
 // render writes a page with status 200.

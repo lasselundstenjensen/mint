@@ -20,7 +20,11 @@
 <button>Show</button>
 </form>
 <main>
-{{- range .Diff.Files}}
+{{- if .Reviewable}}
+<form class="review" method="post" action="/prs/{{.PR.ID}}/reviews">
+<p class="muted">Click a line's number to comment on it. Comments are sent with your verdict at the end of the page.</p>
+{{- end}}
+{{- range $file := .Diff.Files}}
 <section class="file">
 <h2>{{if .OldPath}}{{.OldPath}} to {{end}}{{.Path}}</h2>
 <p class="muted">{{.Status}}{{if lt .Additions 0}}, binary{{else}}, {{.Additions}} added, {{.Deletions}} removed{{end}}</p>
@@ -30,7 +34,7 @@
 {{- range .Hunks}}
 <tbody>
 {{- range .Lines}}
-<tr class="{{.Kind}}"><td class="number">{{if .OldLine}}{{.OldLine}}{{end}}</td><td class="number">{{if .NewLine}}{{.NewLine}}{{end}}</td><td class="mark">{{if eq .Kind "added"}}+{{else if eq .Kind "removed"}}-{{end}}</td><td class="line">{{.Text}}{{if .NoNewline}} <span class="muted">(no newline at the end)</span>{{end}}</td></tr>
+<tr class="{{.Kind}}"><td class="number">{{if .OldLine}}{{.OldLine}}{{end}}</td><td class="number">{{if and $.Reviewable .NewLine}}<button type="button" aria-label="Comment on line {{.NewLine}}" hx-get="/prs/{{$.PR.ID}}/comment?path={{urlquery $file.Path}}&amp;line={{.NewLine}}" hx-target="closest tr" hx-swap="afterend">{{.NewLine}}</button>{{else if .NewLine}}{{.NewLine}}{{end}}</td><td class="mark">{{if eq .Kind "added"}}+{{else if eq .Kind "removed"}}-{{end}}</td><td class="line">{{.Text}}{{if .NoNewline}} <span class="muted">(no newline at the end)</span>{{end}}</td></tr>
 {{- end}}
 </tbody>
 {{- end}}
@@ -40,6 +44,10 @@
 </section>
 {{- else}}
 <p class="empty">No changes.</p>
+{{- end}}
+{{- if .Reviewable}}
+{{template "verdict" .}}
+</form>
 {{- end}}
 </main>
 </body>

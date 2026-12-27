@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.}} · mint</title>
 <link rel="stylesheet" href="/style.css">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+<script src="/htmx.js" defer></script>
 </head>{{end}}
 
 {{define "actor"}}{{.Name}}{{if eq .Kind "agent"}} (agent){{end}}{{end}}
@@ -12,3 +14,33 @@
 {{define "time"}}<time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Local.Format "2 Jan 2006 15:04"}}</time>{{end}}
 
 {{define "facts"}}<code>{{short .ID}}</code> by {{template "actor" .Author}}, <code>{{.SourceBranch}}</code> into <code>{{.TargetBranch}}</code>, revision {{.Revision}}, updated {{template "time" .Updated}}{{end}}
+
+{{define "verdict"}}<section>
+<h2>Your review of revision {{.PR.Revision}}</h2>
+{{- with .Form.Error}}
+<p class="refused" role="alert">{{.}}</p>
+{{- end}}
+<input type="hidden" name="revision" value="{{.PR.Revision}}">
+<label for="body">What do you think?</label>
+<textarea id="body" name="body" rows="5">
+{{.Form.Body}}</textarea>
+{{- range .Form.Comments}}
+{{template "comment" .}}
+{{- end}}
+<fieldset>
+<legend>Verdict</legend>
+<label><input type="radio" name="verdict" value="comment"{{if eq .Form.Verdict "comment"}} checked{{end}} required> Comment only</label>
+<label><input type="radio" name="verdict" value="approve"{{if eq .Form.Verdict "approve"}} checked{{end}}> Approve</label>
+<label><input type="radio" name="verdict" value="request-changes"{{if eq .Form.Verdict "request-changes"}} checked{{end}}> Request changes</label>
+</fieldset>
+<button>Submit review</button>
+</section>{{end}}
+
+{{define "comment"}}<div class="comment">
+<input type="hidden" name="path" value="{{.Path}}"><input type="hidden" name="line" value="{{.StartLine}}">
+<label><code>{{.Path}}</code> line {{.StartLine}} <span class="muted">(leave empty to drop the comment)</span>
+<textarea name="comment" rows="3">
+{{.Body}}</textarea></label>
+</div>{{end}}
+
+{{define "commentrow"}}<tr class="box"><td colspan="4">{{template "comment" .}}</td></tr>{{end}}
