@@ -7,6 +7,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/core"
 	"github.com/lasselundstenjensen/mint/internal/git"
@@ -18,6 +19,11 @@ var _ core.Syncer = (*Store)(nil)
 // branches: refs/mint-sync/<remote>/<kind>/<id>. It is outside refs/mint/,
 // so it is never pushed.
 func syncPrefix(remote string) string { return "refs/mint-sync/" + remote + "/" }
+
+// noPrompt makes git and ssh fail where they would ask for a password: they
+// get "false" as the program to ask with (ADR 0009). Stored credentials and
+// ssh agents still work.
+var noPrompt = []string{"GIT_ASKPASS=false", "SSH_ASKPASS=false", "SSH_ASKPASS_REQUIRE=force", "GCM_INTERACTIVE=never"}
 
 // Sync implements core.Syncer (R-PR-07, ADR 0002). Two clones that both
 // appended to one item hold two commit chains; every record is its own
@@ -55,7 +61,7 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 	prefix := syncPrefix(remote)
 	// --refmap= stops git from also updating refs/mint/* through the
 	// configured refspec, which fails for diverged items.
-	if _, err := s.git.Run(ctx, "", "fetch", "--quiet", "--no-tags", "--prune", "--refmap=", remote, "+refs/mint/*:"+prefix+"*", noLocks); err != nil {
+	if _, err := s.git.RunEnv(ctx, noPrompt, "", "fetch", "--quiet", "--no-tags", "--prune", "--refmap=", remote, "+refs/mint/*:"+prefix+"*", noLocks); err != nil {
 		return nil, fmt.Errorf("fetching mint records from %s failed: %w: check the remote with git remote -v", remote, err)
 	}
 	out, err := s.git.Run(ctx, "", "for-each-ref", "--format=%(refname) %(objectname)", prefix)
@@ -101,12 +107,20 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 			res.Merged = append(res.Merged, item)
 		}
 	}
+	shared, err := s.git.Run(ctx, "", "for-each-ref", "--exclude=refs/mint/lock/", "--format=%(refname)", "refs/mint/")
+	if err != nil {
+		return nil, err
+	}
+	if len(strings.Fields(shared)) == len(res.Conflicts) {
+		// Nothing to push, which git push calls a failure.
+		return res, s.saveLastSync(ctx, time.Now())
+	}
 	// No "+": the remote only ever moves forward (R-CORE-04).
 	push := []string{"push", "--quiet", "--porcelain", remote, "refs/mint/*:refs/mint/*", noLocks}
 	for _, item := range res.Conflicts {
 		push = append(push, "^refs/mint/"+item)
 	}
-	if _, err := s.git.Run(ctx, "", push...); err != nil {
+	if _, err := s.git.RunEnv(ctx, noPrompt, "", push...); err != nil {
 		var ge *git.GitError
 		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "rejected") || strings.Contains(ge.Stderr, "failed to push")) {
 			return nil, fmt.Errorf("pushing mint records to %s failed: %w: %s", remote, errRejected, ge.Stderr)
@@ -114,7 +128,7 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 		return nil, fmt.Errorf("pushing mint records to %s failed: %w", remote, err)
 	}
 	res.Pushed = true
-	return res, nil
+	return res, s.saveLastSync(ctx, time.Now())
 }
 
 func (s *Store) isAncestor(ctx context.Context, a, b string) bool {
