@@ -3,10 +3,13 @@ package server
 import (
 	"bytes"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/rs/zerolog"
 
@@ -25,11 +28,13 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.S
 // call the service API in-process, like the JSON routes (ADR 0008).
 func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /{$}":      func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
-		"GET /prs/{id}": func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
+		"GET /{$}":           func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
+		"GET /prs/{id}":      func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
+		"GET /prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
 		"GET /style.css": func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, uiFiles, "ui/style.css")
 		},
+		"POST /prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) { submitReview(svc, w, r) },
 	}
 }
 
@@ -90,6 +95,38 @@ func prListPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 // prPage shows one PR: its description, its reviews, and first the
 // escalations that still wait for a human's answer (R-UI-06).
 func prPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	showPR(svc, w, r, http.StatusOK, reviewForm{})
+}
+
+// reviewForm is what was typed in the review form, and why mint refused it.
+type reviewForm struct {
+	Verdict, Body, Error string
+}
+
+// submitReview records the review form of the PR's page and goes back to
+// the page. A review mint refuses shows the page again with the reason
+// and what was typed.
+func submitReview(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		pageError(w, r, fmt.Errorf("%w: the form names no revision", errBadRequest))
+		return
+	}
+	form := reviewForm{Verdict: r.PostFormValue("verdict"), Body: strings.ReplaceAll(r.PostFormValue("body"), "\r\n", "\n")}
+	pr, err := svc.SubmitReview(r.Context(), api.ReviewInput{PR: r.PathValue("id"), Revision: revision, Verdict: form.Verdict, Body: form.Body})
+	switch {
+	case errors.Is(err, api.ErrRule):
+		form.Error = err.Error()
+		showPR(svc, w, r, statusOf(err), form)
+	case err != nil:
+		pageError(w, r, err)
+	default:
+		http.Redirect(w, r, "/prs/"+pr.ID, http.StatusSeeOther)
+	}
+}
+
+// showPR writes the PR's page with the review form filled in.
+func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int, form reviewForm) {
 	pr, err := svc.GetPR(r.Context(), r.PathValue("id"))
 	if err != nil {
 		pageError(w, r, err)
@@ -101,12 +138,48 @@ func prPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 			questions = append(questions, review)
 		}
 	}
-	render(w, r, "pr.html", map[string]any{"PR": pr, "Questions": questions})
+	renderStatus(w, r, status, "pr.html", map[string]any{"PR": pr, "Questions": questions, "Form": form})
 }
 
-// render writes a page. It renders to a buffer first, so a template that
-// fails gives an error instead of half a page.
+// diffPage shows what revision ?to= (by default the current one) changes
+// since its merge base, or since revision ?from= (R-UI-06).
+func diffPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	from, err := intParam(r, "from")
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	to, err := intParam(r, "to")
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	pr, err := svc.GetPR(r.Context(), r.PathValue("id"))
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	var diff *api.Diff
+	if from == 0 {
+		diff, err = svc.Diff(r.Context(), pr.ID, to)
+	} else {
+		diff, err = svc.Interdiff(r.Context(), pr.ID, from, to)
+	}
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	render(w, r, "diff.html", map[string]any{"PR": pr, "Diff": diff})
+}
+
+// render writes a page with status 200.
 func render(w http.ResponseWriter, r *http.Request, name string, data any) {
+	renderStatus(w, r, http.StatusOK, name, data)
+}
+
+// renderStatus writes a page. It renders to a buffer first, so a template
+// that fails gives an error instead of half a page.
+func renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var buf bytes.Buffer
 	if err := pages.ExecuteTemplate(&buf, name, data); err != nil {
 		pageError(w, r, err)
@@ -114,6 +187,7 @@ func render(w http.ResponseWriter, r *http.Request, name string, data any) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+	w.WriteHeader(status)
 	buf.WriteTo(w)
 }
 

@@ -337,6 +337,7 @@ components:
       additionalProperties: false
       properties:
         verdict: {enum: [approve, request-changes, comment, escalate]}
+        revision: {type: integer, description: "The revision reviewed; the review is refused when it is no longer the current one. Default: the current one."}
         body: {type: string, description: "Not allowed on an escalate review."}
         comments:
           description: Not allowed on an escalate review.
