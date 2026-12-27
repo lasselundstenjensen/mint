@@ -1,10 +1,12 @@
 {{template "head" .PR.Title}}
-<body>
 <nav aria-label="Back"><a href="/">All pull requests</a> <a href="/prs/{{.PR.ID}}">Description and reviews</a></nav>
+<live-part hx-get="/prs/{{.PR.ID}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="header.pr">
 <header class="pr">
 <h1>{{.PR.Title}}</h1>
 <span class="state {{.PR.State}}">{{.PR.State}}</span>
+<p>{{template "facts" .PR}}</p>
 </header>
+</live-part>
 <form class="range">
 <label>Changes from <select name="from">
 <option value="0">the merge base</option>

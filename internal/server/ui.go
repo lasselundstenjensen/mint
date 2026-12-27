@@ -34,17 +34,20 @@ func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 		"GET /{$}":           func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
 		"GET /prs/{id}":      func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
 		"GET /prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
-		"GET /style.css": func(w http.ResponseWriter, r *http.Request) {
-			http.ServeFileFS(w, r, uiFiles, "ui/style.css")
-		},
-		// HTMX 2.0.11, 0BSD: dist/htmx.min.js of the npm package htmx.org,
-		// unchanged (ADR 0008).
-		"GET /htmx.js": func(w http.ResponseWriter, r *http.Request) {
-			http.ServeFileFS(w, r, uiFiles, "ui/htmx-2.0.11.min.js")
-		},
+		"GET /style.css":     uiFile("style.css"),
+		"GET /live.js":       uiFile("live.js"),
+		// Unchanged from npm, both 0BSD (ADR 0008): dist/htmx.min.js of
+		// htmx.org and dist/sse.min.js of htmx-ext-sse.
+		"GET /htmx.js":           uiFile("htmx-2.0.11.min.js"),
+		"GET /htmx-sse.js":       uiFile("htmx-ext-sse-2.2.4.min.js"),
 		"GET /prs/{id}/comment":  commentBox,
 		"POST /prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) { submitReview(svc, w, r) },
 	}
+}
+
+// uiFile serves one embedded file.
+func uiFile(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, uiFiles, "ui/"+name) }
 }
 
 // filter is one tab of the PR list (R-UI-05).

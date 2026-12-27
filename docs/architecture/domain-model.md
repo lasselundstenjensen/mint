@@ -319,7 +319,7 @@ appended) through the logger in the request context.
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits, also given per file line by line with old and new line numbers |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
-| `Service.Changes`, HTTP `GET /api/v1/events` | none | one `pr.changed` or `issue.changed` event per item created or changed since the last look, by any process; over HTTP a server-sent event stream that looks once a second (R-ARCH-08, ADR 0008) |
+| `Service.Changes`, HTTP `GET /api/v1/events` | none | one `pr.changed` or `issue.changed` event per item created or changed since the last look, by any process; over HTTP a server-sent event stream that looks once a second; the review UI's pages refresh from it while visible, except what is being written (R-ARCH-08, ADR 0008) |
 | Page `GET /` (review UI, `?show=`) | none | `ListPRs` as HTML in three filters: `needs-review` (default, `needs_human_review`), `others` (the rest that are open) and `closed` (closed or merged); every PR is in exactly one (R-UI-05) |
 | Page `GET /prs/{id}/diff` (review UI, `?from=&to=`) | none | `Diff` of revision `to` (default: the current one), or `Interdiff` from revision `from`, as HTML with old and new line numbers (R-UI-06, in part) |
 | Page `GET /prs/{id}` (review UI) | none | `GetPR` as HTML: description, reviews with verdicts and line comments, and first the question and assessment of each escalation still open (R-UI-06, in part) |
