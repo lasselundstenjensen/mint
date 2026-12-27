@@ -237,8 +237,190 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues:
+    get:
+      summary: List issues, oldest first.
+      parameters:
+        - {name: state, in: query, description: Only issues in this state., schema: {enum: [open, closed]}}
+        - {name: label, in: query, description: Only issues with this label., schema: {type: string}}
+      responses:
+        "200":
+          description: The issues.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/IssueSummary"}
+    post:
+      summary: Add an issue, without labels (R-ISS-01).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AddIssueInput"}
+      responses:
+        "200":
+          description: The new issue.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}:
+    get:
+      summary: One issue, by full ID or a unique prefix or suffix.
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      responses:
+        "200":
+          description: The issue.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/edit:
+    post:
+      summary: Replace the title and body.
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EditInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/state:
+    post:
+      summary: Close or reopen an issue.
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IssueStateInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/labels:
+    post:
+      summary: Add or remove a label (R-ISS-05).
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LabelInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/assignees:
+    post:
+      summary: Add or remove an assignee.
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AssigneeInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/comments:
+    post:
+      summary: Comment on an issue.
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IssueCommentInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/issues/{id}/links:
+    post:
+      summary: Link an issue to a PR (R-ISS-03).
+      parameters:
+        - {$ref: "#/components/parameters/issue"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LinkInput"}
+      responses:
+        "200":
+          description: The issue after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Issue"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/labels:
+    get:
+      summary: The labels issues can have, from .mint/labels.yaml.
+      responses:
+        "200":
+          description: The labels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/LabelOption"}
+  /api/v1/status:
+    get:
+      summary: How many issues and PRs there are, and what the factory works on (R-CLI-08).
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Status"}
 components:
   parameters:
+    issue:
+      name: id
+      in: path
+      required: true
+      description: The issue's full ID or a unique prefix or suffix.
+      schema: {type: string}
     id:
       name: id
       in: path
@@ -585,3 +767,126 @@ components:
         start_line: {type: integer, minimum: 1}
         end_line: {type: integer}
         body: {type: string}
+    IssueSummary:
+      type: object
+      required: [id, title, state, author, labels, assignees, links, created, updated]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        title: {type: string}
+        state: {enum: [open, closed]}
+        author: {$ref: "#/components/schemas/Actor"}
+        labels: {$ref: "#/components/schemas/Strings"}
+        assignees: {$ref: "#/components/schemas/Strings", description: Emails.}
+        links: {$ref: "#/components/schemas/Strings", description: IDs of linked PRs.}
+        created: {$ref: "#/components/schemas/Time"}
+        updated: {$ref: "#/components/schemas/Time"}
+    Issue:
+      type: object
+      required: [id, title, state, author, labels, assignees, links, created, updated, body, comments, timeline]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        title: {type: string}
+        state: {enum: [open, closed]}
+        author: {$ref: "#/components/schemas/Actor"}
+        labels: {$ref: "#/components/schemas/Strings"}
+        assignees: {$ref: "#/components/schemas/Strings", description: Emails.}
+        links: {$ref: "#/components/schemas/Strings", description: IDs of linked PRs.}
+        created: {$ref: "#/components/schemas/Time"}
+        updated: {$ref: "#/components/schemas/Time"}
+        body: {type: string}
+        comments: {type: array, items: {$ref: "#/components/schemas/Reply"}}
+        timeline: {type: array, items: {$ref: "#/components/schemas/TimelineEvent"}}
+    LabelOption:
+      type: object
+      required: [name, description, built_in]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        description: {type: string}
+        built_in: {type: boolean, description: "mint needs it; it cannot be removed."}
+    Status:
+      type: object
+      required: [issues, prs, factory]
+      additionalProperties: false
+      properties:
+        issues: {$ref: "#/components/schemas/IssueCounts"}
+        prs: {$ref: "#/components/schemas/PRCounts"}
+        factory: {$ref: "#/components/schemas/Factory"}
+    IssueCounts:
+      type: object
+      required: [open, in_progress, done]
+      additionalProperties: false
+      properties:
+        open: {type: integer}
+        in_progress: {type: integer, description: "Open, with a linked PR that is still open."}
+        done: {type: integer}
+    PRCounts:
+      type: object
+      required: [open, awaiting_human_review, merged]
+      additionalProperties: false
+      properties:
+        open: {type: integer}
+        awaiting_human_review: {type: integer}
+        merged: {type: integer}
+    Factory:
+      type: object
+      required: [running, issues]
+      additionalProperties: false
+      properties:
+        running: {type: boolean}
+        issues: {$ref: "#/components/schemas/Strings"}
+    AddIssueInput:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: {type: string}
+        body: {type: string}
+        agent: {type: string, description: "Set when an agent does it."}
+    EditInput:
+      type: object
+      required: [title, body]
+      additionalProperties: false
+      properties:
+        title: {type: string}
+        body: {type: string}
+        agent: {type: string, description: "Set when an agent does it."}
+    IssueStateInput:
+      type: object
+      required: [state]
+      additionalProperties: false
+      properties:
+        state: {enum: [open, closed]}
+        agent: {type: string, description: "Set when an agent does it."}
+    LabelInput:
+      type: object
+      required: [label]
+      additionalProperties: false
+      properties:
+        label: {type: string}
+        remove: {type: boolean, description: "Remove it instead of adding it."}
+        agent: {type: string, description: "Set when an agent does it."}
+    AssigneeInput:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: {type: string}
+        remove: {type: boolean, description: "Remove it instead of adding it."}
+        agent: {type: string, description: "Set when an agent does it."}
+    IssueCommentInput:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: {type: string}
+        agent: {type: string, description: "Set when an agent does it."}
+    LinkInput:
+      type: object
+      required: [pr]
+      additionalProperties: false
+      properties:
+        pr: {type: string, description: "The PR's full ID or a unique prefix or suffix."}
+        agent: {type: string, description: "Set when an agent does it."}

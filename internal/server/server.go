@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,12 +44,19 @@ func Handler(svc *api.Service, token, host string) http.Handler {
 // routes are the API's operations by ServeMux pattern; each one is in
 // openapi.yaml (E-API-02).
 func routes(svc *api.Service) map[string]http.HandlerFunc {
+	all := issueRoutes(svc)
+	maps.Copy(all, prRoutes(svc))
+	all["GET /api/v1/openapi.yaml"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml")
+		w.Write(openAPI)
+	}
+	all["GET /api/v1/events"] = func(w http.ResponseWriter, r *http.Request) { streamEvents(svc, w, r) }
+	return all
+}
+
+// prRoutes are the API's operations on PRs, by ServeMux pattern.
+func prRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /api/v1/openapi.yaml": func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/yaml")
-			w.Write(openAPI)
-		},
-		"GET /api/v1/events": func(w http.ResponseWriter, r *http.Request) { streamEvents(svc, w, r) },
 		"GET /api/v1/prs": func(w http.ResponseWriter, r *http.Request) {
 			out, err := svc.ListPRs(r.Context(), r.URL.Query().Get("state"))
 			reply(w, r, out, err)
