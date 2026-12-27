@@ -352,6 +352,11 @@ func (s *Store) Resolve(ctx context.Context, rev string) (string, error) {
 	return out, nil
 }
 
+// Message implements core.Repo.
+func (s *Store) Message(ctx context.Context, commit string) (string, error) {
+	return s.git.Run(ctx, "", "show", "--no-patch", "--format=%B", commit)
+}
+
 // MergeBase implements core.Repo.
 func (s *Store) MergeBase(ctx context.Context, a, b string) (string, error) {
 	out, err := s.git.Run(ctx, "", "merge-base", a, b)
