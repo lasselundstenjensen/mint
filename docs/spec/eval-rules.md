@@ -192,7 +192,7 @@ Agents are replaced by scripted fakes here; agent quality is §3 to §8.
 |----|------|-----|---------|
 | E-FAC-01 | `mint run` with no IDs selects exactly the open `factory`-labelled fixture issues; with IDs, exactly those issues; unknown or closed IDs are rejected before any work starts. | R-FAC-01 | all |
 | E-FAC-02 | A run takes each selected issue through author, review, fix and landing; an escalated PR waits for a human while the run finishes the other issues. | R-FAC-02 | all |
-| E-FAC-03 | A run killed at each step and started again finishes the work, with no second PR for any issue. | R-FAC-03 | all |
+| E-FAC-03 | A run killed at each step and started again finishes the work, with no second PR for any issue. A second run started meanwhile in the same clone is refused, and `mint status` names the issue being worked on. | R-FAC-03 | all |
 
 ### 1.7 Review UI (v1)
 

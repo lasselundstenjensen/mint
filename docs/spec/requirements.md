@@ -380,7 +380,7 @@ detailed is in the UI (§15).
 |----|-------------|------|
 | R-FAC-01 | `mint run` with no IDs selects every open issue labelled `factory`, and nothing else. `mint run <id>...` selects exactly the named issues, whatever their labels. Unknown or closed IDs are rejected before any work starts. | yes |
 | R-FAC-02 | For each selected issue, the factory drives the issue through the agents (§14): author opens a PR, reviewer reviews, fixer addresses findings, mint lands approved PRs through the merge queue (§9). Escalated PRs wait for a human in the review UI; the run moves on to other issues. | yes |
-| R-FAC-03 | A run is resumable: running again picks up where a previous run stopped, and never opens a second PR for an issue that already has an open one. | yes |
+| R-FAC-03 | A run is resumable: running again picks up where a previous run stopped, and never opens a second PR for an issue that already has an open one. Only one run at a time works in a clone. | yes |
 
 ## 18. Non-functional
 

@@ -292,7 +292,15 @@ func printStatus(w io.Writer, st *api.Status) {
 		fmt.Fprintln(w, "Factory: idle")
 		return
 	}
-	fmt.Fprintf(w, "Factory: working on %s\n", strings.Join(st.Factory.Issues, ", "))
+	if len(st.Factory.Issues) == 0 {
+		fmt.Fprintln(w, "Factory: running")
+		return
+	}
+	var short []string
+	for _, id := range st.Factory.Issues {
+		short = append(short, api.ShortID(id))
+	}
+	fmt.Fprintf(w, "Factory: working on %s\n", strings.Join(short, ", "))
 }
 
 func printInit(w io.Writer, res *api.InitResult) {
