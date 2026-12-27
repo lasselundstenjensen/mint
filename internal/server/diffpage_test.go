@@ -25,6 +25,7 @@ var diffRow = regexp.MustCompile(`(?s)<tr class="(\w+)">(.*?)</tr>`)
 //	?to=9                             404
 func TestDiffPage(t *testing.T) {
 	eval.Rule(t, "E-UI-02")
+	t.Parallel()
 	h, id := reviewedPR(t)
 	path := "/prs/" + id + "/diff"
 	for _, c := range []struct{ query, want string }{

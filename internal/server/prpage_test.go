@@ -93,6 +93,7 @@ func text(page string) string {
 //	             Bob request-changes, with a.txt line 2
 func TestPRPage(t *testing.T) {
 	eval.Rule(t, "E-UI-02")
+	t.Parallel()
 	h, id := reviewedPR(t)
 	rec := get(t, h, "/prs/"+id, host, token)
 	if rec.Code != http.StatusOK {
@@ -135,6 +136,7 @@ func TestPRPage(t *testing.T) {
 //	before  "Needs an answer" + question, review "escalate"
 //	after                                 review "escalate"
 func TestResolvedEscalation(t *testing.T) {
+	t.Parallel()
 	h, id := reviewedPR(t)
 	const heading = "Needs an answer"
 	if page := get(t, h, "/prs/"+id, host, token).Body.String(); !strings.Contains(page, heading) {

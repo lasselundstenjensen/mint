@@ -17,6 +17,7 @@ import (
 //	/prs/<id>      everything but the form  review form, reply boxes
 //	.../diff       title, state, revision   diff, comment boxes, review form
 func TestLivePages(t *testing.T) {
+	t.Parallel()
 	h, id := reviewedPR(t)
 	for _, c := range []struct{ path, source, live string }{
 		{"/?show=others", "/?show=others", "Other open"},

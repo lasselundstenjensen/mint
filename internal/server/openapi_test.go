@@ -42,6 +42,7 @@ func spec(t *testing.T) map[string]any {
 //	server.go routes()            openapi.yaml paths
 //	"GET /api/v1/prs/{id}"   <=>  /api/v1/prs/{id}: get
 func TestOpenAPIDocument(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-API-02")
 	doc := spec(t)
 	if v, _ := doc["openapi"].(string); !strings.HasPrefix(v, "3.2.") {
