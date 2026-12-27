@@ -18,6 +18,7 @@ type Server struct {
 	http     *http.Server
 	listener net.Listener
 	token    string
+	sync     *syncer
 }
 
 // Listen takes a free port on localhost only (R-UI-04) and makes the
@@ -30,23 +31,36 @@ func Listen(svc *api.Service) (*Server, error) {
 	}
 	// Two rand.Text values: over 256 random bits.
 	token := rand.Text() + rand.Text()
+	sync := newSyncer(svc)
+	handler := guard(sync.afterChanges(handlers(svc)), token, l.Addr().String())
 	return &Server{
-		http:     &http.Server{Handler: Handler(svc, token, l.Addr().String()), ReadHeaderTimeout: 10 * time.Second},
+		http:     &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second},
 		listener: l,
 		token:    token,
+		sync:     sync,
 	}, nil
 }
 
 // URL is the address that signs a browser in and shows the review UI.
 func (s *Server) URL() string { return "http://" + s.listener.Addr().String() + "/?token=" + s.token }
 
-// Serve answers requests until ctx ends, then lets the running ones
-// finish for up to five seconds.
+// Serve answers requests and syncs records in the background until ctx
+// ends, then lets the running requests finish for up to five seconds.
 func (s *Server) Serve(ctx context.Context) error {
 	// Requests keep ctx's logger but not its end; event streams, which
 	// never finish by themselves, watch stopping.
 	base := context.WithValue(context.WithoutCancel(ctx), stopping{}, ctx.Done())
 	s.http.BaseContext = func(net.Listener) context.Context { return base }
+	syncing, stopSync := context.WithCancel(ctx)
+	synced := make(chan struct{})
+	go func() {
+		defer close(synced)
+		s.sync.run(syncing)
+	}()
+	defer func() {
+		stopSync()
+		<-synced
+	}()
 	failed := make(chan error, 1)
 	go func() { failed <- s.http.Serve(s.listener) }()
 	zerolog.Ctx(ctx).Info().Str("address", s.listener.Addr().String()).Msg("review UI started")
