@@ -12,6 +12,9 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/api"
 )
 
+// commentLink is where a line's number in the diff gets its comment box.
+var commentLink = regexp.MustCompile(`hx-get="(/prs/[^"/]*/comment[^"]+)"`)
+
 // TestLineComments: comments typed under lines of the diff become the
 // review's line comments, as through the API; empty boxes are left out
 // (R-UI-06, R-REV-02). See fixture for the PR.
@@ -23,7 +26,7 @@ import (
 func TestLineComments(t *testing.T) {
 	h, pr := fixture(t)
 	page := "/prs/" + pr.ID
-	link := regexp.MustCompile(`hx-get="([^"]+)"`).FindStringSubmatch(get(t, h, page+"/diff", host, token).Body.String())
+	link := commentLink.FindStringSubmatch(get(t, h, page+"/diff", host, token).Body.String())
 	if link == nil {
 		t.Fatal("no line of the diff can be commented on")
 	}
@@ -55,7 +58,7 @@ func TestCommentableDiffs(t *testing.T) {
 	h, id := reviewedPR(t)
 	for query, want := range map[string]bool{"": true, "?from=0&to=2": true, "?to=1": false, "?from=1&to=2": false} {
 		body := get(t, h, "/prs/"+id+"/diff"+query, host, token).Body.String()
-		if boxes, form := strings.Contains(body, "hx-get="), strings.Contains(body, "Submit review"); boxes != want || form != want {
+		if boxes, form := commentLink.MatchString(body), strings.Contains(body, "Submit review"); boxes != want || form != want {
 			t.Errorf("%q: boxes %v, form %v, want %v", query, boxes, form, want)
 		}
 	}
@@ -101,8 +104,8 @@ func TestCommentBoxPath(t *testing.T) {
 	diff := api.Diff{Files: []api.DiffFile{{Path: path, Hunks: []api.DiffHunk{{Lines: []api.DiffLine{{Kind: "added", NewLine: 1}}}}}}}
 	page := httptest.NewRecorder()
 	render(page, httptest.NewRequest(http.MethodGet, "/", nil), "diff.html",
-		map[string]any{"PR": &api.PR{}, "Diff": &diff, "Reviewable": true, "Form": reviewForm{}})
-	link := regexp.MustCompile(`hx-get="([^"]+)"`).FindStringSubmatch(page.Body.String())
+		map[string]any{"PR": &api.PR{PRSummary: api.PRSummary{ID: "01J00000000000000000000000"}}, "Diff": &diff, "Reviewable": true, "Form": reviewForm{}})
+	link := commentLink.FindStringSubmatch(page.Body.String())
 	if link == nil {
 		t.Fatalf("no comment link:\n%s", page.Body)
 	}

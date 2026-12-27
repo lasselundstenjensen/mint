@@ -1,6 +1,6 @@
 {{template "head" .Current.Label}}
-<body>
 <header><h1>Pull requests</h1></header>
+<live-part hx-get="/?show={{.Current.Name}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="live-part > *">
 <nav aria-label="Filter">
 {{- range .Tabs}}
 <a href="/?show={{.Name}}"{{if eq .Name $.Current.Name}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>
@@ -21,5 +21,6 @@
 <p class="empty">{{.Current.Empty}}</p>
 {{- end}}
 </main>
+</live-part>
 </body>
 </html>

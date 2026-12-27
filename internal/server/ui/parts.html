@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="/style.css">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
 <script src="/htmx.js" defer></script>
-</head>{{end}}
+<script src="/htmx-sse.js" defer></script>
+<script src="/live.js" defer></script>
+</head>
+<body hx-ext="sse" sse-connect="/api/v1/events">{{end}}
 
 {{define "actor"}}{{.Name}}{{if eq .Kind "agent"}} (agent){{end}}{{end}}
 

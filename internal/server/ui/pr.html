@@ -1,12 +1,12 @@
 {{template "head" .PR.Title}}
-<body>
 <nav aria-label="Back"><a href="/">All pull requests</a> <a href="/prs/{{.PR.ID}}/diff">Changes</a></nav>
+<main>
+<live-part hx-get="/prs/{{.PR.ID}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="live-part > *">
 <header class="pr">
 <h1>{{.PR.Title}}</h1>
 <span class="state {{.PR.State}}">{{.PR.State}}</span>
 <p>{{template "facts" .PR}}</p>
 </header>
-<main>
 {{- range .Questions}}
 <section class="question">
 <h2>Needs an answer</h2>
@@ -47,6 +47,7 @@
 <p class="muted">No reviews yet.</p>
 {{- end}}
 </section>
+</live-part>
 {{- if open .PR}}
 <form class="review" method="post" action="/prs/{{.PR.ID}}/reviews">
 {{template "verdict" .}}
