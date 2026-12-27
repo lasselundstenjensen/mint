@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 // postForm sends a form as the browser does from the PR's page.
@@ -42,6 +43,7 @@ func reviews(t *testing.T, h http.Handler, id string) []api.Review {
 //	form on the page     303 back to the page   review 1 ─┐
 //	same review, JSON    200                    review 2 ─┴ equal
 func TestReviewForm(t *testing.T) {
+	eval.Rule(t, "E-UI-02")
 	t.Parallel()
 	for _, verdict := range []string{"approve", "request-changes", "comment"} {
 		t.Run(verdict, func(t *testing.T) {

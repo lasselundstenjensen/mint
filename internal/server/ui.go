@@ -42,6 +42,7 @@ func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 		"GET /htmx-sse.js":       uiFile("htmx-ext-sse-2.2.4.min.js"),
 		"GET /prs/{id}/comment":  commentBox,
 		"POST /prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) { submitReview(svc, w, r) },
+		"POST /prs/{id}/threads": func(w http.ResponseWriter, r *http.Request) { changeThread(svc, w, r) },
 	}
 }
 
@@ -107,7 +108,7 @@ func prListPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 // prPage shows one PR: its description, its reviews, and first the
 // escalations that still wait for a human's answer (R-UI-06).
 func prPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
-	showPR(svc, w, r, http.StatusOK, reviewForm{})
+	showPR(svc, w, r, http.StatusOK, reviewForm{}, refusedChange{})
 }
 
 // reviewForm is what was typed in the review form, and why mint refused it.
@@ -178,7 +179,7 @@ func submitReview(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, api.ErrRule):
 		form.Error = err.Error()
-		showPR(svc, w, r, statusOf(err), form)
+		showPR(svc, w, r, statusOf(err), form, refusedChange{})
 	case err != nil:
 		pageError(w, r, err)
 	default:
@@ -186,8 +187,38 @@ func submitReview(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// showPR writes the PR's page with the review form filled in.
-func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int, form reviewForm) {
+// refusedChange is a change to a line comment's thread that mint refused.
+type refusedChange struct {
+	Review  string
+	Comment int
+	Error   string
+}
+
+// changeThread replies to a line comment, or resolves or reopens its
+// thread. HTMX swaps the page's live part for the one in the answer, so a
+// review that is being written stays.
+func changeThread(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	comment, err := strconv.Atoi(r.PostFormValue("comment"))
+	if err != nil {
+		pageError(w, r, fmt.Errorf("%w: comment must be a number, not %q", errBadRequest, r.PostFormValue("comment")))
+		return
+	}
+	in := api.ThreadInput{PR: r.PathValue("id"), Review: r.PostFormValue("review"), Comment: comment,
+		Action: r.PostFormValue("action"), Body: formText(r.PostFormValue("body"))}
+	_, err = svc.ChangeThread(r.Context(), in)
+	switch {
+	case errors.Is(err, api.ErrRule):
+		showPR(svc, w, r, statusOf(err), reviewForm{}, refusedChange{Review: in.Review, Comment: in.Comment, Error: err.Error()})
+	case err != nil:
+		pageError(w, r, err)
+	default:
+		showPR(svc, w, r, http.StatusOK, reviewForm{}, refusedChange{})
+	}
+}
+
+// showPR writes the PR's page with the review form filled in, and at the
+// thread it belongs to, the change that was refused.
+func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int, form reviewForm, refused refusedChange) {
 	pr, err := svc.GetPR(r.Context(), r.PathValue("id"))
 	if err != nil {
 		pageError(w, r, err)
@@ -202,7 +233,7 @@ func showPR(svc *api.Service, w http.ResponseWriter, r *http.Request, status int
 			questions = append(questions, review)
 		}
 	}
-	renderStatus(w, r, status, "pr.html", map[string]any{"PR": pr, "Questions": questions, "Form": form})
+	renderStatus(w, r, status, "pr.html", map[string]any{"PR": pr, "Questions": questions, "Form": form, "Refused": refused})
 }
 
 // diffPage shows what revision ?to= (by default the current one) changes

@@ -68,6 +68,14 @@ article + article { margin-top: 20px; }
 .verdict.approve { color: var(--ok); }
 .verdict.request-changes, .verdict.escalate { color: var(--warn); }
 .comment { margin: 12px 0 0 16px; }
+.reply { margin: 12px 0 0 16px; }
+.resolved { color: var(--ok); font-size: 14px; }
+.thread { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 16px; margin-top: 8px; }
+.thread button { min-height: 32px; padding: 0 12px; font: inherit; font-size: 14px; }
+.thread summary { padding: 4px 0; font-size: 14px; cursor: pointer; }
+.thread details[open] { flex-basis: 100%; }
+.reply-box { display: grid; justify-items: start; gap: 8px; }
+.reply-box textarea { width: 100%; padding: 8px 10px; font: inherit; resize: vertical; }
 .range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 0 20px; }
 .range select, .range button { min-height: 36px; padding: 0 10px; font: inherit; }
 .file h2 { font: 600 16px/1.5 ui-monospace, monospace; margin: 0; overflow-wrap: anywhere; }

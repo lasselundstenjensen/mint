@@ -20,3 +20,12 @@ document.addEventListener("htmx:load", (loaded) => {
     followVisibility(); // opened in the background
   }
 });
+
+// HTMX keeps open reply boxes when the live part is replaced. Once a reply
+// is recorded, its box is emptied and folded up.
+document.addEventListener("htmx:afterRequest", (sent) => {
+  if (sent.detail.successful && sent.target.matches(".reply-box")) {
+    sent.target.reset();
+    sent.target.closest("details").open = false;
+  }
+});
