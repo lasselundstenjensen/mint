@@ -22,6 +22,10 @@ const (
 	RecordChecked  RecordType = "check.recorded"
 	RecordLanded   RecordType = "pr.landed"
 
+	RecordReplied        RecordType = "thread.replied"
+	RecordResolved       RecordType = "thread.resolved"
+	RecordThreadReopened RecordType = "thread.reopened"
+
 	RecordIssueOpened     RecordType = "issue.opened"
 	RecordIssueEdited     RecordType = "issue.edited"
 	RecordIssueLabelled   RecordType = "issue.labelled"
@@ -81,19 +85,20 @@ const (
 // current state is derived by replaying its records in ID order, and the
 // same list is the timeline a UI shows.
 type Record struct {
-	Schema   int        `json:"schema"`
-	ID       string     `json:"id"`
-	PR       string     `json:"pr,omitempty"`
-	Issue    string     `json:"issue,omitempty"`
-	Type     RecordType `json:"type"`
-	At       time.Time  `json:"at"`
-	Actor    Actor      `json:"actor"`
-	Opened   *Opened    `json:"opened,omitempty"`
-	Revision *Revision  `json:"revision,omitempty"`
-	Review   *Review    `json:"review,omitempty"`
-	Amend    *Amend     `json:"amend,omitempty"`   // review.amended
-	Check    *Check     `json:"check,omitempty"`   // check.recorded
-	Landing  *Landing   `json:"landing,omitempty"` // pr.landed
+	Schema   int           `json:"schema"`
+	ID       string        `json:"id"`
+	PR       string        `json:"pr,omitempty"`
+	Issue    string        `json:"issue,omitempty"`
+	Type     RecordType    `json:"type"`
+	At       time.Time     `json:"at"`
+	Actor    Actor         `json:"actor"`
+	Opened   *Opened       `json:"opened,omitempty"`
+	Revision *Revision     `json:"revision,omitempty"`
+	Review   *Review       `json:"review,omitempty"`
+	Amend    *Amend        `json:"amend,omitempty"`   // review.amended
+	Check    *Check        `json:"check,omitempty"`   // check.recorded
+	Landing  *Landing      `json:"landing,omitempty"` // pr.landed
+	Thread   *ThreadChange `json:"thread,omitempty"`  // thread.replied, thread.resolved, thread.reopened
 
 	IssueOpened *IssueText `json:"issue_opened,omitempty"` // issue.opened
 	Edit        *IssueText `json:"edit,omitempty"`         // issue.edited: the new title and body
