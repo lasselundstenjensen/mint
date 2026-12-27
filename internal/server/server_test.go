@@ -98,6 +98,7 @@ func get(t *testing.T, h http.Handler, path, hostHeader, bearer string) *httptes
 //	/?token=<token>                       303 to /, sets the cookie
 //	cookie only                           200
 func TestAccess(t *testing.T) {
+	t.Parallel()
 	h, _ := fixture(t)
 	for _, c := range []struct {
 		name, host, bearer string
@@ -137,6 +138,7 @@ func TestAccess(t *testing.T) {
 //	GET /api/v1/prs/<id>     200  PR           its detail
 //	GET /api/v1/prs/ZZZZ     404  {"error": …}
 func TestPRs(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-API-02")
 	h, pr := fixture(t)
 	var list []api.PRSummary
@@ -176,6 +178,7 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder, status int, v any) {
 //	GET /api/v1/prs/<id>/diff?revision=x         400
 //	GET /api/v1/prs/<id>/interdiff?from=1&to=1   200  no files
 func TestDiffs(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-API-02")
 	h, pr := fixture(t)
 	var d api.Diff
@@ -199,6 +202,7 @@ func TestDiffs(t *testing.T) {
 //	POST .../reviews {"verdict":"request-changes"}    422  needs a body
 //	POST .../reviews {                                400
 func TestSubmitReview(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-API-02")
 	h, pr := fixture(t)
 	path := "/api/v1/prs/" + pr.ID + "/reviews"

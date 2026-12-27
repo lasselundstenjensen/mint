@@ -24,6 +24,7 @@ import (
 //	                             data: {"id":"<PR>"}
 //	(the server stops)      <-   end of the stream, at once
 func TestEvents(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-API-04")
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()

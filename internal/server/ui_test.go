@@ -75,6 +75,7 @@ var titles = regexp.MustCompile(`<h2><a href="/prs/[0-9A-Z]+">feat: ([a-z-]+)</a
 //	GET /?show=closed     landed, closed
 //	GET /?show=nonsense   400
 func TestPRListPage(t *testing.T) {
+	t.Parallel()
 	eval.Rule(t, "E-UI-01")
 	h := prsFixture(t)
 	for _, c := range []struct{ path, want string }{
@@ -108,6 +109,7 @@ func TestPRListPage(t *testing.T) {
 //	title  feat: <script>alert(1)</script>
 //	page   feat: &lt;script&gt;…            CSP default-src 'self'
 func TestPageIsInert(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := eval.Repo(t, "Alice")
 	if _, err := api.Init(ctx, dir); err != nil {
