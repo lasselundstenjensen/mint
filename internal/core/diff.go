@@ -20,14 +20,30 @@ type FileDiff struct {
 }
 
 // ParseDiff reads the file headers and hunk headers of a git unified diff
-// (git diff -U<n>). It ignores the line contents. It expects git's default
+// (git diff -U<n>), and skips the line contents. It expects git's default
 // "a/" and "b/" path prefixes, so callers must run git diff with
 // --src-prefix=a/ --dst-prefix=b/ to override any diff.noprefix or
 // diff.mnemonicPrefix setting in the user's git config.
 func ParseDiff(patch string) ([]FileDiff, error) {
 	var files []FileDiff
 	var cur *FileDiff
+	// Lines of the current hunk still to come. While there are any, a line
+	// is content, even if it looks like a header: a removed "-- x" is "--- x".
+	oldLeft, newLeft := 0, 0
 	for _, line := range strings.Split(patch, "\n") {
+		if oldLeft > 0 || newLeft > 0 {
+			switch {
+			case strings.HasPrefix(line, "-"):
+				oldLeft--
+			case strings.HasPrefix(line, "+"):
+				newLeft--
+			case strings.HasPrefix(line, `\`): // "\ No newline at end of file"
+			default: // unchanged; blank with diff.suppressBlankEmpty
+				oldLeft--
+				newLeft--
+			}
+			continue
+		}
 		switch {
 		case strings.HasPrefix(line, "diff --git "):
 			files = append(files, FileDiff{})
@@ -47,6 +63,7 @@ func ParseDiff(patch string) ([]FileDiff, error) {
 				return nil, err
 			}
 			cur.Hunks = append(cur.Hunks, h)
+			oldLeft, newLeft = h.OldLines, h.NewLines
 		}
 	}
 	return files, nil
