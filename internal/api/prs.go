@@ -29,6 +29,25 @@ func (s *Service) AmendReview(ctx context.Context, in AmendInput) (*PR, error) {
 	})
 }
 
+// ChangeThread replies to a line comment, or resolves or reopens its thread
+// (R-ARCH-04).
+func (s *Service) ChangeThread(ctx context.Context, in ThreadInput) (*PR, error) {
+	return s.changePR(ctx, in.PR, in.AgentName, func(p *core.PR, id string, who core.Actor) (core.Record, error) {
+		if in.Action != "reply" && in.Body != "" {
+			return core.Record{}, fmt.Errorf("%w: only a reply has a body", ErrRule)
+		}
+		switch in.Action {
+		case "reply":
+			return p.Reply(id, s.now(), who, in.Review, in.Comment, in.Body)
+		case "resolve":
+			return p.ResolveThread(id, s.now(), who, in.Review, in.Comment)
+		case "reopen":
+			return p.ReopenThread(id, s.now(), who, in.Review, in.Comment)
+		}
+		return core.Record{}, fmt.Errorf("%w: unknown action %q: use reply, resolve or reopen", ErrRule, in.Action)
+	})
+}
+
 func (s *Service) changePR(ctx context.Context, pr, agent string,
 	change func(p *core.PR, id string, who core.Actor) (core.Record, error)) (*PR, error) {
 	full, err := s.resolveID(ctx, pr)

@@ -89,6 +89,16 @@ func routes(svc *api.Service) map[string]http.HandlerFunc {
 			out, err := svc.SubmitReview(r.Context(), in)
 			reply(w, r, out, err)
 		},
+		"POST /api/v1/prs/{id}/threads": func(w http.ResponseWriter, r *http.Request) {
+			var in api.ThreadInput
+			if err := decodeBody(r, &in); err != nil {
+				reply(w, r, nil, err)
+				return
+			}
+			in.PR = r.PathValue("id")
+			out, err := svc.ChangeThread(r.Context(), in)
+			reply(w, r, out, err)
+		},
 	}
 }
 
