@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // Git runs git commands in one repository.
@@ -31,6 +33,11 @@ func (g *Git) RunEnv(ctx context.Context, env []string, stdin string, args ...st
 func (g *Git) RunRaw(ctx context.Context, env []string, stdin string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = g.Dir
+	// When ctx ends, ask git to stop, so that it removes its lock files and
+	// stops its own helpers, such as the one that talks to the network. A
+	// killed git leaves them running with our pipes open.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Env = append(append(append(os.Environ(), g.Env...), env...), "GIT_TERMINAL_PROMPT=0")
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
