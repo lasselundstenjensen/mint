@@ -6,7 +6,8 @@
   "required": [
     "issues",
     "prs",
-    "factory"
+    "factory",
+    "sync"
   ],
   "additionalProperties": false,
   "properties": {
@@ -72,6 +73,30 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "sync": {
+      "type": "object",
+      "required": [
+        "remote",
+        "last_success",
+        "problem"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "remote": {
+          "type": "string"
+        },
+        "last_success": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "problem": {
+          "type": "string"
         }
       }
     }
