@@ -1,7 +1,7 @@
-# mint's service API over local HTTP (ADR 0007). Hand-written: every
+# mint's service API over local HTTP (ADR 0008). Hand-written: every
 # route in server.go is listed here, and the tests validate every
 # response they get against these schemas (E-API-02).
-openapi: 3.1.0
+openapi: 3.2.0
 info:
   title: mint
   version: v1

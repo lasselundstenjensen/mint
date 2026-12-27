@@ -22,7 +22,7 @@ var uiFiles embed.FS
 var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.ShortID}).ParseFS(uiFiles, "ui/*.html"))
 
 // uiRoutes are the review UI's pages and files by ServeMux pattern. Pages
-// call the service API in-process, like the JSON routes (ADR 0007).
+// call the service API in-process, like the JSON routes (ADR 0008).
 func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /{$}": func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
