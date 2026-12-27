@@ -95,7 +95,6 @@ func TestVerify(t *testing.T) {
 				"\nReviewed-by: Bob <bob@example.com>", "mint", "not the one approved")
 			forgeLanding(t, dir, pr3, from, forged)
 
-
 			pr4 := openPR("four")
 			eval.Git(t, dir, "checkout", "-q", "main")
 			from = eval.Git(t, dir, "rev-parse", "main")
