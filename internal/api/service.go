@@ -460,6 +460,7 @@ func summary(p *core.PR) PRSummary {
 		ID: p.ID, Title: p.Title, State: string(p.State), Author: actor(p.Author),
 		SourceBranch: p.SourceBranch, TargetBranch: p.TargetBranch,
 		Revision: p.Current().Number, Created: p.Created, Updated: p.Updated,
+		NeedsHumanReview: p.NeedsHumanReview(),
 	}
 }
 

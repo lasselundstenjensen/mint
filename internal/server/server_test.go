@@ -134,8 +134,8 @@ func TestPRs(t *testing.T) {
 	h, pr := fixture(t)
 	var list []api.PRSummary
 	decode(t, get(t, h, "/api/v1/prs", host, token), http.StatusOK, &list)
-	if len(list) != 1 || list[0].ID != pr.ID {
-		t.Errorf("list = %+v, want the one PR", list)
+	if len(list) != 1 || list[0].ID != pr.ID || !list[0].NeedsHumanReview {
+		t.Errorf("list = %+v, want the one PR, needing human review", list)
 	}
 	var one api.PR
 	decode(t, get(t, h, "/api/v1/prs/"+pr.ID, host, token), http.StatusOK, &one)

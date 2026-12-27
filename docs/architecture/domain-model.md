@@ -291,14 +291,14 @@ appended) through the logger in the request context.
 | `mint add` / `Service.AddIssue` | `issue.opened` | title set, one line; no labels; same repository only |
 | `mint label` / `Service.LabelView` | none | lists open issues and the options in `labels.yaml` |
 | `mint label ID LABEL [--remove]` / `Service.SetLabel` | `issue.labelled`, `issue.unlabelled` | label in `labels.yaml`; not already added or removed |
-| `mint status` / `Service.Status` | none | counts: issues open, in progress (open with a linked active PR), done (closed); PRs open, awaiting human review (no human approval of the current revision, not a draft), merged |
+| `mint status` / `Service.Status` | none | counts: issues open, in progress (open with a linked active PR), done (closed); PRs open, awaiting human review (`PR.NeedsHumanReview`: active, not a draft, and no human approves the current revision or an escalation is open), merged |
 | `mint run` (M7), `mint review` (M6) | none yet | layout and config valid |
 | `Service.EditIssue`, `SetAssignee`, `CommentIssue`, `SetIssueState`, `LinkIssue` | `issue.edited`, `issue.assigned`/`unassigned`, `issue.commented`, `issue.closed`/`reopened`, `issue.linked` | a real change; non-empty comment; link to an existing PR of this repository |
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened`, plus `issue.linked` per `Closes <issue>` in the description | title set; source and target differ; source has commits not on target; each `Closes` names an existing issue |
 | `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | target not checked out here; under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, every pre-land check of the target policy passes in a temporary worktree of the result, compare-and-swap fast-forward (ADR 0006) |
-| `Service.ListPRs`, `Service.GetPR` | none | `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
+| `Service.ListPRs`, `Service.GetPR` | none | both say whether the PR needs human review (`PR.NeedsHumanReview`); `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
 | `Service.RecordCheck` | `check.recorded` | PR not merged or closed; check named; status `pass` or `fail`; ran on the current revision's head. `GetPR` shows the latest result per check name on the current revision (R-CHK-01) |

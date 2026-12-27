@@ -138,7 +138,7 @@ components:
         kind: {enum: [human, agent]}
     PRSummary:
       type: object
-      required: [id, title, state, author, source_branch, target_branch, revision, created, updated]
+      required: [id, title, state, author, source_branch, target_branch, revision, created, updated, needs_human_review]
       properties:
         id: {type: string}
         title: {type: string}
@@ -149,10 +149,11 @@ components:
         revision: {type: integer, minimum: 1}
         created: {$ref: "#/components/schemas/Time"}
         updated: {$ref: "#/components/schemas/Time"}
+        needs_human_review: {type: boolean, description: "No human approves the current revision, or an escalation is open; false for drafts and merged or closed PRs."}
       additionalProperties: false
     PR:
       type: object
-      required: [id, title, state, author, source_branch, target_branch, revision, created, updated,
+      required: [id, title, state, author, source_branch, target_branch, revision, created, updated, needs_human_review,
         description, issues, closes, revisions, reviews, timeline, critical_areas, open_escalations, checks]
       additionalProperties: false
       properties:
@@ -165,6 +166,7 @@ components:
         revision: {type: integer, minimum: 1}
         created: {$ref: "#/components/schemas/Time"}
         updated: {$ref: "#/components/schemas/Time"}
+        needs_human_review: {type: boolean, description: "No human approves the current revision, or an escalation is open; false for drafts and merged or closed PRs."}
         description: {type: string}
         issues: {$ref: "#/components/schemas/Strings"}
         closes: {$ref: "#/components/schemas/Strings"}
