@@ -304,7 +304,7 @@ appended) through the logger in the request context.
 | `mint label` / `Service.LabelView` | none | lists open issues and the options in `labels.yaml` |
 | `mint label ID LABEL [--remove]` / `Service.SetLabel` | `issue.labelled`, `issue.unlabelled` | label in `labels.yaml`; not already added or removed |
 | `mint status` / `Service.Status` | none | counts: issues open, in progress (open with a linked active PR), done (closed); PRs open, awaiting human review (`PR.NeedsHumanReview`: active, not a draft, and no human approves the current revision or an escalation is open), merged |
-| `mint review` | none | layout and config valid; serves the API and UI on `127.0.0.1`, a free port, with a new token per run, opens the browser and prints the address, until Ctrl-C (ADR 0008) |
+| `mint review` | none | layout and config valid; serves the API and UI on `127.0.0.1`, a free port, with a new token per run, opens the browser and prints the address, until Ctrl-C (ADR 0008); meanwhile runs `Service.AutoSync` at start, after each POST and every 30 seconds, without any request waiting for it (ADR 0009) |
 | `mint run` (M7) | none yet | layout and config valid |
 | `Service.EditIssue`, `SetAssignee`, `CommentIssue`, `SetIssueState`, `LinkIssue` | `issue.edited`, `issue.assigned`/`unassigned`, `issue.commented`, `issue.closed`/`reopened`, `issue.linked` | a real change; non-empty comment; link to an existing PR of this repository |
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
