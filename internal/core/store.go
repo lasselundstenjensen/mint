@@ -83,6 +83,9 @@ type Repo interface {
 	// from the repository's working tree, and returns the directory with
 	// a function that removes it.
 	Worktree(ctx context.Context, commit string) (string, func(context.Context) error, error)
+	// WorktreeHead returns the commit checked out in a directory that
+	// Worktree returned, with any commits made there since.
+	WorktreeHead(ctx context.Context, dir string) (string, error)
 	// KeepRebased keeps a rebased result that became a new revision of a
 	// PR (R-MRG-06) on refs/mint/rebased/<pr>/<revision>, so it is shared
 	// like the records, and returns the ref. The ref is written once.

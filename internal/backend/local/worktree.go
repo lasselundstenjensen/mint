@@ -3,6 +3,8 @@ package local
 import (
 	"context"
 	"os"
+
+	"github.com/lasselundstenjensen/mint/internal/git"
 )
 
 // Worktree implements core.Repo with git worktree, in a fresh temporary
@@ -22,4 +24,9 @@ func (s *Store) Worktree(ctx context.Context, commit string) (string, func(conte
 		return err
 	}
 	return dir, remove, nil
+}
+
+// WorktreeHead implements core.Repo.
+func (s *Store) WorktreeHead(ctx context.Context, dir string) (string, error) {
+	return (&git.Git{Dir: dir, Env: s.git.Env}).Run(ctx, "", "rev-parse", "--verify", "HEAD")
 }

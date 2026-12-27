@@ -5,6 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"time"
+
+	"github.com/rs/zerolog"
 
 	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/core"
@@ -35,4 +39,259 @@ func (s *Service) SelectIssues(ctx context.Context, names []string) ([]IssueSumm
 		return nil, errors.Join(refused...)
 	}
 	return selected, nil
+}
+
+// Agents do the work of a run that needs thought. The factory gives each
+// task its own copy of the code, records the result and decides what comes
+// next; agents never touch branches or records themselves (R-AGT-02).
+type Agents interface {
+	// Author solves the issue with commits in task.Dir and returns the PR's
+	// title and description.
+	Author(ctx context.Context, task AgentTask) (title, description string, err error)
+	// Review looks at the PR's current revision and returns a review. The
+	// factory fills in the PR, the revision and the reviewer.
+	Review(ctx context.Context, task AgentTask) (ReviewInput, error)
+	// Fix answers the requested changes with commits in task.Dir.
+	Fix(ctx context.Context, task AgentTask) error
+}
+
+// AgentTask is what an agent gets to work with.
+type AgentTask struct {
+	Issue *Issue
+	PR    *PR    // nil for the author
+	Dir   string // a temporary checkout: the target branch for the author, else the PR's current revision
+}
+
+// How an issue came out of a run.
+const (
+	OutcomeDone    = "done"    // landed, or nothing was left to do
+	OutcomeWaiting = "waiting" // a human has to act
+	OutcomeFailed  = "failed"  // something broke; run again to retry
+)
+
+// RunResult says how one issue came out of a run.
+type RunResult struct {
+	Issue   string `json:"issue"`
+	Title   string `json:"title"`
+	PR      string `json:"pr"`      // empty when none is open
+	Outcome string `json:"outcome"` // done, waiting or failed
+	Why     string `json:"why"`     // for waiting and failed
+}
+
+const (
+	// maxFixes is how often a run lets the fixer try on one issue before it
+	// asks a human, so that agents that disagree do not go on forever.
+	maxFixes = 3
+	// runSyncTimeout is the longest a run waits for the remote per sync.
+	runSyncTimeout = 30 * time.Second
+	// runTarget is the branch that a run's PRs land on.
+	runTarget = "main"
+)
+
+// Run takes the selected issues (see SelectIssues) through author, review,
+// fix and landing, one issue at a time (R-FAC-02):
+//
+//	sync, select ──► issue 1 ──► issue 2 ──► ... ──► results
+//	                   │ next step ──► take it ──► sync ─┐
+//	                   └──────────◄──────────────────────┘
+//	                   until it is done, waits for a human, or fails
+//
+// An issue that waits or fails does not stop the others. Run ends early
+// only when ctx does; what was finished is recorded, and another run goes
+// on from there (R-FAC-03).
+func (s *Service) Run(ctx context.Context, names []string, agents Agents) ([]RunResult, error) {
+	s.syncInRun(ctx)
+	issues, err := s.SelectIssues(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	results := []RunResult{}
+	for _, is := range issues {
+		r := s.runIssue(ctx, is.ID, agents)
+		if ctx.Err() != nil {
+			return results, ctx.Err()
+		}
+		r.Issue, r.Title = is.ID, is.Title
+		zerolog.Ctx(ctx).Info().Str("issue", r.Issue).Str("pr", r.PR).Str("outcome", r.Outcome).Str("why", r.Why).Msg("issue left the factory")
+		results = append(results, r)
+	}
+	return results, nil
+}
+
+func (s *Service) syncInRun(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, runSyncTimeout)
+	defer cancel()
+	s.AutoSync(ctx)
+}
+
+// runIssue takes steps for one issue until none is left for the factory.
+func (s *Service) runIssue(ctx context.Context, issue string, agents Agents) RunResult {
+	for fixes := 0; ; {
+		step, err := s.nextStep(ctx, issue)
+		if err != nil {
+			return RunResult{Outcome: OutcomeFailed, Why: err.Error()}
+		}
+		switch step.Kind {
+		case core.StepDone:
+			return RunResult{Outcome: OutcomeDone, PR: step.PR}
+		case core.StepWait:
+			return RunResult{Outcome: OutcomeWaiting, PR: step.PR, Why: step.Why}
+		case core.StepFix:
+			if fixes++; fixes > maxFixes {
+				return RunResult{Outcome: OutcomeWaiting, PR: step.PR, Why: fmt.Sprintf("changes are still requested after %d fixes", maxFixes)}
+			}
+		}
+		zerolog.Ctx(ctx).Info().Str("issue", issue).Str("pr", step.PR).Str("step", string(step.Kind)).Msg("factory step")
+		err = s.takeStep(ctx, issue, step, agents)
+		s.syncInRun(ctx)
+		if err == nil {
+			continue
+		}
+		// A refused landing can leave a new revision to review (R-MRG-06).
+		if next, nerr := s.nextStep(ctx, issue); step.Kind == core.StepLand && nerr == nil && next.Kind != core.StepLand {
+			continue
+		}
+		out := RunResult{Outcome: OutcomeFailed, PR: step.PR, Why: err.Error()}
+		if errors.Is(err, ErrRule) || errors.Is(err, ErrConflict) {
+			out.Outcome = OutcomeWaiting
+		}
+		return out
+	}
+}
+
+// nextStep loads an issue and its PRs and decides what comes next.
+func (s *Service) nextStep(ctx context.Context, issue string) (core.Step, error) {
+	is, err := s.loadIssue(ctx, issue)
+	if err != nil {
+		return core.Step{}, err
+	}
+	var prs []*core.PR
+	for _, id := range is.Links {
+		p, err := s.load(ctx, id)
+		if err != nil {
+			return core.Step{}, err
+		}
+		prs = append(prs, p)
+	}
+	return core.NextStep(is, prs), nil
+}
+
+func (s *Service) takeStep(ctx context.Context, issue string, step core.Step, agents Agents) error {
+	if step.Kind == core.StepLand {
+		_, err := s.Land(ctx, LandInput{PR: step.PR, AgentName: "mint"})
+		return err
+	}
+	is, err := s.GetIssue(ctx, issue)
+	if err != nil {
+		return err
+	}
+	if step.Kind == core.StepAuthor {
+		return s.author(ctx, is, agents)
+	}
+	pr, err := s.GetPR(ctx, step.PR)
+	if err != nil {
+		return err
+	}
+	if step.Kind == core.StepFix {
+		return s.fix(ctx, is, pr, agents)
+	}
+	return s.review(ctx, is, pr, agents)
+}
+
+// author has the author agent solve the issue and opens the PR.
+func (s *Service) author(ctx context.Context, is *Issue, agents Agents) error {
+	tip, err := s.repo.Resolve(ctx, runTarget)
+	if err != nil {
+		return err
+	}
+	var title, description string
+	head, err := s.inWorktree(ctx, tip, func(dir string) (err error) {
+		title, description, err = agents.Author(ctx, AgentTask{Issue: is, Dir: dir})
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if head == tip {
+		return fmt.Errorf("%w: the author agent made no commits", ErrRule)
+	}
+	// A name of its own for each attempt: an earlier PR keeps its branch.
+	branch := "mint/issue-" + strings.ToLower(ShortID(is.ID))
+	for n, name := 2, branch; ; n++ {
+		if _, err := s.repo.Resolve(ctx, "refs/heads/"+branch); err != nil {
+			break
+		}
+		branch = fmt.Sprintf("%s-%d", name, n)
+	}
+	if err := s.repo.UpdateBranch(ctx, branch, head, strings.Repeat("0", len(head))); err != nil {
+		return err
+	}
+	closes, err := s.closedIssues(ctx, description)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(closes, is.ID) {
+		description = strings.TrimSpace(description + "\n\nCloses " + is.ID)
+	}
+	_, err = s.OpenPR(ctx, OpenPRInput{Title: title, Description: description, SourceBranch: branch, TargetBranch: runTarget, AgentName: "author"})
+	return err
+}
+
+// review has the reviewer agent review the PR's current revision.
+func (s *Service) review(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
+	var in ReviewInput
+	if _, err := s.inWorktree(ctx, pr.Revisions[len(pr.Revisions)-1].Head, func(dir string) (err error) {
+		in, err = agents.Review(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
+		return err
+	}); err != nil {
+		return err
+	}
+	in.PR, in.Revision, in.AgentName = pr.ID, pr.Revision, "reviewer"
+	_, err := s.SubmitReview(ctx, in)
+	return err
+}
+
+// fix has the fixer agent answer the requested changes and records its
+// commits as the PR's next revision.
+func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
+	if b, err := s.repo.CurrentBranch(ctx); err == nil && b == pr.SourceBranch {
+		return fmt.Errorf("%w: %s is checked out here; switch to another branch so the fixer can add to it", ErrRule, b)
+	}
+	from := pr.Revisions[len(pr.Revisions)-1].Head
+	old, err := s.repo.Resolve(ctx, "refs/heads/"+pr.SourceBranch)
+	if err != nil {
+		return err
+	}
+	head, err := s.inWorktree(ctx, from, func(dir string) error {
+		return agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
+	})
+	if err != nil {
+		return err
+	}
+	if head == from {
+		return fmt.Errorf("%w: the fixer agent made no commits", ErrRule)
+	}
+	if err := s.repo.UpdateBranch(ctx, pr.SourceBranch, head, old); err != nil {
+		return err
+	}
+	_, err = s.UpdatePR(ctx, pr.ID, "fixer")
+	return err
+}
+
+// inWorktree lets work happen in a temporary checkout of commit and
+// returns the commit it ended on.
+func (s *Service) inWorktree(ctx context.Context, commit string, work func(dir string) error) (string, error) {
+	dir, remove, err := s.repo.Worktree(ctx, commit)
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if err := remove(context.WithoutCancel(ctx)); err != nil {
+			zerolog.Ctx(ctx).Warn().Str("dir", dir).Err(err).Msg("could not remove agent worktree")
+		}
+	}()
+	if err := work(dir); err != nil {
+		return "", err
+	}
+	return s.repo.WorktreeHead(ctx, dir)
 }
