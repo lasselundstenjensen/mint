@@ -34,6 +34,9 @@
         "pr.drafted",
         "check.recorded",
         "pr.landed",
+        "thread.replied",
+        "thread.resolved",
+        "thread.reopened",
         "issue.opened",
         "issue.edited",
         "issue.labelled",
@@ -368,6 +371,27 @@
     "link": {
       "$ref": "#/$defs/ulid"
     },
+    "thread": {
+      "type": "object",
+      "required": [
+        "review",
+        "comment"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/ulid"
+        },
+        "comment": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "amend": {
       "type": "object",
       "required": [
@@ -388,6 +412,38 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "pattern": "^thread\\."
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "thread"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "thread.replied"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "thread": {
+            "required": [
+              "body"
+            ]
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

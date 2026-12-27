@@ -51,6 +51,7 @@ type ReviewEntry struct {
 	At         time.Time
 	Retracted  bool
 	Amendments []string // IDs of review.amended records, oldest first
+	Threads    []Thread // one per line comment, in the same order
 }
 
 // Current returns the latest revision.
@@ -101,7 +102,8 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 		case RecordRevised:
 			p.Revisions = append(p.Revisions, *r.Revision)
 		case RecordReviewed:
-			p.Reviews = append(p.Reviews, ReviewEntry{Review: *r.Review, ID: r.ID, Reviewer: r.Actor, At: r.At})
+			p.Reviews = append(p.Reviews, ReviewEntry{Review: *r.Review, ID: r.ID, Reviewer: r.Actor, At: r.At,
+				Threads: make([]Thread, len(r.Review.Comments))})
 		case RecordAmended:
 			rv := p.review(r.Amend.Review)
 			if rv == nil {
@@ -112,6 +114,10 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 				rv.Retracted = true
 			} else {
 				rv.Body = r.Amend.Body
+			}
+		case RecordReplied, RecordResolved, RecordThreadReopened:
+			if err := p.applyThread(r); err != nil {
+				return nil, err
 			}
 		case RecordLanded:
 			p.Landed = r.Landing

@@ -38,6 +38,8 @@ record types in `internal/core` and `schema/record.schema.json`.
 | `review.submitted`, verdict `escalate` | revision, head, body | PR review, `event: COMMENT`, with marker `<!-- mint:verdict=escalate -->`, plus a review request to the owner and the label `mint:escalated` | GitHub has no escalate verdict (R-REV-12). Escalation details come in M4. |
 | `review.submitted` line comments | path, start and end line at the reviewed head | PR review comments: `commit_id`, `path`, `start_line`, `line`, `side: RIGHT` | GitHub marks a comment outdated (`position: null`) when its lines change; mint does the same. |
 | `review.amended` | review ID, new body or retracted | Review body update; retraction is a dismissed review | GitHub only lets maintainers dismiss; mint records the reviewer's own retraction in a marker if dismissal is refused. |
+| `thread.replied` | review ID, line comment number, body | Reply to a PR review comment (`in_reply_to`) | |
+| `thread.resolved`, `thread.reopened` | review ID, line comment number | GraphQL `resolveReviewThread` / `unresolveReviewThread` | GitHub has no REST call for this. |
 | `pr.closed`, `pr.reopened` | none | Pull request `state: closed` / `open` | |
 | `pr.ready`, `pr.drafted` | none | Pull request "ready for review" / "convert to draft" | |
 | `issue.opened` | title, body | Issue: `title`, `body` | New issues carry no labels. |

@@ -63,6 +63,10 @@ classDiagram
         int EndLine
         string Body
     }
+    class Thread {
+        Reply[] Replies
+        Actor ResolvedBy
+    }
     class Actor {
         string Name
         string Email
@@ -102,6 +106,9 @@ classDiagram
         review.amended
         check.recorded
         pr.landed
+        thread.replied
+        thread.resolved
+        thread.reopened
         issue.opened
         issue.edited
         issue.labelled
@@ -142,6 +149,7 @@ classDiagram
     Review --> Actor : reviewer
     Review --> Revision : reviews exactly one
     Review "1" *-- "0..*" LineComment : anchored to Head
+    LineComment "1" *-- "1" Thread : answers and resolving
     Review "1" *-- "0..1" Escalation : escalate only
     Record --> Actor : actor
     Record --> RecordType
@@ -208,6 +216,10 @@ classDiagram
   inside the revision's diff. On a later revision the API follows those
   lines through the diff; if they changed, the comment is outdated
   (R-REV-02).
+- Each line comment has a **thread** (`PR.Reply`, `PR.ResolveThread`,
+  `PR.ReopenThread`). Anyone may reply, resolve or reopen while the PR is
+  not merged or closed. A thread is named by its review and the comment's
+  place in it, and does not affect the PR's state (R-ARCH-04).
 
 ## PR state transitions
 
