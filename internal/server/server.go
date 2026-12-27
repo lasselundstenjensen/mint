@@ -4,6 +4,7 @@
 package server
 
 import (
+	"context"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
@@ -79,26 +80,60 @@ func routes(svc *api.Service) map[string]http.HandlerFunc {
 			out, err := svc.Interdiff(r.Context(), r.PathValue("id"), from, to)
 			reply(w, r, out, err)
 		},
-		"POST /api/v1/prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) {
-			var in api.ReviewInput
-			if err := decodeBody(r, &in); err != nil {
-				reply(w, r, nil, err)
-				return
-			}
-			in.PR = r.PathValue("id")
-			out, err := svc.SubmitReview(r.Context(), in)
-			reply(w, r, out, err)
-		},
-		"POST /api/v1/prs/{id}/threads": func(w http.ResponseWriter, r *http.Request) {
-			var in api.ThreadInput
-			if err := decodeBody(r, &in); err != nil {
-				reply(w, r, nil, err)
-				return
-			}
-			in.PR = r.PathValue("id")
-			out, err := svc.ChangeThread(r.Context(), in)
-			reply(w, r, out, err)
-		},
+		"POST /api/v1/prs": mutate(func(ctx context.Context, _ string, in api.OpenPRInput) (any, error) {
+			return svc.OpenPR(ctx, in)
+		}),
+		"POST /api/v1/prs/{id}/state": mutate(func(ctx context.Context, id string, in stateInput) (any, error) {
+			return svc.ActOnPR(ctx, id, in.Action, in.AgentName)
+		}),
+		"POST /api/v1/prs/{id}/revisions": mutate(func(ctx context.Context, id string, in revisionInput) (any, error) {
+			return svc.UpdatePR(ctx, id, in.AgentName)
+		}),
+		"POST /api/v1/prs/{id}/reviews": mutate(func(ctx context.Context, id string, in api.ReviewInput) (any, error) {
+			in.PR = id
+			return svc.SubmitReview(ctx, in)
+		}),
+		"POST /api/v1/prs/{id}/amendments": mutate(func(ctx context.Context, id string, in api.AmendInput) (any, error) {
+			in.PR = id
+			return svc.AmendReview(ctx, in)
+		}),
+		"POST /api/v1/prs/{id}/threads": mutate(func(ctx context.Context, id string, in api.ThreadInput) (any, error) {
+			in.PR = id
+			return svc.ChangeThread(ctx, in)
+		}),
+		"POST /api/v1/prs/{id}/checks": mutate(func(ctx context.Context, id string, in api.CheckInput) (any, error) {
+			in.PR = id
+			return svc.RecordCheck(ctx, in)
+		}),
+		"POST /api/v1/prs/{id}/land": mutate(func(ctx context.Context, id string, in api.LandInput) (any, error) {
+			in.PR = id
+			return svc.Land(ctx, in)
+		}),
+	}
+}
+
+// stateInput closes, reopens, readies or drafts a PR.
+type stateInput struct {
+	Action    string `json:"action"`
+	AgentName string `json:"agent"`
+}
+
+// revisionInput records the source branch's head as a new revision.
+type revisionInput struct {
+	AgentName string `json:"agent"`
+}
+
+// mutate handles a request that changes something: it reads the JSON body as
+// In, calls change with the ID in the path (if any) and replies.
+func mutate[In any](change func(ctx context.Context, id string, in In) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in In
+		if err := decodeBody(r, &in); err != nil {
+			reply(w, r, nil, err)
+			return
+		}
+		out, err := change(r.Context(), r.PathValue("id"), in)
+		reply(w, r, out, err)
 	}
 }
 

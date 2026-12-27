@@ -48,6 +48,22 @@ paths:
                 type: array
                 items: {$ref: "#/components/schemas/PRSummary"}
         "422": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Open a PR for a branch (R-PR-01).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/OpenPRInput"}
+      responses:
+        "200":
+          description: The new PR.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
   /api/v1/prs/{id}:
     get:
       summary: One PR, by full ID or a unique prefix or suffix.
@@ -124,6 +140,102 @@ paths:
               schema: {$ref: "#/components/schemas/PR"}
         "400": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/state:
+    post:
+      summary: Close, reopen, ready or draft a PR (R-PR-03).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/StateInput"}
+      responses:
+        "200":
+          description: The PR after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/revisions:
+    post:
+      summary: Record the source branch's head as a new revision (R-PR-04).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RevisionInput"}
+      responses:
+        "200":
+          description: The PR at its new revision.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/amendments:
+    post:
+      summary: Edit or retract your own review (R-REV-04).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AmendInput"}
+      responses:
+        "200":
+          description: The PR after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/checks:
+    post:
+      summary: Record the result of a check on the current revision (R-CHK-01).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CheckInput"}
+      responses:
+        "200":
+          description: The PR with the result.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/land:
+    post:
+      summary: Land an approved PR on its target branch (ADR 0006).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LandInput"}
+      responses:
+        "200":
+          description: The merged PR.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
 components:
   parameters:
@@ -290,6 +402,54 @@ components:
         author: {$ref: "#/components/schemas/Actor"}
         body: {type: string}
         at: {$ref: "#/components/schemas/Time"}
+    OpenPRInput:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: {type: string}
+        description: {type: string, description: "\"Closes <issue>\" closes that issue when the PR lands."}
+        source_branch: {type: string, description: "Default: the branch checked out."}
+        target_branch: {type: string, description: "Default: main."}
+        draft: {type: boolean}
+        agent: {type: string, description: "Set when an agent does it."}
+    StateInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {enum: [close, reopen, ready, draft]}
+        agent: {type: string, description: "Set when an agent does it."}
+    RevisionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        agent: {type: string, description: "Set when an agent does it."}
+    AmendInput:
+      type: object
+      required: [review]
+      additionalProperties: false
+      properties:
+        review: {type: string, description: "The full ID of the review."}
+        body: {type: string, description: "The new text."}
+        retract: {type: boolean, description: "The verdict no longer counts; body is ignored."}
+        agent: {type: string, description: "Set when an agent does it."}
+    CheckInput:
+      type: object
+      required: [name, status, head]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        status: {enum: [pass, fail]}
+        head: {type: string, description: "The commit the check ran on; must be the current revision's."}
+        log: {type: string}
+        agent: {type: string, description: "Set when an agent does it."}
+    LandInput:
+      type: object
+      additionalProperties: false
+      properties:
+        squash: {type: boolean, description: "One commit instead of the PR's commits."}
+        agent: {type: string, description: "Set when an agent does it."}
     ThreadInput:
       type: object
       required: [review, comment, action]
