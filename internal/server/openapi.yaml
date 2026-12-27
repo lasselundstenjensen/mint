@@ -106,6 +106,25 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
+  /api/v1/prs/{id}/threads:
+    post:
+      summary: Reply to a line comment, or resolve or reopen its thread (R-ARCH-04).
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ThreadInput"}
+      responses:
+        "200":
+          description: The PR after the change.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
 components:
   parameters:
     id:
@@ -242,7 +261,7 @@ components:
         at: {$ref: "#/components/schemas/Time"}
     ReviewComment:
       type: object
-      required: [path, start_line, end_line, body, commit, revision, outdated, current_start_line, current_end_line]
+      required: [path, start_line, end_line, body, commit, revision, outdated, current_start_line, current_end_line, number, replies]
       additionalProperties: false
       properties:
         path: {type: string}
@@ -254,6 +273,33 @@ components:
         outdated: {type: boolean}
         current_start_line: {type: integer}
         current_end_line: {type: integer}
+        number: {type: integer, minimum: 1, description: "Names the comment in its review."}
+        replies:
+          description: Oldest first.
+          type: array
+          items: {$ref: "#/components/schemas/Reply"}
+        resolved_by:
+          description: Set while the thread is resolved.
+          $ref: "#/components/schemas/Actor"
+    Reply:
+      type: object
+      required: [id, author, body, at]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        author: {$ref: "#/components/schemas/Actor"}
+        body: {type: string}
+        at: {$ref: "#/components/schemas/Time"}
+    ThreadInput:
+      type: object
+      required: [review, comment, action]
+      additionalProperties: false
+      properties:
+        review: {type: string, description: "The full ID of the review."}
+        comment: {type: integer, minimum: 1, description: "The line comment's number in the review."}
+        action: {enum: [reply, resolve, reopen]}
+        body: {type: string, description: "The reply; not allowed with other actions."}
+        agent: {type: string, description: "Set when an agent does it."}
     Escalation:
       type: object
       required: [trigger, question, assessment, owners]

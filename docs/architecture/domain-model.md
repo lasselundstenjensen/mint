@@ -314,6 +314,7 @@ appended) through the logger in the request context.
 | `Service.ListPRs`, `Service.GetPR` | none | both say whether the PR needs human review (`PR.NeedsHumanReview`); `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
+| `Service.ChangeThread` (reply, resolve, reopen), HTTP `POST /api/v1/prs/{id}/threads` | `thread.replied`, `thread.resolved`, `thread.reopened` | the line comment exists; PR not merged or closed; only a reply has a body, and it needs one; resolve only an open thread, reopen only a resolved one |
 | `Service.RecordCheck` | `check.recorded` | PR not merged or closed; check named; status `pass` or `fail`; ran on the current revision's head. `GetPR` shows the latest result per check name on the current revision (R-CHK-01) |
 | `Service.Diff`, `Service.Interdiff` | none | revision exists; output is exactly `git diff` of the two commits, also given per file line by line with old and new line numbers |
 | `Service.Sync` | merge commits on diverged record refs | records that differ on both sides are a conflict and are left alone |

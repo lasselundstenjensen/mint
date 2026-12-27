@@ -495,9 +495,17 @@ func detail(p *core.PR) *PR {
 		rv := Review{ID: r.ID, Reviewer: actor(r.Reviewer), Revision: r.Revision,
 			Head: r.Head, Verdict: string(r.Verdict), Body: r.Body, Current: r.Revision == cur, At: r.At,
 			Retracted: r.Retracted, Amendments: append([]string{}, r.Amendments...), Comments: []ReviewComment{}}
-		for _, c := range r.Comments {
-			rv.Comments = append(rv.Comments, ReviewComment{Path: c.Path, StartLine: c.StartLine, EndLine: c.EndLine,
-				Body: c.Body, Commit: r.Head, Revision: r.Revision})
+		for i, c := range r.Comments {
+			rc := ReviewComment{Path: c.Path, StartLine: c.StartLine, EndLine: c.EndLine,
+				Body: c.Body, Commit: r.Head, Revision: r.Revision, Number: i + 1, Replies: []Reply{}}
+			for _, a := range r.Threads[i].Replies {
+				rc.Replies = append(rc.Replies, Reply{ID: a.ID, Author: actor(a.Author), Body: a.Body, At: a.At})
+			}
+			if by := r.Threads[i].ResolvedBy; by != nil {
+				who := actor(*by)
+				rc.ResolvedBy = &who
+			}
+			rv.Comments = append(rv.Comments, rc)
 		}
 		if e := r.Escalation; e != nil {
 			rv.Escalation = &Escalation{Trigger: string(e.Trigger), Rule: e.Rule, Question: e.Question,
@@ -526,6 +534,12 @@ func detail(p *core.PR) *PR {
 			} else {
 				ev.Summary = "edited review " + r.Amend.Review
 			}
+		case core.RecordReplied:
+			ev.Summary = fmt.Sprintf("replied to line comment %d of review %s", r.Thread.Comment, r.Thread.Review)
+		case core.RecordResolved:
+			ev.Summary = fmt.Sprintf("resolved line comment %d of review %s", r.Thread.Comment, r.Thread.Review)
+		case core.RecordThreadReopened:
+			ev.Summary = fmt.Sprintf("reopened line comment %d of review %s", r.Thread.Comment, r.Thread.Review)
 		case core.RecordClosed:
 			ev.Summary = "closed the PR"
 		case core.RecordReopened:

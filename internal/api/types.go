@@ -159,6 +159,28 @@ type ReviewComment struct {
 	// Where the lines are in the current revision's head; 0 when outdated.
 	CurrentStartLine int `json:"current_start_line"`
 	CurrentEndLine   int `json:"current_end_line"`
+	// The comment's thread. Number names the comment in its review, from 1.
+	Number     int     `json:"number"`
+	Replies    []Reply `json:"replies"`               // oldest first
+	ResolvedBy *Actor  `json:"resolved_by,omitempty"` // set while the thread is resolved
+}
+
+// Reply is one answer to a line comment.
+type Reply struct {
+	ID     string    `json:"id"`
+	Author Actor     `json:"author"`
+	Body   string    `json:"body"`
+	At     time.Time `json:"at"`
+}
+
+// ThreadInput answers a line comment, or resolves or reopens its thread.
+type ThreadInput struct {
+	PR        string `json:"pr"`
+	Review    string `json:"review"`
+	Comment   int    `json:"comment"` // the ReviewComment's Number
+	Action    string `json:"action"`  // reply, resolve or reopen
+	Body      string `json:"body"`    // the reply
+	AgentName string `json:"agent,omitempty"`
 }
 
 // CommentInput is a comment anchored to lines of the current revision's
