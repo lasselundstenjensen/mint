@@ -173,6 +173,10 @@ classDiagram
   derived by `core.ReplayIssue`. Labels must be listed in
   `.mint/labels.yaml`. A link is an `issue.linked` record on the issue; the
   PR shows it by looking up the issues that link to it.
+- An agent acts under its own name and email, `<name>@agents.mint.invalid`,
+  never those of the human who runs mint (`core.NewAgent`); names are
+  lowercase letters, digits and dashes. A human acts under their git
+  identity.
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
 - **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
