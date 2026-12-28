@@ -25,7 +25,7 @@ Usage:
   mint init      set up or migrate .mint/ and the refs/mint/* refspecs
   mint add       add an issue: mint add "TITLE" [-f FILE] (body from FILE or stdin)
   mint label     list open issues and label options; mint label ID LABEL [--remove]
-  mint run       run the factory on issues
+  mint run       run the factory on issues labelled factory, or on named ones: mint run [ID...]
   mint status    show counts of issues and PRs
   mint review    open the review UI
 
@@ -34,9 +34,6 @@ Flags (after the command): --json, -C DIR
 
 // Commands is the v1 command set (R-CLI-01). Everything else is service API.
 var Commands = []string{"init", "add", "label", "run", "status", "review"}
-
-// planned names the milestone that builds each command not built yet.
-var planned = map[string]string{"run": "M7"}
 
 func main() {
 	var w io.Writer = io.Discard
@@ -96,8 +93,6 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			kind = "config"
 		case errors.Is(err, errUsage), errors.Is(err, flag.ErrHelp):
 			kind = "usage"
-		case errors.Is(err, errNotBuilt):
-			kind = "not_built"
 		}
 		json.NewEncoder(stderr).Encode(map[string]string{"error": err.Error(), "kind": kind})
 	} else {
@@ -117,10 +112,7 @@ func exitCode(err error) int {
 	return 1
 }
 
-var (
-	errUsage    = errors.New("usage")
-	errNotBuilt = errors.New("not built yet")
-)
+var errUsage = errors.New("usage")
 
 func usageErr(format string, a ...any) error {
 	return fmt.Errorf("%w: %s (see mint --help)", errUsage, fmt.Sprintf(format, a...))
@@ -222,6 +214,9 @@ func dispatch(ctx context.Context, args []string, c *common, stdin io.Reader, ou
 		}
 		return usageErr("mint label takes no arguments, or an issue and a label: mint label ID LABEL [--remove]")
 
+	case "run":
+		return runFactory(ctx, svc, c, pos, out)
+
 	case "status":
 		if len(pos) > 0 {
 			return usageErr("mint status takes no arguments")
@@ -238,8 +233,7 @@ func dispatch(ctx context.Context, args []string, c *common, stdin io.Reader, ou
 		}
 		return review(ctx, svc, c, out)
 	}
-	return fmt.Errorf("%w: mint %s is planned for milestone %s (see docs/plan.md); use a released mint that has it",
-		errNotBuilt, cmd, planned[cmd])
+	return fmt.Errorf("mint %s is in the command list but does nothing: use another command", cmd)
 }
 
 // readBody reads an issue body from file, or from stdin when no file is

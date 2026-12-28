@@ -46,14 +46,14 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	}
 	// Moving the checked-out branch would leave the working tree showing
 	// the landed changes reversed; landing never touches the working tree.
-	if b, err := s.repo.CurrentBranch(ctx); err == nil && b == p.TargetBranch {
-		return nil, fmt.Errorf("%w: %s is checked out here; switch to another branch to land into it", core.ErrRule, b)
+	if err := s.notCheckedOut(ctx, p.TargetBranch); err != nil {
+		return nil, err
 	}
 	unlock, err := s.repo.Lock(ctx, p.TargetBranch, "land "+p.ID, staleLock)
 	if err != nil {
 		return nil, err
 	}
-	defer unlock(ctx)
+	defer unlock(context.WithoutCancel(ctx))    // also when stopped halfway, or the next landing waits for staleLock
 	if p, err = s.load(ctx, full); err != nil { // as it is now that we hold the lock
 		return nil, err
 	}
@@ -63,6 +63,13 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	tip, err := s.repo.Resolve(ctx, p.TargetBranch)
 	if err != nil {
 		return nil, err
+	}
+	cut, err := s.cutShort(ctx, p, tip)
+	if err != nil {
+		return nil, err
+	}
+	if cut != nil {
+		return s.recordLanding(ctx, p, who, *cut, in.AgentName)
 	}
 	strategy := core.StrategyRebase
 	if in.Squash {
@@ -87,20 +94,79 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	if err := s.repo.UpdateBranch(ctx, p.TargetBranch, to, tip); err != nil {
 		return nil, err
 	}
+	return s.recordLanding(ctx, p, who, core.Landing{Strategy: strategy, From: tip, To: to, Commits: commits, Checks: checks}, in.AgentName)
+}
+
+// notCheckedOut refuses to move a branch that some worktree has checked out.
+func (s *Service) notCheckedOut(ctx context.Context, branch string) error {
+	dir, err := s.repo.CheckedOutIn(ctx, branch)
+	if err == nil && dir != "" {
+		err = fmt.Errorf("%w: %s is checked out in %s: switch to another branch there, then try again", core.ErrRule, branch, dir)
+	}
+	return err
+}
+
+// recordLanding writes the landing record and closes the issues.
+func (s *Service) recordLanding(ctx context.Context, p *core.PR, who core.Actor, l core.Landing, agent string) (*PR, error) {
 	id, err := core.NewID(s.now())
 	if err != nil {
 		return nil, err
 	}
-	rec, err := p.Land(id, s.now(), who, core.Landing{Strategy: strategy, From: tip, To: to, Commits: commits, Checks: checks})
+	rec, err := p.Land(id, s.now(), who, l)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.append(ctx, core.KindPR, p.ID, rec); err != nil {
 		return nil, err
 	}
-	zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("target", p.TargetBranch).Str("strategy", string(strategy)).
-		Int("commits", len(commits)).Msg("PR landed")
-	return s.closeIssues(ctx, p, in.AgentName)
+	zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("target", p.TargetBranch).Str("strategy", string(l.Strategy)).
+		Int("commits", len(l.Commits)).Msg("PR landed")
+	return s.closeIssues(ctx, p, agent)
+}
+
+// cutShort finds a landing of the PR's current revision that moved the
+// target but was stopped before it was recorded; nil if there is none.
+//
+//	revision base ── ... ── from ── c1' ── c2' ── ... ── tip
+//	                                └ mint's commits with this PR's trailers
+func (s *Service) cutShort(ctx context.Context, p *core.PR, tip string) (*core.Landing, error) {
+	cur := p.Current()
+	log, err := s.repo.Log(ctx, cur.Base, tip)
+	if err != nil {
+		return nil, err
+	}
+	var commits []string
+	for _, c := range log {
+		if t := core.ParseTrailers(c.Message); c.Committer == mintCommitter.Email && t.PR == p.ID && t.Revision == cur.Head {
+			commits = append(commits, c.SHA)
+		}
+	}
+	if len(commits) == 0 {
+		return nil, nil
+	}
+	from, err := s.repo.Resolve(ctx, commits[0]+"^")
+	if err != nil {
+		return nil, err
+	}
+	pol, err := s.policyAt(ctx, p.TargetBranch)
+	if err != nil {
+		return nil, err
+	}
+	l := core.Landing{Strategy: core.StrategyRebase, From: from, To: commits[len(commits)-1], Commits: commits}
+	for _, c := range pol.PreLandChecks {
+		l.Checks = append(l.Checks, c.Name) // the target moves only after they pass
+	}
+	// Trailers can be copied; the patch shows whether this is the PR.
+	for _, l.Strategy = range []core.Strategy{core.StrategyRebase, core.StrategySquash} {
+		if same, err := s.samePatch(ctx, cur, l); err != nil {
+			return nil, err
+		} else if same {
+			zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("target", p.TargetBranch).Msg("recording a landing that was cut short")
+			return &l, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: %s has commits that name PR %s but carry another patch than its revision %d; find out where they came from before landing",
+		core.ErrRule, p.TargetBranch, p.ID, cur.Number)
 }
 
 // rebuild writes the PR's current revision onto tip with trailers and

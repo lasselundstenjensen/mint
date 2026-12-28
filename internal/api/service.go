@@ -46,15 +46,17 @@ func (s *Service) append(ctx context.Context, kind core.Kind, id string, rec cor
 	return nil
 }
 
+// actor is who does something: the named agent, or without a name the
+// human whose git identity is set here.
 func (s *Service) actor(ctx context.Context, agent string) (core.Actor, error) {
+	if agent != "" {
+		return core.NewAgent(agent)
+	}
 	name, email, err := s.repo.Identity(ctx)
 	if err != nil {
 		return core.Actor{}, err
 	}
-	if agent != "" {
-		return core.Actor{Name: agent, Email: email, Kind: core.Agent}, nil
-	}
-	return core.Actor{Name: name, Email: email, Kind: core.Human}, nil
+	return core.NewHuman(name, email)
 }
 
 // OpenPR opens a PR for the source branch against the target branch.

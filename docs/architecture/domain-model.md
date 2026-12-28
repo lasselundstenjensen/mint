@@ -173,8 +173,17 @@ classDiagram
   derived by `core.ReplayIssue`. Labels must be listed in
   `.mint/labels.yaml`. A link is an `issue.linked` record on the issue; the
   PR shows it by looking up the issues that link to it.
+- What the factory does next for an issue is `core.NextStep`, derived from
+  the issue and its linked PRs and stored nowhere: author (no PR that is
+  open or landed), review (no agent reviewed the current revision), fix
+  (changes requested of an agent's PR), land (`ReadyToLand`), wait (a human
+  has to act) or done (R-FAC-02, R-FAC-03).
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
+- An agent acts under its own name and email, `<name>@agents.mint.invalid`,
+  never those of the human who runs mint (`core.NewAgent`); names are
+  lowercase letters, digits and dashes. A human acts under their git
+  identity, refused if its email is an agent's (`core.NewHuman`).
 - **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
   from the reviews of the current revision only, leaving out retracted
   ones: any reviewer's latest `request-changes` gives `changes-requested`
@@ -305,14 +314,17 @@ appended) through the logger in the request context.
 | `mint label ID LABEL [--remove]` / `Service.SetLabel` | `issue.labelled`, `issue.unlabelled` | label in `labels.yaml`; not already added or removed |
 | `mint status` / `Service.Status` | none | the command first runs `Service.AutoSync` for at most 3 seconds and shows when a sync last worked (ADR 0009); counts: issues open, in progress (open with a linked active PR), done (closed); PRs open, awaiting human review (`PR.NeedsHumanReview`: active, not a draft, and no human approves the current revision or an escalation is open), merged |
 | `mint review` | none | layout and config valid; serves the API and UI on `127.0.0.1`, a free port, with a new token per run, opens the browser and prints the address, until Ctrl-C (ADR 0008); meanwhile runs `Service.AutoSync` at start, after each POST and every 30 seconds, without any request waiting for it (ADR 0009) |
-| `mint run` (M7) | none yet | layout and config valid |
+| `mint run [ID...]` / `Service.Run` | those of `Service.Run` | stays open until every issue is done, waits for a human or failed, or until Ctrl-C; prints one result per issue; exits non-zero if any failed. Until the agents exist (M8, M9), an issue that needs one fails and says so |
+| `mint run [ID...]` / `Service.Run` | those of `Service.Run` | stays open until every issue is done, waits for a human or failed, or until Ctrl-C; one run at a time per clone, claimed with a lock on `.git/mint-run.lock` that ends with the process, and the issue it is on noted in `.git/mint-run` for `mint status`; prints one result per issue; exits non-zero if any failed. Until the agents exist (M8, M9), an issue that needs one fails and says so |
+| `Service.SelectIssues` | none | what `mint run` will work on: the named issues, each open and known, or else all are refused; without names every open issue labelled `factory` (R-FAC-01) |
+| `Service.Run` | those of the calls it makes: `OpenPR`, `SubmitReview`, `UpdatePR`, `Land` | takes the selected issues one at a time through `core.NextStep` until each is done, waits for a human or failed; the agents (`api.Agents`: author, reviewer, fixer) work in a temporary checkout and never touch branches or records; PR branches are `mint/issue-<short id>`, with `-2`, `-3`... for later attempts; at most 3 fixes per issue and run; syncs at the start and after each step (R-FAC-02, ADR 0009); picks up what a stopped run left: a PR not linked yet, commits not recorded as a revision, a landing not recorded, an issue not closed (R-FAC-03) |
 | `Service.EditIssue`, `SetAssignee`, `CommentIssue`, `SetIssueState`, `LinkIssue` | `issue.edited`, `issue.assigned`/`unassigned`, `issue.commented`, `issue.closed`/`reopened`, `issue.linked` | a real change; non-empty comment; link to an existing PR of this repository |
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened`, plus `issue.linked` per `Closes <issue>` in the description | title set; source and target differ; source has commits not on target; each `Closes` names an existing issue |
-| `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | target not checked out here; under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, every pre-land check of the target policy passes in a temporary worktree of the result, compare-and-swap fast-forward (ADR 0006) |
-| `Service.Verify` | none | every commit on a branch (after `since`, if given) that mint did not commit, whose trailers are missing or not those of its PR, whose PR nobody approved or did not land it, or that landed another patch than the approved one (R-MRG-05) |
-| `Service.Trace` | none | the PR, its reviews, the revision that landed and its approvers, for a commit on a target branch: the commit has a `Mint-PR` trailer (else not found) and that PR's landing lists the commit (R-MRG-04) |
+| `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | target not checked out in any worktree of the clone; under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, every pre-land check of the target policy passes in a temporary worktree of the result, compare-and-swap fast-forward (ADR 0006); if an earlier landing moved the target but was stopped before `pr.landed`, only the record is written |
+| `Service.Verify` | none | every commit on a branch (after `since`, if given) that fails a check, with the first one it fails: mint committed it, the PR its trailers name landed it and was approved, and the patch is the approved one (R-MRG-05) |
+| `Service.Trace` | none | the PR that landed a commit, with its reviews and landing: the commit has a `Mint-PR` trailer (else not found) and that PR's landing lists the commit (R-MRG-04) |
 | `Service.ListPRs`, `Service.GetPR` | none | both say whether the PR needs human review (`PR.NeedsHumanReview`); `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
 | `Service.ActOnPR` (close, reopen, ready, draft) | `pr.closed`, `pr.reopened`, `pr.ready`, `pr.drafted` | allowed in the current state (`core.Transitions`) |
 | `Service.AmendReview` | `review.amended` | only the reviewer; not already retracted; request-changes and escalate keep a body |
@@ -324,9 +336,11 @@ appended) through the logger in the request context.
 | `Service.UpdatePR` | `pr.revised` | PR not merged or closed; source branch moved |
 | `Service.Changes`, HTTP `GET /api/v1/events` | none | one `pr.changed` or `issue.changed` event per item created or changed since the last look, by any process; over HTTP a server-sent event stream that looks once a second; the review UI's pages refresh from it while visible, except what is being written (R-ARCH-08, ADR 0008) |
 | Page `GET /` (review UI, `?show=`) | none | `ListPRs` as HTML in three filters: `needs-review` (default, `needs_human_review`), `others` (the rest that are open) and `closed` (closed or merged); every PR is in exactly one (R-UI-05) |
+| Part `GET /sync` (review UI) | none | at the bottom of every page, fetched every 10 seconds: when a sync last worked, and the problem if the latest one failed (ADR 0009) |
 | Page `GET /prs/{id}/diff` (review UI, `?from=&to=`) | none | `Diff` of revision `to` (default: the current one), or `Interdiff` from revision `from`, as HTML with old and new line numbers (R-UI-06, in part) |
 | Page `GET /prs/{id}` (review UI) | none | `GetPR` as HTML: description, reviews with verdicts and line comments with their threads, and first the question and assessment of each escalation still open (R-UI-06) |
 | HTTP `GET /api/v1/prs`, `GET /api/v1/prs/{id}`, `.../diff`, `.../interdiff`, `GET /api/v1/openapi.yaml` | none | `ListPRs`, `GetPR`, `Diff` and `Interdiff` as JSON; needs the run's token and the server's own Host (ADR 0008); described by the embedded hand-written `openapi.yaml`; bad query 400, not found 404, rule 422 |
+| HTTP `GET /api/v1/commits/{commit}/pr`, `GET /api/v1/verification` (`?branch=&since=`) | none | `Service.Trace` and `Service.Verify` as JSON; no branch 400 |
 | HTTP `GET /api/v1/issues` (`?state=&label=`), `GET /api/v1/issues/{id}`, `GET /api/v1/labels`, `GET /api/v1/status` | none | `ListIssues`, `GetIssue`, `LabelOptions` and `Status` as JSON |
 | HTTP `POST /api/v1/issues`, `POST /api/v1/issues/{id}/` + `edit`, `state`, `labels`, `assignees`, `comments`, `links` | as the service call | `AddIssue`, `EditIssue`, `SetIssueState`, `SetLabel`, `SetAssignee`, `CommentIssue` and `LinkIssue`, with a JSON body; each answers with the issue; an edit needs both title and body |
 | HTTP `POST /api/v1/prs`, `POST /api/v1/prs/{id}/` + `state`, `revisions`, `reviews`, `amendments`, `threads`, `checks`, `land` | as the service call | `OpenPR`, `ActOnPR`, `UpdatePR`, `SubmitReview`, `AmendReview`, `ChangeThread`, `RecordCheck` and `Land`, with a JSON body; each answers with the PR; bad JSON 400, conflict 409, others as above |

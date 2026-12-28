@@ -7,6 +7,9 @@ their reviews in the repository itself, so review history works offline and
 without GitHub. See [`docs/spec/requirements.md`](docs/spec/requirements.md)
 for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
+New to the terms? [`docs/terminology.md`](docs/terminology.md) explains words
+such as *land*, *revision* and *escalation*.
+
 ## Status
 
 Milestones M1 to M5 of [`docs/plan.md`](docs/plan.md), and part of M6. `mint init` sets up
@@ -16,8 +19,10 @@ revises, reviews (with line comments), closes and reopens PRs, shows
 diffs and interdiffs, and syncs records between clones (M3). It applies
 the merge policy and escalations (M4), and lands approved PRs with
 pre-land checks (M5). `mint review` lists the PRs in the browser; reviewing
-there is being built (M6). The factory (M7), agents and the GitHub backend
-are not built yet.
+there is being built (M6). `mint run` takes issues through author, review, fix
+and landing (M7), but the agents that write and review code (M8, M9) are not
+built yet, so for now it only lands approved PRs. Neither is the GitHub
+backend.
 
 ## Build and test
 
@@ -49,7 +54,7 @@ mint init      # set up or migrate .mint/ and fetch/push refs/mint/*
 mint add "TITLE" [-f FILE]     # add an issue; body from FILE or stdin
 mint label                     # open issues with their labels, and label options
 mint label ID LABEL [--remove] # add or remove one label (from .mint/labels.yaml)
-mint run       # run the factory on issues (M7)
+mint run [ID...]               # run the factory on these issues, or on all labelled factory
 mint status    # counts of issues and PRs
 mint review    # open the review UI in the browser, until Ctrl-C
 ```

@@ -36,12 +36,22 @@ func status(ctx context.Context, svc *api.Service) (*statusReport, error) {
 func printStatus(w io.Writer, st *statusReport) {
 	fmt.Fprintf(w, "Issues: %d open, %d in progress, %d done\n", st.Issues.Open, st.Issues.InProgress, st.Issues.Done)
 	fmt.Fprintf(w, "PRs:    %d open, %d awaiting human review, %d merged\n", st.PRs.Open, st.PRs.AwaitingHumanReview, st.PRs.Merged)
-	if st.Factory.Running {
-		fmt.Fprintf(w, "Factory: working on %s\n", strings.Join(st.Factory.Issues, ", "))
-	} else {
-		fmt.Fprintln(w, "Factory: idle")
-	}
+	fmt.Fprintf(w, "Factory: %s\n", factoryText(st.Factory))
 	printSync(w, st.Sync)
+}
+
+func factoryText(f api.Factory) string {
+	if !f.Running {
+		return "idle"
+	}
+	if len(f.Issues) == 0 {
+		return "running"
+	}
+	var short []string
+	for _, id := range f.Issues {
+		short = append(short, api.ShortID(id))
+	}
+	return "working on " + strings.Join(short, ", ")
 }
 
 // printSync says when records were last shared with other clones, and what
