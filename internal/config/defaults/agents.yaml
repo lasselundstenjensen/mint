@@ -1,0 +1,14 @@
+# The agents that mint run starts (R-AGT-14). Each one is a run of Claude
+# Code, which you install and sign in to yourself.
+#
+# version: raise it when you change the agent, so its reviews can be told
+#   apart from earlier ones.
+# prompt: a file in this folder.
+# max_minutes: a run that takes longer is stopped.
+agents:
+  - name: reviewer
+    role: reviewer
+    version: "1"
+    model: claude-opus-5-6
+    prompt: reviewer.md
+    max_minutes: 20

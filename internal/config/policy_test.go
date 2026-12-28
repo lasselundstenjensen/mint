@@ -95,6 +95,9 @@ func TestMigrateLayout1(t *testing.T) {
 	if string(next[LabelsFile]) != string(f[LabelsFile]) {
 		t.Error("labels.yaml changed")
 	}
+	if string(next[AgentsFile]) != string(defaultAgents) || string(next["reviewer.md"]) != string(defaultReviewer) {
+		t.Error("the default reviewer was not added")
+	}
 }
 
 // TestTouchedAreas: a change touches an area when any of its paths matches

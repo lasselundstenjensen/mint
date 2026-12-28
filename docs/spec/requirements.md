@@ -35,7 +35,8 @@ list at the end of `eval-rules.md`). E-HAR-01 enforces it.
   issues (§17a).
 - Labels come from a committed `.mint/labels.yaml`; `factory` is built in
   (R-ISS-05, R-ISS-06).
-- Config files are YAML: `.mint/config.yaml`, `policy.yaml`, `labels.yaml`.
+- Config files are YAML: `.mint/config.yaml`, `policy.yaml`, `labels.yaml`,
+  `agents.yaml`.
 - `mint init` creates every `.mint/` file and stores a layout version;
   mint refuses unknown or outdated layouts and `mint init` migrates them
   (R-NF-05, R-NF-06).
@@ -369,7 +370,7 @@ detailed is in the UI (§15).
 | R-CLI-02 | Every command MUST support `--json` output for agents and scripts. | yes |
 | R-CLI-03 | Errors MUST be actionable: say what failed and what to run next. Non-zero exit on failure. | yes |
 | R-CLI-04 | Implementation language: Go (ADR 0003); a single static binary that also serves the UI. | no |
-| R-CLI-05 | `mint init` creates `.mint/config.yaml`, `.mint/policy.yaml` and `.mint/labels.yaml` with defaults, records the layout version (R-NF-05) and sets up the `refs/mint/*` refspecs. Run again on an older layout, it migrates it (R-NF-06). It also adds mint's log files (R-CLI-10) to the repository's root `.gitignore`, in a commit of their own, when they are not listed yet. | yes |
+| R-CLI-05 | `mint init` creates `.mint/config.yaml`, `.mint/policy.yaml`, `.mint/labels.yaml` and `.mint/agents.yaml` (one reviewer, with its prompt in `.mint/reviewer.md`) with defaults, records the layout version (R-NF-05) and sets up the `refs/mint/*` refspecs. Run again on an older layout, it migrates it (R-NF-06). It also adds mint's log files (R-CLI-10) to the repository's root `.gitignore`, in a commit of their own, when they are not listed yet. | yes |
 | R-CLI-06 | `mint add "<title>" [-f <file>]` creates an issue; the body comes from the file, or stdin when no file is given. It adds no labels. | yes |
 | R-CLI-07 | `mint label` lists every open issue with its labels (unlabelled ones included) and the label options from `labels.yaml`. `mint label <id> <label> [--remove]` adds or removes one label. | yes |
 | R-CLI-08 | `mint status` shows counts of issues (open, in progress, done) and PRs (open, awaiting human review, merged), what the factory is working on now, and when records were last synced (ADR 0009). Nothing more detailed. | yes |
