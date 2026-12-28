@@ -300,7 +300,7 @@ classDiagram
     Policy "1" *-- "0..*" CriticalArea : critical_areas
     Policy "1" *-- "0..*" PreLandCheck : pre_land_checks (layout 3)
     Config .. Label : .mint/labels.yaml (factory built in)
-    Config .. "0..*" AgentConfig : .mint/agents.yaml (optional)
+    Config .. "0..*" AgentConfig : .mint/agents.yaml (layout 4)
 ```
 
 - `layout` is the `.mint/` layout version. Every call except `mint init`

@@ -24,7 +24,9 @@ const reviewerYAML = `  - name: reviewer
 //	reviewer, with its prompt file   →   the reviewer
 func TestAgents(t *testing.T) {
 	eval.Rule(t, "E-MODE-03")
-	if s, err := Parse(Defaults()); err != nil || len(s.Agents.Agents) != 0 {
+	none := Defaults()
+	delete(none, AgentsFile)
+	if s, err := Parse(none); err != nil || len(s.Agents.Agents) != 0 {
 		t.Errorf("no agents.yaml: %+v, %v, want no agents", s, err)
 	}
 	f := with(AgentsFile, "agents:\n"+reviewerYAML)
@@ -60,5 +62,26 @@ func TestInvalidAgentsAreRejected(t *testing.T) {
 		if _, err := Parse(f); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want a config error containing %q", name, err, c.want)
 		}
+	}
+}
+
+// TestMigrateAgents is the step from layout 3 to 4. It adds the default
+// reviewer, and leaves files with those names alone if there are any.
+//
+//	in .mint/ at layout 3       after the step
+//	neither file            →   the default agents.yaml and reviewer.md
+//	the user's own files    →   unchanged
+func TestMigrateAgents(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	layout3 := Files{ConfigFile: []byte("layout: 3\nbackend: local\n")}
+	got, err := addAgents(layout3.Clone())
+	if err != nil || string(got[ConfigFile]) != "layout: 4\nbackend: local\n" ||
+		string(got[AgentsFile]) != string(defaultAgents) || string(got["reviewer.md"]) != string(defaultReviewer) {
+		t.Errorf("no agents before: %v, %v", got.Names(), err)
+	}
+	layout3[AgentsFile], layout3["reviewer.md"] = []byte("agents: []\n"), []byte("Mine.\n")
+	got, err = addAgents(layout3.Clone())
+	if err != nil || string(got[AgentsFile]) != "agents: []\n" || string(got["reviewer.md"]) != "Mine.\n" {
+		t.Errorf("own files: %q, %q, %v, want them unchanged", got[AgentsFile], got["reviewer.md"], err)
 	}
 }

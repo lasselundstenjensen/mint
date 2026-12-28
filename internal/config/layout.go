@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// reviewerPrompt is the prompt file of the default reviewer.
+const reviewerPrompt = "reviewer.md"
+
 // The files `mint init` writes, kept as plain files next to this code so
 // they are easy to edit and review.
 var (
@@ -15,6 +18,10 @@ var (
 	defaultPolicy []byte
 	//go:embed defaults/labels.yaml
 	defaultLabels []byte
+	//go:embed defaults/agents.yaml
+	defaultAgents []byte
+	//go:embed defaults/reviewer.md
+	defaultReviewer []byte
 	// layout2Policy is what the step to layout 2 appends to policy.yaml;
 	// defaults/policy.yaml ends with the same text.
 	//go:embed migrations/layout2-policy.yaml
@@ -29,9 +36,11 @@ var (
 // files: evals live only in mint's own repository (R-EVAL-09).
 func Defaults() Files {
 	return Files{
-		ConfigFile: defaultConfig,
-		PolicyFile: defaultPolicy,
-		LabelsFile: defaultLabels,
+		ConfigFile:     defaultConfig,
+		PolicyFile:     defaultPolicy,
+		LabelsFile:     defaultLabels,
+		AgentsFile:     defaultAgents,
+		reviewerPrompt: defaultReviewer,
 	}.Clone()
 }
 
@@ -56,6 +65,7 @@ func DefaultMigrator() Migrator {
 	return Migrator{Layout: Layout, Steps: []Step{
 		{From: 1, Title: "Add critical areas, default owners and the agent confidence threshold to policy.yaml.", Apply: addCriticalAreas},
 		{From: 2, Title: "Add pre-land checks to policy.yaml.", Apply: addPreLandChecks},
+		{From: 3, Title: "Add the reviewer agent in agents.yaml and its prompt in reviewer.md.", Apply: addAgents},
 	}}
 }
 
@@ -71,15 +81,37 @@ func addPreLandChecks(f Files) (Files, error) {
 	return appendPolicy(f, 2, layout3Policy)
 }
 
-// appendPolicy bumps config.yaml from layout from to from+1 and appends
-// text to policy.yaml, if there is one.
-func appendPolicy(f Files, from int, text []byte) (Files, error) {
+// addAgents is the step from layout 3 to 4: it adds the default agents,
+// unless the user has files with those names.
+func addAgents(f Files) (Files, error) {
+	if err := bumpLayout(f, 3); err != nil {
+		return nil, err
+	}
+	for name, content := range map[string][]byte{AgentsFile: defaultAgents, reviewerPrompt: defaultReviewer} {
+		if _, exists := f[name]; !exists {
+			f[name] = content
+		}
+	}
+	return f, nil
+}
+
+// bumpLayout changes the layout in config.yaml from from to from+1.
+func bumpLayout(f Files, from int) error {
 	cfg := string(f[ConfigFile])
 	old, next := fmt.Sprintf("layout: %d\n", from), fmt.Sprintf("layout: %d\n", from+1)
 	if !strings.Contains(cfg, old) {
-		return nil, configErr(ConfigFile, "expected %s", strings.TrimSpace(old))
+		return configErr(ConfigFile, "expected %s", strings.TrimSpace(old))
 	}
 	f[ConfigFile] = []byte(strings.Replace(cfg, old, next, 1))
+	return nil
+}
+
+// appendPolicy bumps the layout and appends text to policy.yaml, if there
+// is one.
+func appendPolicy(f Files, from int, text []byte) (Files, error) {
+	if err := bumpLayout(f, from); err != nil {
+		return nil, err
+	}
 	policy, ok := f[PolicyFile]
 	if !ok {
 		return f, nil // no policy file: the defaults already apply
