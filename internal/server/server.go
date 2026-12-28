@@ -31,14 +31,19 @@ const cookieName = "mint_token"
 // Handler serves the API and the review UI for svc. Every request must carry token and
 // name host (the server's own address) in its Host header (ADR 0008).
 func Handler(svc *api.Service, token, host string) http.Handler {
+	return guard(handlers(svc, newSyncer(svc)), token, host)
+}
+
+// handlers answers the requests that guard lets through.
+func handlers(svc *api.Service, sync *syncer) http.Handler {
 	mux := http.NewServeMux()
 	for pattern, h := range routes(svc) {
 		mux.HandleFunc(pattern, h)
 	}
-	for pattern, h := range uiRoutes(svc) {
+	for pattern, h := range uiRoutes(svc, sync) {
 		mux.HandleFunc(pattern, h)
 	}
-	return guard(mux, token, host)
+	return mux
 }
 
 // routes are the API's operations by ServeMux pattern; each one is in

@@ -226,7 +226,7 @@ func dispatch(ctx context.Context, args []string, c *common, stdin io.Reader, ou
 		if len(pos) > 0 {
 			return usageErr("mint status takes no arguments")
 		}
-		st, err := svc.Status(ctx)
+		st, err := status(ctx, svc)
 		if err != nil {
 			return err
 		}
@@ -289,16 +289,6 @@ func printLabels(w io.Writer, v *api.LabelView) {
 	for _, o := range v.Options {
 		fmt.Fprintf(w, "  %-12s %s\n", o.Name, o.Description)
 	}
-}
-
-func printStatus(w io.Writer, st *api.Status) {
-	fmt.Fprintf(w, "Issues: %d open, %d in progress, %d done\n", st.Issues.Open, st.Issues.InProgress, st.Issues.Done)
-	fmt.Fprintf(w, "PRs:    %d open, %d awaiting human review, %d merged\n", st.PRs.Open, st.PRs.AwaitingHumanReview, st.PRs.Merged)
-	if !st.Factory.Running {
-		fmt.Fprintln(w, "Factory: idle")
-		return
-	}
-	fmt.Fprintf(w, "Factory: working on %s\n", strings.Join(st.Factory.Issues, ", "))
 }
 
 func printInit(w io.Writer, res *api.InitResult) {

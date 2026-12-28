@@ -277,13 +277,18 @@ func TestConcurrentEditsFromTwoClones(t *testing.T) {
 	bob.git("update-ref", ref, bad, tip)
 	must[*api.PR](t)(carol.svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "comment", Body: "More."}))
 	must[*api.SyncResult](t)(carol.svc.Sync(ctx, "origin"))
+	remoteTip := eval.Git(t, remote, "rev-parse", ref)
+	issue := must[*api.Issue](t)(bob.svc.AddIssue(ctx, api.AddIssueInput{Title: "fix: something else"}))
 	r, err = bob.svc.Sync(ctx, "origin")
-	if !errors.Is(err, api.ErrConflict) || len(r.Conflicts) != 1 || r.Pushed {
+	if !errors.Is(err, api.ErrConflict) || len(r.Conflicts) != 1 || !r.Pushed {
 		t.Fatalf("tampered record: %+v %v", r, err)
 	}
-	if bob.git("rev-parse", ref) != bad {
+	if bob.git("rev-parse", ref) != bad || eval.Git(t, remote, "rev-parse", ref) != remoteTip {
 		t.Fatal("a conflicting item was changed")
 	}
+	// The conflict holds back that PR only: Bob's new issue still gets out.
+	must[*api.SyncResult](t)(carol.svc.Sync(ctx, "origin"))
+	must[*api.Issue](t)(carol.svc.GetIssue(ctx, issue.ID))
 }
 
 func carolPush(c *clone) (string, error) {
