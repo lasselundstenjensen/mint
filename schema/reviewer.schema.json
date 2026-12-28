@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "No $schema here: Claude Code gets this file and refuses the one the others name",
   "$id": "https://mint.local/schema/reviewer.schema.json",
   "title": "What the reviewer agent answers. It gives no verdict: mint derives that",
   "type": "object",
