@@ -46,8 +46,8 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	}
 	// Moving the checked-out branch would leave the working tree showing
 	// the landed changes reversed; landing never touches the working tree.
-	if b, err := s.repo.CurrentBranch(ctx); err == nil && b == p.TargetBranch {
-		return nil, fmt.Errorf("%w: %s is checked out here; switch to another branch to land into it", core.ErrRule, b)
+	if err := s.notCheckedOut(ctx, p.TargetBranch); err != nil {
+		return nil, err
 	}
 	unlock, err := s.repo.Lock(ctx, p.TargetBranch, "land "+p.ID, staleLock)
 	if err != nil {
@@ -95,6 +95,15 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 		return nil, err
 	}
 	return s.recordLanding(ctx, p, who, core.Landing{Strategy: strategy, From: tip, To: to, Commits: commits, Checks: checks}, in.AgentName)
+}
+
+// notCheckedOut refuses to move a branch that some worktree has checked out.
+func (s *Service) notCheckedOut(ctx context.Context, branch string) error {
+	dir, err := s.repo.CheckedOutIn(ctx, branch)
+	if err == nil && dir != "" {
+		err = fmt.Errorf("%w: %s is checked out in %s: switch to another branch there, then try again", core.ErrRule, branch, dir)
+	}
+	return err
 }
 
 // recordLanding writes the landing record and closes the issues.
