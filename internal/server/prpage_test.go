@@ -169,7 +169,7 @@ func TestPRPageNamesTheAgentRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := text(page.String())
-	if want := "Agent version 2 with some-model, started by Alice . Run 01RUN"; strings.Count(got, want) != 1 || strings.Count(got, "Agent version") != 1 {
+	if want := "Agent version 2 with some-model, started by Alice. Run 01RUN"; strings.Count(got, want) != 1 || strings.Count(got, "Agent version") != 1 {
 		t.Errorf("page does not show %q once:\n%s", want, got)
 	}
 }
