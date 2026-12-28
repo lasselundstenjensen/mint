@@ -6,7 +6,7 @@ import (
 )
 
 // Agents is `.mint/agents.yaml`: the agents that mint runs (R-AGT-14, ADR
-// 0011). Without the file there are none.
+// 0012). Without the file there are none.
 type Agents struct {
 	Agents []Agent `yaml:"agents"`
 }
