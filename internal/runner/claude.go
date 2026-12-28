@@ -1,0 +1,105 @@
+// Package runner runs an agent as one process of a coding agent CLI (ADR
+// 0011). It knows nothing of issues, PRs or records.
+package runner
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Task is what one run of an agent gets.
+type Task struct {
+	Dir     string   // where it works; the only place it can write
+	Role    string   // the agent's own prompt: who it is and how it works
+	Input   string   // what to work on, as text
+	Model   string   // model ID
+	Tools   []string // the only built-in tools it has
+	Schema  string   // JSON schema of the answer
+	MaxTime time.Duration
+	MaxUSD  float64
+}
+
+// Result is what came out of a run. After an error it holds what is known.
+type Result struct {
+	Answer  json.RawMessage // follows Task.Schema
+	CostUSD float64         // as the CLI estimates it
+	Version string          // of the CLI
+	Output  string          // everything the CLI wrote, for the run's log
+}
+
+// ClaudeCode runs agents with Claude Code, which the user has installed and
+// signed in to. mint never sees the sign-in.
+type ClaudeCode struct {
+	Command string // "claude", or a path
+}
+
+// sandbox makes Claude Code run shell commands in its sandbox, or not start.
+const sandbox = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":true}}`
+
+// Run runs the task to its end and returns the answer.
+func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
+	version, err := exec.CommandContext(ctx, c.Command, "--version").Output()
+	if errors.Is(err, exec.ErrNotFound) {
+		return Result{}, fmt.Errorf("%s was not found: install Claude Code and sign in to it", c.Command)
+	}
+	if err != nil {
+		return Result{}, fmt.Errorf("%s --version: %w", c.Command, err)
+	}
+	limited, cancel := context.WithTimeout(ctx, task.MaxTime)
+	defer cancel()
+	cmd := exec.CommandContext(limited, c.Command, "-p",
+		"--model", task.Model,
+		"--append-system-prompt", task.Role,
+		"--output-format", "json", "--json-schema", task.Schema,
+		"--tools", strings.Join(task.Tools, ","),
+		"--max-budget-usd", strconv.FormatFloat(task.MaxUSD, 'f', -1, 64),
+		// Nobody is there to ask: what is not allowed is denied.
+		"--permission-mode", "dontAsk", "--permission-prompts", "none",
+		// The repository's settings, hooks and MCP servers are not loaded.
+		"--setting-sources", "user", "--strict-mcp-config",
+		"--settings", sandbox,
+		"--no-session-persistence",
+	)
+	cmd.Dir = task.Dir
+	cmd.Stdin = strings.NewReader(task.Input)
+	// SIGTERM lets Claude Code stop the commands it started.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 5 * time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	failed := cmd.Run()
+
+	res := Result{Version: strings.TrimSpace(string(version)), Output: stdout.String() + stderr.String()}
+	var out struct {
+		Subtype string          `json:"subtype"`
+		IsError bool            `json:"is_error"`
+		Result  string          `json:"result"`
+		Answer  json.RawMessage `json:"structured_output"`
+		CostUSD float64         `json:"total_cost_usd"`
+	}
+	readable := json.Unmarshal(stdout.Bytes(), &out) == nil
+	res.CostUSD = out.CostUSD
+	switch {
+	case ctx.Err() != nil:
+		return res, ctx.Err()
+	case limited.Err() != nil:
+		return res, fmt.Errorf("the agent passed its time limit of %s", task.MaxTime)
+	case !readable:
+		return res, fmt.Errorf("claude failed (%v): %s", failed, strings.TrimSpace(res.Output))
+	case out.IsError || failed != nil:
+		return res, fmt.Errorf("claude failed: %s", cmp.Or(out.Result, out.Subtype))
+	case len(out.Answer) == 0 || string(out.Answer) == "null":
+		return res, fmt.Errorf("the agent gave no answer in the asked form: %s", out.Result)
+	}
+	res.Answer = out.Answer
+	return res, nil
+}
