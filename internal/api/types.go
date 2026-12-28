@@ -378,8 +378,8 @@ type PRCounts struct {
 	Merged              int `json:"merged"`
 }
 
-// Factory says what the factory is working on (R-CLI-08). The factory
-// arrives in M7; until then it is always idle.
+// Factory says what a run in this clone is working on (R-CLI-08). Running
+// without issues means that it is between two.
 type Factory struct {
 	Running bool     `json:"running"`
 	Issues  []string `json:"issues"`

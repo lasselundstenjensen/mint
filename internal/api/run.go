@@ -96,10 +96,15 @@ const (
 //	                   └──────────◄──────────────────────┘
 //	                   until it is done, waits for a human, or fails
 //
-// An issue that waits or fails does not stop the others. Run ends early
-// only when ctx does; what was finished is recorded, and another run goes
-// on from there (R-FAC-03).
+// Only one run at a time works in a clone. An issue that waits or fails
+// does not stop the others. Run ends early only when ctx does; what was
+// finished is recorded, and another run goes on from there (R-FAC-03).
 func (s *Service) Run(ctx context.Context, names []string, agents Agents) ([]RunResult, error) {
+	end, err := s.startRun(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer end()
 	s.syncInRun(ctx)
 	issues, err := s.SelectIssues(ctx, names)
 	if err != nil {
@@ -107,6 +112,7 @@ func (s *Service) Run(ctx context.Context, names []string, agents Agents) ([]Run
 	}
 	results := []RunResult{}
 	for _, is := range issues {
+		s.workingOn(ctx, is.ID)
 		r := s.runIssue(ctx, is.ID, agents)
 		if ctx.Err() != nil {
 			return results, ctx.Err()
@@ -116,6 +122,33 @@ func (s *Service) Run(ctx context.Context, names []string, agents Agents) ([]Run
 		results = append(results, r)
 	}
 	return results, nil
+}
+
+// startRun refuses a second run in the same clone: both could open a
+// PR for the same issue. It returns the function that ends the run.
+func (s *Service) startRun(ctx context.Context) (func() error, error) {
+	locker, ok := s.store.(core.RunLocker)
+	if !ok {
+		return func() error { return nil }, nil
+	}
+	end, err := locker.StartRun(ctx)
+	if !errors.Is(err, core.ErrRunning) {
+		return end, err
+	}
+	on := ""
+	if _, issue, err := locker.Running(ctx); err == nil && issue != "" {
+		on = ", working on issue " + ShortID(issue)
+	}
+	return nil, fmt.Errorf("%w: %w here%s: wait for it to finish, or stop it and use mint run again", ErrRule, core.ErrRunning, on)
+}
+
+// workingOn notes the issue for mint status. The run does not depend on it.
+func (s *Service) workingOn(ctx context.Context, issue string) {
+	if locker, ok := s.store.(core.RunLocker); ok {
+		if err := locker.WorkingOn(ctx, issue); err != nil {
+			zerolog.Ctx(ctx).Warn().Err(err).Msg("mint status cannot show what the run works on")
+		}
+	}
 }
 
 func (s *Service) syncInRun(ctx context.Context) {

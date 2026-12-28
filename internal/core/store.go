@@ -140,6 +140,22 @@ type Syncer interface {
 	LastSync(ctx context.Context) (time.Time, error)
 }
 
+// ErrRunning is returned when another run is going on in this repository.
+var ErrRunning = errors.New("another mint run is going on")
+
+// RunLocker is implemented by backends where two runs could be started in
+// the same place, such as the local backend (R-FAC-03).
+type RunLocker interface {
+	// StartRun claims the repository for one run and returns the function
+	// that ends it, or ErrRunning. A run that crashed holds no claim.
+	StartRun(ctx context.Context) (end func() error, err error)
+	// WorkingOn notes the issue the run has started on.
+	WorkingOn(ctx context.Context, issue string) error
+	// Running reports whether a run is going on, and on which issue: empty
+	// while it is between issues.
+	Running(ctx context.Context) (running bool, issue string, err error)
+}
+
 // SyncResult reports what a sync did.
 type SyncResult struct {
 	Remote    string
