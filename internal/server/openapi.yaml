@@ -413,6 +413,43 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Status"}
+  /api/v1/commits/{commit}/pr:
+    get:
+      summary: The PR that landed a commit, with its reviews and landing (R-MRG-04).
+      parameters:
+        - name: commit
+          in: path
+          required: true
+          description: A commit SHA, or anything else git can resolve to a commit.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The PR.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PR"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /api/v1/verification:
+    get:
+      summary: The commits on a branch that did not come through review, and why (R-MRG-05).
+      parameters:
+        - name: branch
+          in: query
+          required: true
+          schema: {type: string}
+        - name: since
+          in: query
+          description: Check only what came after this commit. Without it, the whole branch is checked.
+          schema: {type: string}
+      responses:
+        "200":
+          description: What was checked and what was flagged.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Verification"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
 components:
   parameters:
     issue:
@@ -890,3 +927,20 @@ components:
       properties:
         pr: {type: string, description: "The PR's full ID or a unique prefix or suffix."}
         agent: {type: string, description: "Set when an agent does it."}
+    Verification:
+      type: object
+      required: [checked, flagged]
+      additionalProperties: false
+      properties:
+        checked: {type: integer, minimum: 0, description: "How many commits were checked."}
+        flagged:
+          type: array
+          items: {$ref: "#/components/schemas/FlaggedCommit"}
+    FlaggedCommit:
+      type: object
+      required: [commit, subject, reason]
+      additionalProperties: false
+      properties:
+        commit: {$ref: "#/components/schemas/SHA"}
+        subject: {type: string}
+        reason: {type: string, minLength: 1, description: "The first check it failed."}

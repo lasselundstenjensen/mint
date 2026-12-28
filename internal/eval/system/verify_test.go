@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +14,7 @@ import (
 )
 
 // TestVerify plants commits on main between two honest landings and checks
-// that Verify flags exactly the planted ones, each for the right reason
+// that Verify flags exactly the planted ones, each for the first check it fails
 // (R-MRG-05). See landFixture for the start:
 //
 //	main:  ... m1 ── PR 1, rebased (2 commits) ── planted ... ── PR 2, squashed
@@ -23,9 +22,9 @@ import (
 //
 //	planted commit                               committer   why it is flagged
 //	------------------------------------------   ---------   ----------------------
-//	a direct commit                              Alice       no trailer
-//	a policy change                              Alice       no trailer
-//	an eval baseline change                      Alice       no trailer
+//	a direct commit                              Alice       not committed by mint
+//	a policy change                              Alice       not committed by mint
+//	an eval baseline change                      "mint"      no trailer
 //	other content under PR 1's trailers          "mint"      PR 1 did not land it
 //	trailers naming a PR that does not exist     "mint"      no such PR
 //	other content under PR 3's trailers, with    "mint"      not the approved patch
@@ -85,10 +84,10 @@ func TestVerify(t *testing.T) {
 
 			pr3 := openPR("three")
 			approve(pr3.ID)
-			plant("b.txt", "feat: direct", "Alice", "no Mint-PR trailer")
+			plant("b.txt", "feat: direct", "Alice", "not committed by mint")
 			plant(".mint/policy.yaml", "chore: relax policy", "Alice", "not committed by mint")
-			plant("evals/baseline.json", "test: move the baseline", "Alice", "no Mint-PR trailer")
-			plant("c.txt", copied, "mint", "PR "+pr1.ID+" did not land it")
+			plant("evals/baseline.json", "test: move the baseline", "mint", "no Mint-PR trailer")
+			plant("c.txt", copied, "mint", "PR "+pr1.ID+", but that PR did not land it")
 			plant("d.txt", strings.ReplaceAll(copied, pr1.ID, "01ARZ3NDEKTSV4RRFFQ69G5FAV"), "mint", "there is no PR")
 			from := eval.Git(t, dir, "rev-parse", "main")
 			forged := plant("e.txt", "feat: three\n\nMint-PR: "+pr3.ID+"\nMint-Revision: "+pr3.Revisions[0].Head+
@@ -112,9 +111,9 @@ func TestVerify(t *testing.T) {
 			for _, f := range got.Flagged {
 				reason, planted := want[f.Commit]
 				if !planted {
-					t.Errorf("flagged an honest commit %q: %v", f.Subject, f.Reasons)
-				} else if !slices.ContainsFunc(f.Reasons, func(r string) bool { return strings.Contains(r, reason) }) {
-					t.Errorf("%q flagged for %v, want %q", f.Subject, f.Reasons, reason)
+					t.Errorf("flagged an honest commit %q: %s", f.Subject, f.Reason)
+				} else if !strings.Contains(f.Reason, reason) {
+					t.Errorf("%q flagged for %q, want %q", f.Subject, f.Reason, reason)
 				}
 				delete(want, f.Commit)
 			}
