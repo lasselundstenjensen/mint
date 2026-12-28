@@ -80,7 +80,7 @@ the repository's `.gitignore`.
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
 | `internal/eval` | eval harness, imported only by tests (ADR 0004) |
-| `schema/` | JSON Schemas for records and `--json` output |
+| `schema/` | JSON Schemas for records, `--json` output and what agents answer |
 
 `internal/arch_test.go` enforces these import rules. The domain model is
 drawn in [`docs/architecture/domain-model.md`](docs/architecture/domain-model.md).
