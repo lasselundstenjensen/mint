@@ -288,7 +288,7 @@ func (s *Service) author(ctx context.Context, is *Issue, agents Agents) error {
 		return err
 	}
 	var title, description string
-	head, err := s.inWorktree(ctx, tip, func(dir string) (err error) {
+	head, err := s.inClone(ctx, "author", tip, func(dir string) (err error) {
 		title, description, err = agents.Author(ctx, AgentTask{Issue: is, Dir: dir})
 		return err
 	})
@@ -323,7 +323,7 @@ func (s *Service) author(ctx context.Context, is *Issue, agents Agents) error {
 // review has the reviewer agent review the PR's current revision.
 func (s *Service) review(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
 	var in ReviewInput
-	if _, err := s.inWorktree(ctx, pr.Revisions[len(pr.Revisions)-1].Head, func(dir string) (err error) {
+	if _, err := s.inClone(ctx, "reviewer", pr.Revisions[len(pr.Revisions)-1].Head, func(dir string) (err error) {
 		in, err = agents.Review(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
 		return err
 	}); err != nil {
@@ -354,7 +354,7 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 		_, err := s.UpdatePR(ctx, pr.ID, "fixer")
 		return err
 	}
-	head, err := s.inWorktree(ctx, from, func(dir string) error {
+	head, err := s.inClone(ctx, "fixer", from, func(dir string) error {
 		return agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
 	})
 	if err != nil {
@@ -370,20 +370,24 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 	return err
 }
 
-// inWorktree lets work happen in a temporary checkout of commit and
-// returns the commit it ended on.
-func (s *Service) inWorktree(ctx context.Context, commit string, work func(dir string) error) (string, error) {
-	dir, remove, err := s.repo.Worktree(ctx, commit)
+// inClone lets an agent work in a temporary clone at commit and returns the
+// commit it ended on.
+func (s *Service) inClone(ctx context.Context, agent, commit string, work func(dir string) error) (string, error) {
+	who, err := core.NewAgent(agent)
+	if err != nil {
+		return "", err
+	}
+	dir, remove, err := s.repo.AgentClone(ctx, commit, who)
 	if err != nil {
 		return "", err
 	}
 	defer func() {
-		if err := remove(context.WithoutCancel(ctx)); err != nil {
-			zerolog.Ctx(ctx).Warn().Str("dir", dir).Err(err).Msg("could not remove agent worktree")
+		if err := remove(); err != nil {
+			zerolog.Ctx(ctx).Warn().Str("dir", dir).Err(err).Msg("could not remove agent clone")
 		}
 	}()
 	if err := work(dir); err != nil {
 		return "", err
 	}
-	return s.repo.WorktreeHead(ctx, dir)
+	return s.repo.TakeCommits(ctx, dir)
 }

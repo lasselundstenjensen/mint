@@ -86,9 +86,15 @@ type Repo interface {
 	// from the repository's working tree, and returns the directory with
 	// a function that removes it.
 	Worktree(ctx context.Context, commit string) (string, func(context.Context) error, error)
-	// WorktreeHead returns the commit checked out in a directory that
-	// Worktree returned, with any commits made there since.
-	WorktreeHead(ctx context.Context, dir string) (string, error)
+	// AgentClone checks a commit out in a new temporary clone for an agent
+	// to work in, and returns its directory with a function that removes
+	// it. Commits made there are the agent's. The clone has no remote and
+	// none of mint's records, so git in it cannot change the repository
+	// (R-AGT-02, ADR 0011).
+	AgentClone(ctx context.Context, commit string, agent Actor) (string, func() error, error)
+	// TakeCommits copies the commits made in an agent's clone into the
+	// repository, without moving a branch, and returns the last one.
+	TakeCommits(ctx context.Context, dir string) (string, error)
 	// KeepRebased keeps a rebased result that became a new revision of a
 	// PR (R-MRG-06) on refs/mint/rebased/<pr>/<revision>, so it is shared
 	// like the records, and returns the ref. The ref is written once.
