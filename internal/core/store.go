@@ -165,6 +165,12 @@ type RunLocker interface {
 	Running(ctx context.Context) (running bool, issue string, err error)
 }
 
+// RunLogger is implemented by backends that keep the logs of agent runs.
+type RunLogger interface {
+	// LogRun keeps the log of an agent's run.
+	LogRun(ctx context.Context, run string, log []byte) error
+}
+
 // SyncResult reports what a sync did.
 type SyncResult struct {
 	Remote    string

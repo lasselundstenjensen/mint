@@ -17,8 +17,9 @@ diffs and interdiffs, and syncs records between clones (M3). It applies
 the merge policy and escalations (M4), and lands approved PRs with
 pre-land checks (M5). `mint review` lists the PRs in the browser; reviewing
 there is being built (M6). `mint run` takes issues through author, review, fix
-and landing (M7), but the agents that write and review code (M8, M9) are not
-built yet, so for now it only lands approved PRs. Neither is the GitHub
+and landing (M7). Its reviewer agent runs with Claude Code, which you install
+and sign in to yourself (M8); the agents that write code (M9) are not built
+yet, so for now it reviews and lands existing PRs. Neither is the GitHub
 backend.
 
 ## Build and test

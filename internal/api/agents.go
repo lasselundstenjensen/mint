@@ -1,0 +1,155 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/lasselundstenjensen/mint/internal/config"
+	"github.com/lasselundstenjensen/mint/internal/core"
+	"github.com/lasselundstenjensen/mint/internal/runner"
+	"github.com/lasselundstenjensen/mint/schema"
+)
+
+// agentSetup is how an agent is configured.
+type agentSetup struct {
+	config.Agent
+	prompt string // the content of its prompt file
+}
+
+// hash tells this setup from any other (R-AGT-03).
+func (a agentSetup) hash() (string, error) {
+	data, err := json.Marshal(a.Agent)
+	return fmt.Sprintf("%x", sha256.Sum256(append(data, a.prompt...))), err
+}
+
+// agentWithRole is the first agent with this role in agents.yaml at the tip
+// of branch. A PR is worked on by the agents of the branch it targets, so
+// it cannot change the agent that reviews it (ADR 0011).
+func (s *Service) agentWithRole(ctx context.Context, branch, role string) (agentSetup, error) {
+	agents, prompts, err := config.ParseAgents(func(name string) ([]byte, error) {
+		data, err := s.repo.ReadFile(ctx, branch, config.Dir+"/"+name)
+		if errors.Is(err, core.ErrNotFound) {
+			return nil, nil
+		}
+		return data, err
+	})
+	if err != nil {
+		return agentSetup{}, err
+	}
+	for _, a := range agents.Agents {
+		if a.Role == role {
+			return agentSetup{a, string(prompts[a.Prompt])}, nil
+		}
+	}
+	return agentSetup{}, fmt.Errorf("%s/%s on %s lists no %s: add one", config.Dir, config.AgentsFile, branch, role)
+}
+
+// startAgent returns the context for one run of an agent on an issue. What
+// the agent does with it is signed with the run.
+func (s *Service) startAgent(ctx context.Context, a agentSetup, issue string) (context.Context, error) {
+	id, err := core.NewID(s.now())
+	if err != nil {
+		return nil, err
+	}
+	hash, err := a.hash()
+	if err != nil {
+		return nil, err
+	}
+	person, err := s.actor(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	return withAgentRun(ctx, core.AgentRun{ID: id, Version: a.Version, Model: a.Model, Config: hash, Issue: issue, StartedBy: person}), nil
+}
+
+// ClaudeCode are the agents of .mint/agents.yaml, run with Claude Code
+// (ADR 0011). command is how to start it, normally "claude".
+func (s *Service) ClaudeCode(command string) Agents {
+	return claudeCode{s, runner.ClaudeCode{Command: command}}
+}
+
+type claudeCode struct {
+	svc    *Service
+	runner runner.ClaudeCode
+}
+
+func (claudeCode) Author(context.Context, AgentTask) (string, string, error) {
+	return "", "", noAgent("author")
+}
+
+func (claudeCode) Fix(context.Context, AgentTask) error { return noAgent("fixer") }
+
+func noAgent(role string) error {
+	return fmt.Errorf("mint has no %s agent yet: it is planned for milestone M9 (see docs/plan.md)", role)
+}
+
+// Review gives the agent the issue, the PR and its diff as text, and lets it
+// read the code but not change it.
+func (c claudeCode) Review(ctx context.Context, task AgentTask) (ReviewInput, error) {
+	diff, err := c.svc.Diff(ctx, task.PR.ID, task.PR.Revision)
+	if err != nil {
+		return ReviewInput{}, err
+	}
+	policy, err := c.svc.policyAt(ctx, task.PR.TargetBranch)
+	if err != nil {
+		return ReviewInput{}, err
+	}
+	answer, err := c.run(ctx, task, reviewerInput(task.Issue, task.PR, diff), "reviewer", "Read", "Glob", "Grep")
+	if err != nil {
+		return ReviewInput{}, err
+	}
+	return reviewFrom(answer, task.PR.CriticalAreas, policy.ConfidenceThreshold)
+}
+
+// runLog is the log of one run of an agent: all that went in and came out
+// (R-AGT-11).
+type runLog struct {
+	core.AgentRun
+	Agent   config.Agent `json:"agent"`
+	Prompt  string       `json:"prompt"`
+	Input   string       `json:"input"`
+	PR      string       `json:"pr,omitempty"`
+	Started time.Time    `json:"started"`
+	Ended   time.Time    `json:"ended"`
+	CLI     string       `json:"cli"` // version of Claude Code
+	CostUSD float64      `json:"cost_usd"`
+	Output  string       `json:"output"`
+	Error   string       `json:"error,omitempty"`
+}
+
+// run runs the agent on input and returns its answer, which follows the
+// named schema. It logs the run also when that fails or is stopped.
+func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer string, tools ...string) (json.RawMessage, error) {
+	form, err := schema.FS.ReadFile(answer + ".schema.json")
+	if err != nil {
+		return nil, err
+	}
+	a := task.setup
+	log := runLog{AgentRun: *agentRun(ctx), Agent: a.Agent, Prompt: a.prompt, Input: input, Started: c.svc.now()}
+	if task.PR != nil {
+		log.PR = task.PR.ID
+	}
+	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
+		MaxTime: time.Duration(a.MaxMinutes) * time.Minute, MaxUSD: a.MaxUSD})
+	log.Ended, log.CLI, log.CostUSD, log.Output = c.svc.now(), res.Version, res.CostUSD, res.Output
+	if failed != nil {
+		log.Error = failed.Error()
+	}
+	return res.Answer, errors.Join(failed, c.svc.logRun(context.WithoutCancel(ctx), log))
+}
+
+func (s *Service) logRun(ctx context.Context, log runLog) error {
+	logger, ok := s.store.(core.RunLogger)
+	if !ok {
+		return errors.New("this backend cannot keep the log of an agent's run")
+	}
+	data, err := json.MarshalIndent(log, "", "  ")
+	if err != nil {
+		return err
+	}
+	return logger.LogRun(ctx, log.ID, data)
+}

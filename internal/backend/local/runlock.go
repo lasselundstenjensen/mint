@@ -81,6 +81,19 @@ func (s *Store) Running(ctx context.Context) (bool, string, error) {
 	return true, string(issue), err
 }
 
+// LogRun implements core.RunLogger. The logs stay on this machine, and only
+// this user can read them: they can hold secrets (ADR 0011).
+func (s *Store) LogRun(ctx context.Context, run string, log []byte) error {
+	path, err := s.gitFile(ctx, filepath.Join("mint", "runs", run+".json"))
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, log, 0o600)
+}
+
 // gitFile is the path of a file inside .git: what is in it is about this
 // clone and nobody else's business. All worktrees of the clone share it.
 func (s *Store) gitFile(ctx context.Context, name string) (string, error) {

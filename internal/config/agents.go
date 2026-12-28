@@ -13,13 +13,13 @@ type Agents struct {
 
 // Agent is one agent. A run that passes a limit is stopped.
 type Agent struct {
-	Name       string  `yaml:"name"`
-	Role       string  `yaml:"role"`
-	Version    string  `yaml:"version"` // raise it when the agent changes
-	Model      string  `yaml:"model"`
-	Prompt     string  `yaml:"prompt"` // a file in .mint/
-	MaxMinutes int     `yaml:"max_minutes"`
-	MaxUSD     float64 `yaml:"max_usd"`
+	Name       string  `yaml:"name" json:"name"`
+	Role       string  `yaml:"role" json:"role"`
+	Version    string  `yaml:"version" json:"version"` // raise it when the agent changes
+	Model      string  `yaml:"model" json:"model"`
+	Prompt     string  `yaml:"prompt" json:"prompt"` // a file in .mint/
+	MaxMinutes int     `yaml:"max_minutes" json:"max_minutes"`
+	MaxUSD     float64 `yaml:"max_usd" json:"max_usd"`
 }
 
 // Roles are the valid values of an agent's role (R-AGT-01).
@@ -27,6 +27,26 @@ var Roles = []string{"orchestrator", "architect", "author", "reviewer", "fixer"}
 
 // mintName is the name mint lands and commits under.
 const mintName = "mint"
+
+// ParseAgents parses agents.yaml as Parse does, and returns it with the
+// prompt files it names. read returns nil for a file that is not there.
+func ParseAgents(read func(name string) ([]byte, error)) (Agents, Files, error) {
+	var a Agents
+	data, err := read(AgentsFile)
+	if err != nil || data == nil {
+		return a, nil, err
+	}
+	if err := decode(Files{AgentsFile: data}, AgentsFile, &a, true); err != nil {
+		return a, nil, err
+	}
+	prompts := Files{}
+	for _, x := range a.Agents {
+		if prompts[x.Prompt], err = read(x.Prompt); err != nil {
+			return a, nil, err
+		}
+	}
+	return a, prompts, a.validate(prompts)
+}
 
 // validate checks the agents; f holds their prompt files. The form of a
 // name is checked where names become identities, by core.NewAgent.
