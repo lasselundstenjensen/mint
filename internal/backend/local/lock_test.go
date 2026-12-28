@@ -74,7 +74,7 @@ func TestStaleLock(t *testing.T) {
 	eval.Rule(t, "E-MRG-06")
 	s, _ := newRepo(t)
 	var logs bytes.Buffer
-	ctx := zerolog.New(&logs).WithContext(context.Background())
+	ctx := zerolog.New(&logs).Level(zerolog.InfoLevel).WithContext(context.Background())
 	crashed, err := s.Lock(ctx, "main", "crashed", time.Minute)
 	if err != nil {
 		t.Fatal(err)

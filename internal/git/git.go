@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/rs/zerolog"
 )
 
 // Git runs git commands in one repository.
@@ -44,12 +46,16 @@ func (g *Git) RunRaw(ctx context.Context, env []string, stdin string, args ...st
 	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
+	start := time.Now()
+	err := cmd.Run()
+	if err != nil {
 		// stdout is returned too: some commands, such as merge-tree, report
 		// on stdout when they fail.
-		return out.String(), &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
+		err = &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
 	}
-	return out.String(), nil
+	// A failure is often an answer, such as "no such ref", so it is no warning.
+	zerolog.Ctx(ctx).Debug().Strs("args", args).Str("dir", g.Dir).Dur("duration", time.Since(start)).Err(err).Msg("git command")
+	return out.String(), err
 }
 
 // GitError carries git's stderr so callers can report it.
