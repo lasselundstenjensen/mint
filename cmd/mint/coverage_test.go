@@ -25,6 +25,7 @@ var coverage = map[string][]string{
 	"reviews":            {"post /api/v1/prs/{id}/reviews", "post /api/v1/prs/{id}/amendments"},
 	"review threads":     {"get /api/v1/prs/{id}", "post /api/v1/prs/{id}/threads"},
 	"timeline":           {"get /api/v1/prs/{id}", "get /api/v1/issues/{id}"},
+	"trace and verify":   {"get /api/v1/commits/{commit}/pr", "get /api/v1/verification"},
 	"live updates":       {"get /api/v1/events"},
 	"API description":    {"get /api/v1/openapi.yaml"},
 
@@ -38,8 +39,8 @@ var coverage = map[string][]string{
 // E-API-01 gets its tag on TestAPICoverage once only mint init is left.
 var notServed = map[string]string{
 	"mint init": "the server only runs once mint is set up",
-	"mint run":  "built in M7",
-	"board":     "not built, and in no milestone yet (R-BRD-01 to R-BRD-03)",
+	"mint run":  "runs start on the command line; no API operation starts one yet",
+	"board":     "comes with the v2 UI (R-BRD-01 to R-BRD-03)",
 }
 
 // TestAPICoverage compares coverage with the API and the CLI:

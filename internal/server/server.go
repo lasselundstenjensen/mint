@@ -31,16 +31,16 @@ const cookieName = "mint_token"
 // Handler serves the API and the review UI for svc. Every request must carry token and
 // name host (the server's own address) in its Host header (ADR 0008).
 func Handler(svc *api.Service, token, host string) http.Handler {
-	return guard(handlers(svc), token, host)
+	return guard(handlers(svc, newSyncer(svc)), token, host)
 }
 
 // handlers answers the requests that guard lets through.
-func handlers(svc *api.Service) http.Handler {
+func handlers(svc *api.Service, sync *syncer) http.Handler {
 	mux := http.NewServeMux()
 	for pattern, h := range routes(svc) {
 		mux.HandleFunc(pattern, h)
 	}
-	for pattern, h := range uiRoutes(svc) {
+	for pattern, h := range uiRoutes(svc, sync) {
 		mux.HandleFunc(pattern, h)
 	}
 	return mux
@@ -51,6 +51,7 @@ func handlers(svc *api.Service) http.Handler {
 func routes(svc *api.Service) map[string]http.HandlerFunc {
 	all := issueRoutes(svc)
 	maps.Copy(all, prRoutes(svc))
+	maps.Copy(all, historyRoutes(svc))
 	all["GET /api/v1/openapi.yaml"] = func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
 		w.Write(openAPI)
@@ -122,6 +123,25 @@ func prRoutes(svc *api.Service) map[string]http.HandlerFunc {
 			in.PR = id
 			return svc.Land(ctx, in)
 		}),
+	}
+}
+
+// historyRoutes check what is on a branch against its reviews.
+func historyRoutes(svc *api.Service) map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/commits/{commit}/pr": func(w http.ResponseWriter, r *http.Request) {
+			out, err := svc.Trace(r.Context(), r.PathValue("commit"))
+			reply(w, r, out, err)
+		},
+		"GET /api/v1/verification": func(w http.ResponseWriter, r *http.Request) {
+			q := r.URL.Query()
+			if q.Get("branch") == "" {
+				reply(w, r, nil, fmt.Errorf("%w: name the branch to verify: ?branch=main", errBadRequest))
+				return
+			}
+			out, err := svc.Verify(r.Context(), q.Get("branch"), q.Get("since"))
+			reply(w, r, out, err)
+		},
 	}
 }
 

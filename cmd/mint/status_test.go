@@ -73,7 +73,7 @@ func TestStatusSyncs(t *testing.T) {
 		start := time.Now()
 		text, _, code := mint(t, alice, "status")
 		if took := time.Since(start); code != 0 || took > 10*time.Second || !strings.Contains(text, "Issues: 2 open") ||
-			!strings.Contains(text, "Synced: "+last.Local().Format("2 Jan 2006 15:04")) || !strings.Contains(text, "Sync problem: ") {
+			!strings.Contains(text, "Synced: "+last.Local().Format("2 Jan 2006 15:04")) || !strings.Contains(text, "Sync problem: ") || strings.Contains(text, "--refmap") {
 			t.Errorf("remote %s: exit %d after %v\n%s", name, code, took, text)
 		}
 	}

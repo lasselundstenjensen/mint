@@ -47,6 +47,9 @@ type Repo interface {
 	MergeBase(ctx context.Context, a, b string) (string, error)
 	// CurrentBranch returns the checked-out branch name.
 	CurrentBranch(ctx context.Context) (string, error)
+	// CheckedOutIn returns the directory of the working tree that has the
+	// branch checked out, here or in another worktree; empty when none has.
+	CheckedOutIn(ctx context.Context, branch string) (string, error)
 	// Identity returns the configured user.
 	Identity(ctx context.Context) (name, email string, err error)
 	// Diff returns the unified diff from one commit to another with the
@@ -83,6 +86,9 @@ type Repo interface {
 	// from the repository's working tree, and returns the directory with
 	// a function that removes it.
 	Worktree(ctx context.Context, commit string) (string, func(context.Context) error, error)
+	// WorktreeHead returns the commit checked out in a directory that
+	// Worktree returned, with any commits made there since.
+	WorktreeHead(ctx context.Context, dir string) (string, error)
 	// KeepRebased keeps a rebased result that became a new revision of a
 	// PR (R-MRG-06) on refs/mint/rebased/<pr>/<revision>, so it is shared
 	// like the records, and returns the ref. The ref is written once.
@@ -135,6 +141,22 @@ type Syncer interface {
 	SyncRemote(ctx context.Context) (string, error)
 	// LastSync is when records were last pushed to a remote; zero if never.
 	LastSync(ctx context.Context) (time.Time, error)
+}
+
+// ErrRunning is returned when another run is going on in this repository.
+var ErrRunning = errors.New("another mint run is going on")
+
+// RunLocker is implemented by backends where two runs could be started in
+// the same place, such as the local backend (R-FAC-03).
+type RunLocker interface {
+	// StartRun claims the repository for one run and returns the function
+	// that ends it, or ErrRunning. A run that crashed holds no claim.
+	StartRun(ctx context.Context) (end func() error, err error)
+	// WorkingOn notes the issue the run has started on.
+	WorkingOn(ctx context.Context, issue string) error
+	// Running reports whether a run is going on, and on which issue: empty
+	// while it is between issues.
+	Running(ctx context.Context) (running bool, issue string, err error)
 }
 
 // SyncResult reports what a sync did.

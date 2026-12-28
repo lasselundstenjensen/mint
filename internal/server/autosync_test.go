@@ -161,3 +161,41 @@ func TestReviewDoesNotWaitForSync(t *testing.T) {
 		t.Errorf("status %d, page and stop took %v", resp.StatusCode, took)
 	}
 }
+
+// TestPagesShowSync: the bottom of every page fetches /sync, which says
+// when records were last shared and what went wrong (ADR 0009).
+//
+//	no sync has ended yet    nothing
+//	no remote                "No remote to sync with"
+//	synced                   "Last synced" and when
+//	remote gone              "Could not sync", why, and when it last worked
+func TestPagesShowSync(t *testing.T) {
+	t.Parallel()
+	h, id := reviewedPR(t)
+	for _, path := range []string{"/", "/prs/" + id, "/prs/" + id + "/diff"} {
+		if page := get(t, h, path, host, token).Body.String(); !strings.Contains(page, `hx-get="/sync"`) {
+			t.Errorf("%s does not show the sync", path)
+		}
+	}
+
+	at := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	const when = `datetime="2026-12-27T12:00:00Z"`
+	for _, c := range []struct {
+		state     *api.SyncState
+		has, lack string
+	}{
+		{nil, "", "sync"},
+		{&api.SyncState{}, "No remote to sync with", "Could not"},
+		{&api.SyncState{Remote: "origin", LastSuccess: &at}, when, "Could not"},
+		{&api.SyncState{Remote: "origin", LastSuccess: &at, Problem: "no <network>\ngit details"}, "Could not sync: no &lt;network&gt;", "git details"},
+		{&api.SyncState{Remote: "origin", LastSuccess: &at, Problem: "gone"}, when, "yet"},
+		{&api.SyncState{Remote: "origin", Problem: "gone"}, "Not synced with other clones yet", "Last synced"},
+	} {
+		sync := newSyncer(nil)
+		sync.last.Store(c.state)
+		rec := get(t, guard(handlers(nil, sync), token, host), "/sync", host, token)
+		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, c.has) || strings.Contains(body, c.lack) {
+			t.Errorf("%+v: status %d\n%s\nwant %q, not %q", c.state, rec.Code, body, c.has, c.lack)
+		}
+	}
+}

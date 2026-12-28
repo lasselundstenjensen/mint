@@ -62,7 +62,7 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 	// --refmap= stops git from also updating refs/mint/* through the
 	// configured refspec, which fails for diverged items.
 	if _, err := s.git.RunEnv(ctx, noPrompt, "", "fetch", "--quiet", "--no-tags", "--prune", "--refmap=", remote, "+refs/mint/*:"+prefix+"*", noLocks); err != nil {
-		return nil, fmt.Errorf("fetching mint records from %s failed: %w: check the remote with git remote -v", remote, err)
+		return nil, fmt.Errorf("fetching mint records from %s failed: %s", remote, gitSaid(err))
 	}
 	out, err := s.git.Run(ctx, "", "for-each-ref", "--format=%(refname) %(objectname)", prefix)
 	if err != nil {
@@ -125,10 +125,20 @@ func (s *Store) syncOnce(ctx context.Context, remote string) (*core.SyncResult, 
 		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "rejected") || strings.Contains(ge.Stderr, "failed to push")) {
 			return nil, fmt.Errorf("pushing mint records to %s failed: %w: %s", remote, errRejected, ge.Stderr)
 		}
-		return nil, fmt.Errorf("pushing mint records to %s failed: %w", remote, err)
+		return nil, fmt.Errorf("pushing mint records to %s failed: %s", remote, gitSaid(err))
 	}
 	res.Pushed = true
 	return res, s.saveLastSync(ctx, time.Now())
+}
+
+// gitSaid is git's own message, without the long command mint ran: people
+// read it in mint status and at the bottom of each page.
+func gitSaid(err error) string {
+	var ge *git.GitError
+	if errors.As(err, &ge) && ge.Stderr != "" {
+		return ge.Stderr
+	}
+	return err.Error()
 }
 
 func (s *Store) isAncestor(ctx context.Context, a, b string) bool {

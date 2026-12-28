@@ -22,18 +22,25 @@ import (
 //go:embed ui
 var uiFiles embed.FS
 
-var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.ShortID, "open": isOpen}).ParseFS(uiFiles, "ui/*.html"))
+var pages = template.Must(template.New("").Funcs(template.FuncMap{"short": api.ShortID, "open": isOpen, "firstLine": firstLine}).ParseFS(uiFiles, "ui/*.html"))
 
 // isOpen reports whether the PR still takes reviews.
 func isOpen(pr *api.PR) bool { return pr.State != "closed" && pr.State != "merged" }
 
+// firstLine leaves out the details git adds on further lines.
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}
+
 // uiRoutes are the review UI's pages and files by ServeMux pattern. Pages
 // call the service API in-process, like the JSON routes (ADR 0008).
-func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
+func uiRoutes(svc *api.Service, sync *syncer) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /{$}":           func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
 		"GET /prs/{id}":      func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
 		"GET /prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
+		"GET /sync":          func(w http.ResponseWriter, r *http.Request) { syncPart(sync, w, r) },
 		"GET /style.css":     uiFile("style.css"),
 		"GET /live.js":       uiFile("live.js"),
 		// Unchanged from npm, both 0BSD (ADR 0008): dist/htmx.min.js of
@@ -44,6 +51,18 @@ func uiRoutes(svc *api.Service) map[string]http.HandlerFunc {
 		"POST /prs/{id}/reviews": func(w http.ResponseWriter, r *http.Request) { submitReview(svc, w, r) },
 		"POST /prs/{id}/threads": func(w http.ResponseWriter, r *http.Request) { changeThread(svc, w, r) },
 	}
+}
+
+// syncPart is the bottom of every page: when records were last shared with
+// other clones, and what went wrong if they were not. It is empty until
+// the first sync has ended.
+func syncPart(sync *syncer, w http.ResponseWriter, r *http.Request) {
+	state := sync.last.Load()
+	if state == nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	render(w, r, "sync", state)
 }
 
 // uiFile serves one embedded file.
