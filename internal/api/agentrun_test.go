@@ -1,11 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rs/zerolog"
 
 	"github.com/lasselundstenjensen/mint/internal/core"
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -40,11 +43,15 @@ func TestRecordsNameTheAgentRun(t *testing.T) {
 	}
 	run := core.AgentRun{ID: issue.ID, Version: "1", Model: "claude-opus-5-6", Config: strings.Repeat("a", 64), Issue: issue.ID,
 		StartedBy: core.Actor{Name: "Alice", Email: "alice@example.com", Kind: core.Human}}
-	inRun := withAgentRun(ctx, run)
+	var log bytes.Buffer
+	inRun := withAgentRun(zerolog.New(&log).WithContext(ctx), run)
 
 	pr, err := svc.OpenPR(inRun, OpenPRInput{Title: "feat: add x", AgentName: "author"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if line := log.String(); !strings.Contains(line, `"run":"`+run.ID+`"`) || !strings.Contains(line, `"by":"author"`) {
+		t.Errorf("mint's log does not name the run and the agent: %s", line)
 	}
 	if _, err := svc.SubmitReview(inRun, ReviewInput{PR: pr.ID, Verdict: "comment", Body: "I am watching."}); err != nil {
 		t.Fatal(err)
