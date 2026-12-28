@@ -47,3 +47,15 @@
 </div>{{end}}
 
 {{define "commentrow"}}<tr class="box"><td colspan="4">{{template "comment" .}}</td></tr>{{end}}
+
+{{define "foot"}}<footer class="muted" hx-get="/sync" hx-trigger="load, every 10s"></footer>
+</body>
+</html>{{end}}
+
+{{define "sync"}}
+{{- if and (not .Remote) (not .Problem)}}No remote to sync with. Issues, PRs and reviews stay in this clone.
+{{- else}}
+{{- if .Problem}}<p class="refused">Could not sync: {{firstLine .Problem}}</p>{{end}}
+{{- with .LastSuccess}}Last synced with other clones {{template "time" .}}{{else}}Not synced with other clones yet{{end}}
+{{- end}}
+{{end}}
