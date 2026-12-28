@@ -316,6 +316,7 @@ appended) through the logger in the request context.
 | `mint review` | none | layout and config valid; serves the API and UI on `127.0.0.1`, a free port, with a new token per run, opens the browser and prints the address, until Ctrl-C (ADR 0008); meanwhile runs `Service.AutoSync` at start, after each POST and every 30 seconds, without any request waiting for it (ADR 0009) |
 | `mint run` (M7) | none yet | layout and config valid |
 | `Service.SelectIssues` | none | what `mint run` will work on: the named issues, each open and known, or else all are refused; without names every open issue labelled `factory` (R-FAC-01) |
+| `Service.Run` | those of the calls it makes: `OpenPR`, `SubmitReview`, `UpdatePR`, `Land` | takes the selected issues one at a time through `core.NextStep` until each is done, waits for a human or failed; the agents (`api.Agents`: author, reviewer, fixer) work in a temporary checkout and never touch branches or records; PR branches are `mint/issue-<short id>`, with `-2`, `-3`... for later attempts; at most 3 fixes per issue and run; syncs at the start and after each step (R-FAC-02, ADR 0009) |
 | `Service.EditIssue`, `SetAssignee`, `CommentIssue`, `SetIssueState`, `LinkIssue` | `issue.edited`, `issue.assigned`/`unassigned`, `issue.commented`, `issue.closed`/`reopened`, `issue.linked` | a real change; non-empty comment; link to an existing PR of this repository |
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
