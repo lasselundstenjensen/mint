@@ -180,6 +180,10 @@ classDiagram
   has to act) or done (R-FAC-02, R-FAC-03).
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
+- An agent acts under its own name and email, `<name>@agents.mint.invalid`,
+  never those of the human who runs mint (`core.NewAgent`); names are
+  lowercase letters, digits and dashes. A human acts under their git
+  identity, refused if its email is an agent's (`core.NewHuman`).
 - **State**: a closed PR is `closed`, a draft `draft`. Otherwise it comes
   from the reviews of the current revision only, leaving out retracted
   ones: any reviewer's latest `request-changes` gives `changes-requested`
