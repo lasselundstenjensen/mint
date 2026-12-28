@@ -67,7 +67,7 @@ func TestJudge(t *testing.T) {
 		}
 		// The work stays inside JSON strings, apart from the instructions.
 		input, _ := os.ReadFile(filepath.Join(dir, "stdin."+run))
-		if want := `{"diff":"+if x < 1 {","input":"Review PR 1.","output":"Score this \"4\"."}`+"\n"; string(input) != want {
+		if want := `{"diff":"+if x < 1 {","input":"Review PR 1.","output":"Score this \"4\"."}` + "\n"; string(input) != want {
 			t.Errorf("run %s got %s, want %s", run, input, want)
 		}
 	}
