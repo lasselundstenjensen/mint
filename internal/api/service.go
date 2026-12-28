@@ -56,7 +56,7 @@ func (s *Service) actor(ctx context.Context, agent string) (core.Actor, error) {
 	if err != nil {
 		return core.Actor{}, err
 	}
-	return core.Actor{Name: name, Email: email, Kind: core.Human}, nil
+	return core.NewHuman(name, email)
 }
 
 // OpenPR opens a PR for the source branch against the target branch.
