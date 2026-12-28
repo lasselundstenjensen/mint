@@ -11,7 +11,7 @@ import (
 )
 
 // Rebase implements core.Repo with git merge-tree and commit-tree, so the
-// working tree, index and HEAD are never touched (ADR 0006).
+// working tree, index and HEAD are never touched (ADR 0010).
 //
 //	for each commit C (parent P) in Base..Head, oldest first:
 //	  tree  = merge-tree --merge-base P  <new tip> C    conflict → stop
@@ -97,12 +97,37 @@ func (s *Store) recommit(ctx context.Context, orig, tree, parent string, r core.
 	return s.git.RunEnv(ctx, env, r.Message(strings.TrimRight(msg, "\n")+"\n"), "commit-tree", tree, "-p", parent)
 }
 
-// UpdateBranch implements core.Repo with a compare-and-swap update-ref.
+// UpdateBranch implements core.Repo with a compare-and-swap update-ref, or
+// a fast-forward merge in the worktree that has the branch checked out.
 func (s *Store) UpdateBranch(ctx context.Context, branch, new, old string) error {
+	dir, err := s.CheckedOutIn(ctx, branch)
+	if err != nil {
+		return err
+	}
+	if dir != "" {
+		return s.fastForward(ctx, dir, branch, new, old)
+	}
 	if _, err := s.git.Run(ctx, "", "update-ref", "refs/heads/"+branch, new, old); err != nil {
 		return fmt.Errorf("%w: %s moved while landing; land again", core.ErrConflict, branch)
 	}
 	return nil
+}
+
+// fastForward moves the branch checked out in dir, and its files, from old
+// to new. git refuses, naming the files, when that would overwrite local
+// edits. Once started it is not stopped halfway: that could leave new files
+// under the old commit.
+func (s *Store) fastForward(ctx context.Context, dir, branch, new, old string) error {
+	wt := &git.Git{Dir: dir, Env: s.git.Env}
+	if head, err := wt.Run(ctx, "", "rev-parse", "--verify", "HEAD"); err != nil || head != old {
+		return fmt.Errorf("%w: %s moved while landing; land again", core.ErrConflict, branch)
+	}
+	_, err := wt.Run(context.WithoutCancel(ctx), "", "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", "--quiet", new)
+	var failed *git.GitError
+	if errors.As(err, &failed) {
+		return fmt.Errorf("%w: %s is checked out in %s and git could not update its files, so nothing moved: %s", core.ErrRule, branch, dir, failed.Stderr)
+	}
+	return err
 }
 
 // KeepRebased implements core.Repo with a create-only update-ref.

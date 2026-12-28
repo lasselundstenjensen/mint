@@ -209,7 +209,7 @@ classDiagram
 - **Rebase** (`core.Rebase`, `Repo.Rebase`, used by landing): replays a
   revision's commits onto the target tip without a working tree, keeping
   each author, with mint as committer; a conflict stops it and is never
-  resolved (ADR 0006, R-MRG-08, R-MRG-09).
+  resolved (ADR 0010, R-MRG-08, R-MRG-09).
 - **Squash** (`core.Squash`, `Repo.Squash`, used by squash-rebase
   landing): the revision's whole change as one commit on the target tip,
   with the PR's author, mint as committer and the given message
@@ -322,7 +322,7 @@ appended) through the logger in the request context.
 | `Service.ListIssues`, `Service.GetIssue` | none | filter by state and label |
 | `api.Open` | none | layout current; config valid; backend built |
 | `Service.OpenPR` | `pr.opened`, plus `issue.linked` per `Closes <issue>` in the description | title set; source and target differ; source has commits not on target; each `Closes` names an existing issue |
-| `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | target not checked out in any worktree of the clone; under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, every pre-land check of the target policy passes in a temporary worktree of the result, compare-and-swap fast-forward (ADR 0006); if an earlier landing moved the target but was stopped before `pr.landed`, only the record is written |
+| `Service.Land` | `pr.landed`, then `issue.closed` per issue the PR closes | under the target's landing lock: `ReadyToLand`, rebase or squash with trailers and mint as committer, no conflict, same patch-ids, every pre-land check of the target policy passes in a temporary worktree of the result, compare-and-swap fast-forward, which also updates the files where the target is checked out and is refused if that would overwrite local edits (ADR 0010); if an earlier landing moved the target but was stopped before `pr.landed`, only the record is written |
 | `Service.Verify` | none | every commit on a branch (after `since`, if given) that fails a check, with the first one it fails: mint committed it, the PR its trailers name landed it and was approved, and the patch is the approved one (R-MRG-05) |
 | `Service.Trace` | none | the PR that landed a commit, with its reviews and landing: the commit has a `Mint-PR` trailer (else not found) and that PR's landing lists the commit (R-MRG-04) |
 | `Service.ListPRs`, `Service.GetPR` | none | both say whether the PR needs human review (`PR.NeedsHumanReview`); `GetPR` places each line comment on the current revision or marks it outdated, and lists the critical areas of the target branch's policy that the current revision touches, with their owners (R-REV-11), and the escalations still open (R-REV-10) |
