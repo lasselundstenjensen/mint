@@ -78,6 +78,14 @@ classDiagram
         RecordType Type
         time At
     }
+    class AgentRun {
+        ULID ID
+        string Version
+        string Model
+        SHA256 Config
+        ULID Issue
+        Actor StartedBy
+    }
     class State {
         <<enumeration>>
         draft
@@ -152,6 +160,7 @@ classDiagram
     LineComment "1" *-- "1" Thread : answers and resolving
     Review "1" *-- "0..1" Escalation : escalate only
     Record --> Actor : actor
+    Record "1" *-- "0..1" AgentRun : when mint started the agent
     Record --> RecordType
     PR --> State
     Review --> Verdict
