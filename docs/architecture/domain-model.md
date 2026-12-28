@@ -287,10 +287,19 @@ classDiagram
         string Name
         string Description
     }
+    class AgentConfig {
+        string Name
+        string Role
+        string Version
+        string Model
+        string Prompt
+        int MaxMinutes
+    }
     Config .. Policy : .mint/policy.yaml
     Policy "1" *-- "0..*" CriticalArea : critical_areas
     Policy "1" *-- "0..*" PreLandCheck : pre_land_checks (layout 3)
     Config .. Label : .mint/labels.yaml (factory built in)
+    Config .. "0..*" AgentConfig : .mint/agents.yaml (optional)
 ```
 
 - `layout` is the `.mint/` layout version. Every call except `mint init`

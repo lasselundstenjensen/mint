@@ -7,6 +7,7 @@ import (
 
 	"github.com/lasselundstenjensen/mint/internal/backend/local"
 	"github.com/lasselundstenjensen/mint/internal/config"
+	"github.com/lasselundstenjensen/mint/internal/core"
 	"github.com/lasselundstenjensen/mint/internal/workspace"
 	"github.com/rs/zerolog"
 )
@@ -29,6 +30,11 @@ func Open(ctx context.Context, dir string) (*Service, error) {
 	set, err := config.Parse(files)
 	if err != nil {
 		return nil, layoutErr(err)
+	}
+	for _, a := range set.Agents.Agents {
+		if _, err := core.NewAgent(a.Name); err != nil {
+			return nil, fmt.Errorf("%w: %s/%s: %w", ErrConfig, config.Dir, config.AgentsFile, err)
+		}
 	}
 	log := zerolog.Ctx(ctx)
 	log.Info().Int("layout", set.Config.Layout).Str("backend", set.Config.Backend).Msg("config loaded")
