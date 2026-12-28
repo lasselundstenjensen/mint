@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
@@ -26,7 +27,8 @@ const (
 type syncer struct {
 	svc     *api.Service
 	every   time.Duration
-	changed chan struct{} // holds one signal: there is something to share
+	changed chan struct{}                 // holds one signal: there is something to share
+	last    atomic.Pointer[api.SyncState] // how the last sync went; nil before the first
 }
 
 func newSyncer(svc *api.Service) *syncer {
@@ -39,8 +41,9 @@ func (s *syncer) run(ctx context.Context) {
 	defer tick.Stop()
 	for {
 		one, cancel := context.WithTimeout(ctx, syncTimeout)
-		s.svc.AutoSync(one)
+		state := s.svc.AutoSync(one)
 		cancel()
+		s.last.Store(&state)
 		select {
 		case <-ctx.Done():
 			return

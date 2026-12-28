@@ -92,3 +92,4 @@ article + article { margin-top: 20px; }
 .lines button { width: 100%; padding: 0 0 0 16px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
 .lines button:hover { color: var(--accent); text-decoration: underline; }
 .lines .box td { padding: 12px 16px; border: solid var(--line); border-width: 1px 0; font: 16px/1.5 system-ui, sans-serif; }
+footer { padding: 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
