@@ -1,6 +1,9 @@
 package core
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // agentDomain is the domain of every agent's email. It can never receive
 // mail (RFC 2606).
@@ -16,4 +19,13 @@ func NewAgent(name string) (Actor, error) {
 		return Actor{}, ruleErr("%q is not an agent name: use lowercase letters, digits and dashes", name)
 	}
 	return Actor{Name: name, Email: name + "@" + agentDomain, Kind: Agent}, nil
+}
+
+// NewHuman is the human with this git identity. Anyone can put any email
+// in git's config, so one that belongs to an agent is refused.
+func NewHuman(name, email string) (Actor, error) {
+	if strings.HasSuffix(strings.ToLower(email), "@"+agentDomain) {
+		return Actor{}, ruleErr("git user.email is %s, which belongs to an agent: set your own with git config user.email", email)
+	}
+	return Actor{Name: name, Email: email, Kind: Human}, nil
 }

@@ -2,9 +2,11 @@ package system
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 // TestAgentsAreNotTheirHuman: agents that run on Alice's machine have
@@ -14,9 +16,11 @@ import (
 //	PR opened by   approved by          result
 //	author agent   the author agent     refused
 //	author agent   the reviewer agent   recorded, advisory: still open
+//	author agent   Alice, with git set  refused: whose approval is it?
+//	               to an agent's email
 //	author agent   Alice                approved
 func TestAgentsAreNotTheirHuman(t *testing.T) {
-	_, svc := setUp(t, "Alice")
+	dir, svc := setUp(t, "Alice")
 	pr := must[*api.PR](t)(svc.OpenPR(ctx, api.OpenPRInput{Title: "feat: x", AgentName: "author"}))
 	if pr.Author.Email != "author@agents.mint.invalid" || pr.Author.Kind != "agent" {
 		t.Errorf("author: %+v", pr.Author)
@@ -30,6 +34,11 @@ func TestAgentsAreNotTheirHuman(t *testing.T) {
 	if got := must[*api.PR](t)(approve("reviewer")); got.State != "open" {
 		t.Errorf("after the reviewer agent: %s, want open", got.State)
 	}
+	eval.Git(t, dir, "config", "user.email", "reviewer@agents.mint.invalid")
+	if _, err := approve(""); !errors.Is(err, api.ErrRule) || !strings.Contains(err.Error(), "git config user.email") {
+		t.Errorf("a human with an agent's email: %v, want refused with what to run", err)
+	}
+	eval.Identity(t, dir, "Alice")
 	if got := must[*api.PR](t)(approve("")); got.State != "approved" {
 		t.Errorf("after Alice: %s, want approved", got.State)
 	}
