@@ -254,6 +254,25 @@ func TestOpenChecksLayoutFirst(t *testing.T) {
 	}
 }
 
+// TestOpenChecksAgentNames: an agent's name becomes its email, so one that
+// does not fit is refused like any other bad config (R-AGT-14).
+func TestOpenChecksAgentNames(t *testing.T) {
+	eval.Rule(t, "E-MODE-03")
+	dir := eval.Repo(t, "Alice")
+	if _, err := Init(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, ".mint", "reviewer.md"), []byte("Review this.\n"), 0o644)
+	for name, ok := range map[string]bool{"reviewer-2": true, "Re Viewer": false} {
+		os.WriteFile(filepath.Join(dir, ".mint", config.AgentsFile), []byte("agents:\n  - {name: "+name+
+			", role: reviewer, version: v1, model: m, prompt: reviewer.md, max_minutes: 1, max_usd: 1}\n"), 0o644)
+		_, err := Open(ctx, dir)
+		if ok && err != nil || !ok && (!errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "agents.yaml")) {
+			t.Errorf("agent %q: %v, want accepted: %v", name, err, ok)
+		}
+	}
+}
+
 func TestInitIgnoresLogFiles(t *testing.T) {
 	eval.Rule(t, "E-CLI-04", "E-CORE-01")
 	dir := eval.Repo(t, "Alice")
