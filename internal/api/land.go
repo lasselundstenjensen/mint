@@ -17,7 +17,7 @@ var mintCommitter = core.Actor{Name: "mint", Email: "mint@agents.mint.invalid", 
 // staleLock is how old a landing lock must be before another lander breaks it.
 const staleLock = 10 * time.Minute
 
-// Land lands an approved PR on its target branch (ADR 0006), under the
+// Land lands an approved PR on its target branch (ADR 0010), under the
 // target's landing lock:
 //
 //	1 ready?      approved, no open escalations, required checks passed
@@ -25,12 +25,13 @@ const staleLock = 10 * time.Minute
 //	   or squash  one commit: PR title and description, with trailers
 //	3 same patch? patch-ids of the result equal the reviewed revision's
 //	4 checks      the target policy's pre-land checks, run on the result
-//	5 move        fast-forward the target (compare-and-swap)
+//	5 move        fast-forward the target, with its files if checked out
 //	6 record      pr.landed, then close the issues the PR closes
 //
 // It refuses, leaving the target untouched, when the PR is not ready, a
 // commit conflicts, the patch changed (the rebased result then becomes the
-// next revision, to review again) or a pre-land check fails.
+// next revision, to review again), a pre-land check fails, or the landing
+// would overwrite local edits where the target is checked out.
 func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	full, err := s.resolveID(ctx, in.PR)
 	if err != nil {
@@ -43,11 +44,6 @@ func (s *Service) Land(ctx context.Context, in LandInput) (*PR, error) {
 	p, err := s.load(ctx, full)
 	if err != nil {
 		return nil, err
-	}
-	// Moving the checked-out branch would leave the working tree showing
-	// the landed changes reversed; landing never touches the working tree.
-	if b, err := s.repo.CurrentBranch(ctx); err == nil && b == p.TargetBranch {
-		return nil, fmt.Errorf("%w: %s is checked out here; switch to another branch to land into it", core.ErrRule, b)
 	}
 	unlock, err := s.repo.Lock(ctx, p.TargetBranch, "land "+p.ID, staleLock)
 	if err != nil {

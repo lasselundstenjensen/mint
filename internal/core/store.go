@@ -47,6 +47,9 @@ type Repo interface {
 	MergeBase(ctx context.Context, a, b string) (string, error)
 	// CurrentBranch returns the checked-out branch name.
 	CurrentBranch(ctx context.Context) (string, error)
+	// CheckedOutIn returns the directory of the working tree that has the
+	// branch checked out, here or in another worktree; empty when none has.
+	CheckedOutIn(ctx context.Context, branch string) (string, error)
 	// Identity returns the configured user.
 	Identity(ctx context.Context) (name, email string, err error)
 	// Diff returns the unified diff from one commit to another with the
@@ -74,10 +77,13 @@ type Repo interface {
 	Squash(ctx context.Context, s Squash) (string, error)
 	// Lock takes the landing lock of a target branch, waiting while
 	// another lander holds it and breaking it after staleAfter; it returns
-	// the release (ADR 0006).
+	// the release (ADR 0010).
 	Lock(ctx context.Context, branch, holder string, staleAfter time.Duration) (func(context.Context) error, error)
 	// UpdateBranch moves a branch from old to new only if it still points
 	// at old (compare-and-swap), so a landing never overwrites another.
+	// Where the branch is checked out, its files move along; that wraps
+	// ErrRule and moves nothing if it would overwrite local edits or
+	// untracked files (ADR 0010).
 	UpdateBranch(ctx context.Context, branch, new, old string) error
 	// Worktree checks a commit out in a new temporary directory, apart
 	// from the repository's working tree, and returns the directory with
@@ -99,7 +105,7 @@ type Commit struct {
 	Message   string
 }
 
-// Squash says what to squash and how to commit it (ADR 0006).
+// Squash says what to squash and how to commit it (ADR 0010).
 type Squash struct {
 	Base, Head string // the reviewed revision
 	Onto       string // the target tip
@@ -108,7 +114,7 @@ type Squash struct {
 	Message    string // the PR summary as a Conventional Commit, with trailers
 }
 
-// Rebase says what to replay and how to commit it (ADR 0006).
+// Rebase says what to replay and how to commit it (ADR 0010).
 type Rebase struct {
 	Base, Head string // the reviewed revision
 	Onto       string // the target tip
@@ -138,6 +144,22 @@ type Syncer interface {
 	SyncRemote(ctx context.Context) (string, error)
 	// LastSync is when records were last pushed to a remote; zero if never.
 	LastSync(ctx context.Context) (time.Time, error)
+}
+
+// ErrRunning is returned when another run is going on in this repository.
+var ErrRunning = errors.New("another mint run is going on")
+
+// RunLocker is implemented by backends where two runs could be started in
+// the same place, such as the local backend (R-FAC-03).
+type RunLocker interface {
+	// StartRun claims the repository for one run and returns the function
+	// that ends it, or ErrRunning. A run that crashed holds no claim.
+	StartRun(ctx context.Context) (end func() error, err error)
+	// WorkingOn notes the issue the run has started on.
+	WorkingOn(ctx context.Context, issue string) error
+	// Running reports whether a run is going on, and on which issue: empty
+	// while it is between issues.
+	Running(ctx context.Context) (running bool, issue string, err error)
 }
 
 // SyncResult reports what a sync did.

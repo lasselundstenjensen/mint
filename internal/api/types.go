@@ -67,7 +67,7 @@ type Landing struct {
 	Checks    []string `json:"checks"`
 }
 
-// LandInput asks mint to land a PR (ADR 0006).
+// LandInput asks mint to land a PR (ADR 0010).
 type LandInput struct {
 	PR        string `json:"pr"`
 	Squash    bool   `json:"squash,omitempty"` // squash-rebase instead of rebase
@@ -378,8 +378,8 @@ type PRCounts struct {
 	Merged              int `json:"merged"`
 }
 
-// Factory says what the factory is working on (R-CLI-08). The factory
-// arrives in M7; until then it is always idle.
+// Factory says what a run in this clone is working on (R-CLI-08). Running
+// without issues means that it is between two.
 type Factory struct {
 	Running bool     `json:"running"`
 	Issues  []string `json:"issues"`

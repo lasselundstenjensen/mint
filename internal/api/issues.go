@@ -161,6 +161,15 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 		return nil, err
 	}
 	st := &Status{Factory: Factory{Issues: []string{}}}
+	if locker, ok := s.store.(core.RunLocker); ok {
+		running, issue, err := locker.Running(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if st.Factory.Running = running; issue != "" {
+			st.Factory.Issues = append(st.Factory.Issues, issue)
+		}
+	}
 	active := map[string]bool{}
 	for _, id := range prIDs {
 		p, err := s.load(ctx, id)

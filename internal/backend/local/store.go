@@ -24,7 +24,7 @@ const RefPrefix = "refs/mint/pr/"
 func refPrefix(kind core.Kind) string { return "refs/mint/" + string(kind) + "/" }
 
 // noLocks is a negative refspec that keeps landing locks
-// (refs/mint/lock/<branch>, ADR 0006) out of every fetch and push: a lock
+// (refs/mint/lock/<branch>, ADR 0010) out of every fetch and push: a lock
 // belongs to the clone that lands.
 const noLocks = "^refs/mint/lock/*"
 

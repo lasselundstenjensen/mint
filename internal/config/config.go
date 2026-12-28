@@ -72,7 +72,7 @@ type Policy struct {
 	// scale from 0 to 1, escalates (R-REV-08 c).
 	ConfidenceThreshold float64 `yaml:"confidence_threshold"`
 	// PreLandChecks run on the rebased result before the target moves
-	// (R-MRG-10, ADR 0006 step 4).
+	// (R-MRG-10, ADR 0010 step 4).
 	PreLandChecks []PreLandCheck `yaml:"pre_land_checks"`
 }
 
