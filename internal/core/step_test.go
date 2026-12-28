@@ -76,7 +76,7 @@ func TestNextStep(t *testing.T) {
 		if got.Kind != c.want || !strings.Contains(got.Why, c.why) || (got.Kind == StepWait) != (got.Why != "") {
 			t.Errorf("%s: %+v, want %s because %q", c.name, got, c.want, c.why)
 		}
-		if needsPR := c.want != StepAuthor && c.want != StepDone; needsPR != (got.PR == "P") {
+		if needsPR := c.want != StepAuthor && c.issue.State == IssueOpen; needsPR != (got.PR == "P") {
 			t.Errorf("%s: step names PR %q", c.name, got.PR)
 		}
 	}

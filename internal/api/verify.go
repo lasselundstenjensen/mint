@@ -78,7 +78,7 @@ func (s *Service) bypassed(ctx context.Context, c core.Commit) (string, error) {
 	if got.Revision != want.Revision || !slices.Equal(got.ReviewedBy, want.ReviewedBy) {
 		return "its trailers do not match the review of PR " + p.ID, nil
 	}
-	same, err := s.samePatch(ctx, p)
+	same, err := s.samePatch(ctx, p.Current(), *p.Landed)
 	if err != nil {
 		return "", fmt.Errorf("comparing PR %s with what landed: %w: fetch its source branch, then verify again", p.ID, err)
 	}
@@ -88,10 +88,9 @@ func (s *Service) bypassed(ctx context.Context, c core.Commit) (string, error) {
 	return "", nil
 }
 
-// samePatch reports whether a landed PR carries the patch of its approved
+// samePatch reports whether a landing carries the patch of the approved
 // revision: per commit, or as a whole when it was squashed (R-MRG-06).
-func (s *Service) samePatch(ctx context.Context, p *core.PR) (bool, error) {
-	rev, l := p.Current(), p.Landed
+func (s *Service) samePatch(ctx context.Context, rev core.Revision, l core.Landing) (bool, error) {
 	if l.Strategy == core.StrategySquash {
 		reviewed, err := s.repo.CombinedPatchID(ctx, rev.Base, rev.Head)
 		if err != nil {

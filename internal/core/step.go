@@ -20,7 +20,7 @@ const (
 // Step is the next step for an issue.
 type Step struct {
 	Kind StepKind
-	PR   string // the PR it is about; empty for author and done
+	PR   string // the PR it is about, for done the one that landed; empty for author
 	Why  string // for wait: what the factory waits for
 }
 
@@ -39,7 +39,7 @@ func NextStep(issue *Issue, prs []*PR) Step {
 	}
 	for _, p := range prs {
 		if p.State == StateMerged && !issue.reopenedAfter(p) {
-			return Step{Kind: StepDone}
+			return Step{Kind: StepDone, PR: p.ID}
 		}
 	}
 	return Step{Kind: StepAuthor}
