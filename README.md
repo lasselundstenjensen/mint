@@ -83,7 +83,7 @@ the repository's `.gitignore`.
 | `internal/runner` | runs an agent as a Claude Code process, with its limits and sandbox (ADR 0011) |
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
-| `internal/eval` | eval harness, imported only by tests (ADR 0004) |
+| `internal/eval` | eval harness, with LLM judges that grade agents, imported only by tests (ADR 0004) |
 | `schema/` | JSON Schemas for records, `--json` output and what agents answer |
 
 `internal/arch_test.go` enforces these import rules. The domain model is
