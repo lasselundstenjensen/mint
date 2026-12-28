@@ -1,6 +1,6 @@
 // Package config reads and checks the committed files in `.mint/`:
-// config.yaml, policy.yaml and labels.yaml (R-CLI-05, R-MODE-02, R-POL-01,
-// R-ISS-05). Files are edited by hand (R-MODE-04); mint only creates them
+// config.yaml, policy.yaml, labels.yaml and agents.yaml (R-CLI-05,
+// R-MODE-02, R-POL-01, R-ISS-05, R-AGT-14). Files are edited by hand (R-MODE-04); mint only creates them
 // and migrates them between layout versions (R-NF-05, R-NF-06).
 //
 // The package works on the file contents only. Reading and writing the
@@ -28,6 +28,7 @@ const (
 	ConfigFile = "config.yaml"
 	PolicyFile = "policy.yaml"
 	LabelsFile = "labels.yaml"
+	AgentsFile = "agents.yaml"
 )
 
 // Layout is the `.mint/` layout version this build of mint reads and writes
@@ -115,6 +116,7 @@ type Set struct {
 	Config Config
 	Policy Policy
 	Labels Labels
+	Agents Agents
 }
 
 // Files maps a file name inside `.mint/` to its content.
@@ -202,7 +204,13 @@ func Parse(f Files) (*Set, error) {
 	if err := decode(f, LabelsFile, &s.Labels, true); err != nil {
 		return nil, err
 	}
+	if err := decode(f, AgentsFile, &s.Agents, false); err != nil {
+		return nil, err
+	}
 	if err := s.validate(); err != nil {
+		return nil, err
+	}
+	if err := s.Agents.validate(f); err != nil {
 		return nil, err
 	}
 	return &s, nil

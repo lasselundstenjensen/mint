@@ -64,6 +64,6 @@ to sync.
 
 ## Config files
 
-`.mint/config.yaml`, `.mint/policy.yaml` and `.mint/labels.yaml` are
+`.mint/config.yaml`, `policy.yaml`, `labels.yaml` and `agents.yaml` are
 committed files in both modes and do not move. The backend is chosen by
 editing `backend:` in `config.yaml` (R-MODE-05).

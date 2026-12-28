@@ -165,7 +165,7 @@ run in the same harness. All **code** unless marked.
 |----|------|-----|---------|
 | E-MODE-01 | With no `.mint/config.yaml`, mint runs in local mode. | R-MODE-02 | config |
 | E-MODE-02 | Each domain (`issues`, `pull_requests`, `board`) routes to the backend named in config, including mixed configs. | R-MODE-01, R-MODE-03 | config |
-| E-MODE-03 | Invalid config (unknown backend, bad column list, multiple repositories) is rejected before any state changes. The message quality is covered by E-CLI-02. | R-MODE-06, R-CORE-07 | config |
+| E-MODE-03 | Invalid config (unknown backend, bad column list, multiple repositories, bad agent list) is rejected before any state changes. The message quality is covered by E-CLI-02. | R-MODE-06, R-CORE-07, R-AGT-14 | config |
 | E-MODE-04 | Backend compatibility: every local record type maps to a GitHub object (fake `gh`) and back with every issue, PR, comment, state, author and timestamp kept and an ID mapping recorded. No CLI command writes config or moves state. | R-MODE-05, R-MODE-04 | config |
 | E-ARCH-01 | Dependency check: the code is layered as core, backend interface, service API and front-ends; core imports no backend, API-transport or front-end package; backends import only core interfaces. | R-ARCH-01, R-ARCH-02 | static |
 | E-ARCH-02 | The CLI calls only the service API (no core or backend imports). | R-ARCH-03 | static |
