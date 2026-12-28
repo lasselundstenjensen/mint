@@ -46,6 +46,7 @@ func Handler(svc *api.Service, token, host string) http.Handler {
 func routes(svc *api.Service) map[string]http.HandlerFunc {
 	all := issueRoutes(svc)
 	maps.Copy(all, prRoutes(svc))
+	maps.Copy(all, historyRoutes(svc))
 	all["GET /api/v1/openapi.yaml"] = func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
 		w.Write(openAPI)
@@ -117,6 +118,25 @@ func prRoutes(svc *api.Service) map[string]http.HandlerFunc {
 			in.PR = id
 			return svc.Land(ctx, in)
 		}),
+	}
+}
+
+// historyRoutes check what is on a branch against its reviews.
+func historyRoutes(svc *api.Service) map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/commits/{commit}/pr": func(w http.ResponseWriter, r *http.Request) {
+			out, err := svc.Trace(r.Context(), r.PathValue("commit"))
+			reply(w, r, out, err)
+		},
+		"GET /api/v1/verification": func(w http.ResponseWriter, r *http.Request) {
+			q := r.URL.Query()
+			if q.Get("branch") == "" {
+				reply(w, r, nil, fmt.Errorf("%w: name the branch to verify: ?branch=main", errBadRequest))
+				return
+			}
+			out, err := svc.Verify(r.Context(), q.Get("branch"), q.Get("since"))
+			reply(w, r, out, err)
+		},
 	}
 }
 
