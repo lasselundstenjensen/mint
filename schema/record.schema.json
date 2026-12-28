@@ -53,6 +53,20 @@
       "type": "string",
       "format": "date-time"
     },
+    "run": {
+      "description": "The run of an agent that led to this record; the agent is the actor",
+      "type": "object",
+      "required": ["id", "version", "model", "config", "issue", "started_by"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/ulid"},
+        "version": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "config": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "issue": {"$ref": "#/$defs/ulid"},
+        "started_by": {"$ref": "#/properties/actor"}
+      }
+    },
     "actor": {
       "type": "object",
       "required": [

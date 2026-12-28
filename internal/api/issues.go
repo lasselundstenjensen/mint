@@ -270,7 +270,7 @@ func issueDetail(is *core.Issue) *Issue {
 		out.Comments = append(out.Comments, Comment{ID: c.ID, Author: actor(c.Author), At: c.At, Body: c.Body})
 	}
 	for _, r := range is.Records {
-		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At}
+		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At, Run: runOf(r)}
 		switch r.Type {
 		case core.RecordIssueOpened:
 			ev.Summary = "opened the issue"

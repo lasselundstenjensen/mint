@@ -17,6 +17,9 @@ record types in `internal/core` and `schema/record.schema.json`.
   is the `gh` user. The kind `agent` and the agent's name go in a marker,
   `<!-- mint:agent=<name> -->`, in the text the agent wrote, because the
   same `gh` login may run agents (R-CORE-05, R-REV-01).
+- **Agent runs.** A record's `run` (run ID, agent version, model, config
+  hash, issue, who started it) goes in a marker next to the agent's name,
+  `<!-- mint:run=<JSON> -->` (R-AGT-03, R-REV-05).
 - **Time.** Records keep their own `at`. On GitHub, mint uses the
   object's `created_at`; on a move to GitHub the original time goes in a
   marker, `<!-- mint:at=<RFC 3339> -->`.

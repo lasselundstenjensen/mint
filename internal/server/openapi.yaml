@@ -699,6 +699,18 @@ components:
         actor: {$ref: "#/components/schemas/Actor"}
         at: {$ref: "#/components/schemas/Time"}
         summary: {type: string}
+        run: {$ref: "#/components/schemas/AgentRun"}
+    AgentRun:
+      type: object
+      required: [id, version, model, config, issue, started_by]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        version: {type: string}
+        model: {type: string}
+        config: {type: string, description: "SHA-256 of the agent's config and prompt."}
+        issue: {type: string}
+        started_by: {$ref: "#/components/schemas/Actor"}
     CriticalArea:
       type: object
       required: [name, paths, owners]

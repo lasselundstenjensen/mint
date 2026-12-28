@@ -39,11 +39,38 @@ var ErrNotFound = core.ErrNotFound
 
 // append stores rec on the issue or PR id and logs it (R-CLI-10).
 func (s *Service) append(ctx context.Context, kind core.Kind, id string, rec core.Record) error {
+	if rec.Actor.Kind == core.Agent {
+		rec.Run = agentRun(ctx)
+	}
 	if err := s.store.Append(ctx, kind, id, rec); err != nil {
 		return err
 	}
-	zerolog.Ctx(ctx).Info().Str("kind", string(kind)).Str("id", id).Str("type", string(rec.Type)).Msg("record appended")
+	zerolog.Ctx(ctx).Info().Str("kind", string(kind)).Str("id", id).Str("type", string(rec.Type)).Str("by", rec.Actor.Name).Msg("record appended")
 	return nil
+}
+
+type agentRunKey struct{}
+
+// withAgentRun marks what follows as the work of one run of an agent. Every
+// record that an agent makes with this context names the run (R-AGT-03), and
+// so does every line in mint's log.
+func withAgentRun(ctx context.Context, run core.AgentRun) context.Context {
+	ctx = zerolog.Ctx(ctx).With().Str("run", run.ID).Logger().WithContext(ctx)
+	return context.WithValue(ctx, agentRunKey{}, &run)
+}
+
+// agentRun is the run that ctx belongs to, nil if there is none.
+func agentRun(ctx context.Context) *core.AgentRun {
+	run, _ := ctx.Value(agentRunKey{}).(*core.AgentRun)
+	return run
+}
+
+// runOf is the run that a record names, nil if none.
+func runOf(r core.Record) *AgentRun {
+	if r.Run == nil {
+		return nil
+	}
+	return &AgentRun{ID: r.Run.ID, Version: r.Run.Version, Model: r.Run.Model, Config: r.Run.Config, Issue: r.Run.Issue, StartedBy: actor(r.Run.StartedBy)}
 }
 
 // actor is who does something: the named agent, or without a name the
@@ -519,7 +546,7 @@ func detail(p *core.PR) *PR {
 		out.Reviews = append(out.Reviews, rv)
 	}
 	for _, r := range p.Records {
-		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At}
+		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At, Run: runOf(r)}
 		switch r.Type {
 		case core.RecordOpened:
 			ev.Summary = fmt.Sprintf("opened %s -> %s at %s", r.Opened.SourceBranch, r.Opened.TargetBranch, r.Revision.Head[:12])
