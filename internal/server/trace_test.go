@@ -13,9 +13,9 @@ import (
 //
 //	main:  mint init's commits ── the landed commit
 //
-//	/commits/<landed>/trace                      200  the PR and its approver
-//	/commits/<before it>/trace                   404  mint did not land it
-//	/commits/nope/trace, --all/trace             404
+//	/commits/<landed>/pr                         200  the PR and its approver
+//	/commits/<before it>/pr                      404  mint did not land it
+//	/commits/nope/pr, --all/pr                   404
 //	/verification?branch=main                    200  flags mint init's commits only
 //	/verification?branch=main&since=<before it>  200  flags none
 //	/verification?branch=nope                    404
@@ -34,10 +34,10 @@ func TestTraceAndVerifyRoutes(t *testing.T) {
 	decode(t, get(t, h, path, host, token), http.StatusOK, &landed)
 	before, commit := landed.Landing.From, landed.Landing.To
 
-	var trace api.Trace
-	decode(t, get(t, h, "/api/v1/commits/"+commit+"/trace", host, token), http.StatusOK, &trace)
-	if trace.PR == nil || trace.PR.ID != pr.ID || trace.Commit != commit || len(trace.Approvers) != 1 {
-		t.Errorf("trace: %+v", trace)
+	var traced api.PR
+	decode(t, get(t, h, "/api/v1/commits/"+commit+"/pr", host, token), http.StatusOK, &traced)
+	if traced.ID != pr.ID || traced.Landing == nil || len(traced.Landing.Approvers) != 1 {
+		t.Errorf("traced to %+v", traced)
 	}
 
 	var all, since api.Verification
@@ -51,12 +51,12 @@ func TestTraceAndVerifyRoutes(t *testing.T) {
 	}
 
 	for route, status := range map[string]int{
-		"/commits/" + before + "/trace": http.StatusNotFound,
-		"/commits/nope/trace":           http.StatusNotFound,
-		"/commits/--all/trace":          http.StatusNotFound,
-		"/verification?branch=nope":     http.StatusNotFound,
-		"/verification?branch=--all":    http.StatusNotFound,
-		"/verification":                 http.StatusBadRequest,
+		"/commits/" + before + "/pr": http.StatusNotFound,
+		"/commits/nope/pr":           http.StatusNotFound,
+		"/commits/--all/pr":          http.StatusNotFound,
+		"/verification?branch=nope":  http.StatusNotFound,
+		"/verification?branch=--all": http.StatusNotFound,
+		"/verification":              http.StatusBadRequest,
 	} {
 		if rec := get(t, h, "/api/v1"+route, host, token); rec.Code != status {
 			t.Errorf("%s: status %d, want %d: %s", route, rec.Code, status, rec.Body)

@@ -124,7 +124,7 @@ func prRoutes(svc *api.Service) map[string]http.HandlerFunc {
 // historyRoutes check what is on a branch against its reviews.
 func historyRoutes(svc *api.Service) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /api/v1/commits/{commit}/trace": func(w http.ResponseWriter, r *http.Request) {
+		"GET /api/v1/commits/{commit}/pr": func(w http.ResponseWriter, r *http.Request) {
 			out, err := svc.Trace(r.Context(), r.PathValue("commit"))
 			reply(w, r, out, err)
 		},

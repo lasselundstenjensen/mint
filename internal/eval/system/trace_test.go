@@ -28,11 +28,11 @@ func TestTrace(t *testing.T) {
 			landed := must[*api.PR](t)(svc.Land(ctx, api.LandInput{PR: pr.ID}))
 
 			for _, rev := range append(slices.Clone(landed.Landing.Commits), "main") {
-				got := must[*api.Trace](t)(svc.Trace(ctx, rev))
-				if got.Commit != eval.Git(t, dir, "rev-parse", rev) || got.PR.ID != pr.ID || got.Revision != 1 ||
-					!slices.Equal(got.Approvers, []string{"Bob <bob@example.com>"}) || len(got.PR.Reviews) != 1 {
-					t.Errorf("trace %s: commit %s, PR %s, revision %d, approvers %v, %d reviews",
-						rev, got.Commit, got.PR.ID, got.Revision, got.Approvers, len(got.PR.Reviews))
+				got := must[*api.PR](t)(svc.Trace(ctx, rev))
+				if got.ID != pr.ID || got.Landing.Revision != 1 || len(got.Revisions) != 1 ||
+					!slices.Equal(got.Landing.Approvers, []string{"Bob <bob@example.com>"}) || len(got.Reviews) != 1 {
+					t.Errorf("trace %s: PR %s, landing %+v, %d revisions, %d reviews",
+						rev, got.ID, got.Landing, len(got.Revisions), len(got.Reviews))
 				}
 			}
 

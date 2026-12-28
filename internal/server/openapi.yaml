@@ -413,9 +413,9 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Status"}
-  /api/v1/commits/{commit}/trace:
+  /api/v1/commits/{commit}/pr:
     get:
-      summary: The PR, revision and approvers behind a commit that mint landed (R-MRG-04).
+      summary: The PR that landed a commit, with its reviews and landing (R-MRG-04).
       parameters:
         - name: commit
           in: path
@@ -424,10 +424,10 @@ paths:
           schema: {type: string}
       responses:
         "200":
-          description: Where the commit came from.
+          description: The PR.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/Trace"}
+              schema: {$ref: "#/components/schemas/PR"}
         "404": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
   /api/v1/verification:
@@ -927,15 +927,6 @@ components:
       properties:
         pr: {type: string, description: "The PR's full ID or a unique prefix or suffix."}
         agent: {type: string, description: "Set when an agent does it."}
-    Trace:
-      type: object
-      required: [commit, revision, approvers, pr]
-      additionalProperties: false
-      properties:
-        commit: {$ref: "#/components/schemas/SHA"}
-        revision: {type: integer, minimum: 1, description: "The approved revision that landed."}
-        approvers: {$ref: "#/components/schemas/Strings"}
-        pr: {$ref: "#/components/schemas/PR"}
     Verification:
       type: object
       required: [checked, flagged]
@@ -947,9 +938,9 @@ components:
           items: {$ref: "#/components/schemas/FlaggedCommit"}
     FlaggedCommit:
       type: object
-      required: [commit, subject, reasons]
+      required: [commit, subject, reason]
       additionalProperties: false
       properties:
         commit: {$ref: "#/components/schemas/SHA"}
         subject: {type: string}
-        reasons: {$ref: "#/components/schemas/Strings"}
+        reason: {type: string, minLength: 1, description: "The first check it failed."}
