@@ -116,7 +116,6 @@ type runLog struct {
 	Started time.Time    `json:"started"`
 	Ended   time.Time    `json:"ended"`
 	CLI     string       `json:"cli"` // version of Claude Code
-	CostUSD float64      `json:"cost_usd"`
 	Output  string       `json:"output"`
 	Error   string       `json:"error,omitempty"`
 }
@@ -134,8 +133,8 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 		log.PR = task.PR.ID
 	}
 	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
-		MaxTime: time.Duration(a.MaxMinutes) * time.Minute, MaxUSD: a.MaxUSD})
-	log.Ended, log.CLI, log.CostUSD, log.Output = c.svc.now(), res.Version, res.CostUSD, res.Output
+		MaxTime: time.Duration(a.MaxMinutes) * time.Minute})
+	log.Ended, log.CLI, log.Output = c.svc.now(), res.Version, res.Output
 	if failed != nil {
 		log.Error = failed.Error()
 	}

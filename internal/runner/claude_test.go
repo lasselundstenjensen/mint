@@ -30,7 +30,7 @@ func fakeClaude(t *testing.T, script string) (c ClaudeCode, dir string) {
 
 func task(t *testing.T) Task {
 	return Task{Dir: t.TempDir(), Role: "You review.", Input: "Review PR 1.", Model: "some-model",
-		Tools: []string{"Read", "Grep"}, Schema: `{"type":"object"}`, MaxTime: time.Minute, MaxUSD: 2.5}
+		Tools: []string{"Read", "Grep"}, Schema: `{"type":"object"}`, MaxTime: time.Minute}
 }
 
 // TestClaudeCode: a run gives Claude Code the task and its limits, and
@@ -38,13 +38,13 @@ func task(t *testing.T) Task {
 //
 //	Task ──► claude -p, in Task.Dir, input on stdin ──► structured_output
 func TestClaudeCode(t *testing.T) {
-	claude, dir := fakeClaude(t, `echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","structured_output":{"verdict":"approve"},"total_cost_usd":0.12}'`)
+	claude, dir := fakeClaude(t, `echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","structured_output":{"verdict":"approve"}}'`)
 	in := task(t)
 	got, err := claude.Run(context.Background(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got.Answer) != `{"verdict":"approve"}` || got.CostUSD != 0.12 || got.Version != "9.9.9 (Claude Code)" || !strings.Contains(got.Output, `"result":"Done."`) {
+	if string(got.Answer) != `{"verdict":"approve"}` || got.Version != "9.9.9 (Claude Code)" || !strings.Contains(got.Output, `"result":"Done."`) {
 		t.Errorf("result: %+v", got)
 	}
 	read := func(name string) string {
@@ -57,7 +57,7 @@ func TestClaudeCode(t *testing.T) {
 	args := "\n" + read("args.txt")
 	for _, want := range []string{
 		"-p", "--model\nsome-model", "--append-system-prompt\nYou review.", "--json-schema\n{\"type\":\"object\"}",
-		"--tools\nRead,Grep", "--max-budget-usd\n2.5",
+		"--tools\nRead,Grep",
 		"--permission-mode\ndontAsk",                   // what is not allowed is denied, never asked
 		"--setting-sources\nuser\n--strict-mcp-config", // nothing the repository configures is loaded
 		`"failIfUnavailable":true`, `"allowUnsandboxedCommands":false`,
@@ -73,7 +73,6 @@ func TestClaudeCode(t *testing.T) {
 func TestClaudeCodeFails(t *testing.T) {
 	for name, c := range map[string]struct{ script, want string }{
 		"not signed in": {`echo '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in"}'; exit 1`, "claude failed: Not logged in"},
-		"over budget":   {`echo '{"type":"result","subtype":"error_max_budget_usd","is_error":true}'; exit 1`, "error_max_budget_usd"},
 		"no sandbox":    {`echo "Error: sandbox required but unavailable" >&2; exit 1`, "sandbox required but unavailable"},
 		"no answer":     {`echo '{"type":"result","subtype":"success","is_error":false,"result":"I would rather not."}'`, "no answer in the asked form: I would rather not."},
 		"null answer":   {`echo '{"type":"result","subtype":"success","result":"Hm.","structured_output":null}'`, "no answer in the asked form: Hm."},

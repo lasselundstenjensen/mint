@@ -303,7 +303,6 @@ classDiagram
         string Model
         string Prompt
         int MaxMinutes
-        float MaxUSD
     }
     Config .. Policy : .mint/policy.yaml
     Policy "1" *-- "0..*" CriticalArea : critical_areas

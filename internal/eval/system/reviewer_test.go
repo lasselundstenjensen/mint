@@ -40,7 +40,7 @@ func reviewedRun(t *testing.T, dir string, svc *api.Service, issue, out string) 
 
 // answered is what Claude Code prints for an answer of the reviewer.
 func answered(findings string) string {
-	return `{"is_error":false,"total_cost_usd":0.3,"structured_output":{"summary":"Adds x.","confidence":0.9,"question":"","findings":[` + findings + `]}}`
+	return `{"is_error":false,"structured_output":{"summary":"Adds x.","confidence":0.9,"question":"","findings":[` + findings + `]}}`
 }
 
 // TestReviewerAgent: mint run has the reviewer of .mint/agents.yaml review
@@ -91,13 +91,12 @@ func TestReviewerAgent(t *testing.T) {
 		Agent                      struct{ Name, Model string }
 		Prompt, Input, Output, CLI string
 		PR                         string
-		CostUSD                    float64 `json:"cost_usd"`
 	}
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
 	if log.Agent.Name != "reviewer" || log.Agent.Model != run.Model || !strings.HasPrefix(log.Prompt, "You review") || log.Input != input ||
-		!strings.Contains(log.Output, "Say what x is.") || log.CLI != "9.9.9" || log.PR != pr.ID || log.CostUSD != 0.3 {
+		!strings.Contains(log.Output, "Say what x is.") || log.CLI != "9.9.9" || log.PR != pr.ID {
 		t.Errorf("log: %s", data)
 	}
 }

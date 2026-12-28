@@ -11,15 +11,14 @@ type Agents struct {
 	Agents []Agent `yaml:"agents"`
 }
 
-// Agent is one agent. A run that passes a limit is stopped.
+// Agent is one agent. A run that takes longer than MaxMinutes is stopped.
 type Agent struct {
-	Name       string  `yaml:"name" json:"name"`
-	Role       string  `yaml:"role" json:"role"`
-	Version    string  `yaml:"version" json:"version"` // raise it when the agent changes
-	Model      string  `yaml:"model" json:"model"`
-	Prompt     string  `yaml:"prompt" json:"prompt"` // a file in .mint/
-	MaxMinutes int     `yaml:"max_minutes" json:"max_minutes"`
-	MaxUSD     float64 `yaml:"max_usd" json:"max_usd"`
+	Name       string `yaml:"name" json:"name"`
+	Role       string `yaml:"role" json:"role"`
+	Version    string `yaml:"version" json:"version"` // raise it when the agent changes
+	Model      string `yaml:"model" json:"model"`
+	Prompt     string `yaml:"prompt" json:"prompt"` // a file in .mint/
+	MaxMinutes int    `yaml:"max_minutes" json:"max_minutes"`
 }
 
 // Roles are the valid values of an agent's role (R-AGT-01).
@@ -70,8 +69,6 @@ func (a Agents) validate(f Files) error {
 			return configErr(AgentsFile, "agent %q: prompt file %s/%s is missing", x.Name, Dir, x.Prompt)
 		case x.MaxMinutes <= 0:
 			return configErr(AgentsFile, "agent %q: max_minutes is %d: use more than 0", x.Name, x.MaxMinutes)
-		case !(x.MaxUSD > 0):
-			return configErr(AgentsFile, "agent %q: max_usd is %v: use more than 0", x.Name, x.MaxUSD)
 		}
 		seen[x.Name] = true
 	}

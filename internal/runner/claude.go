@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -25,13 +24,11 @@ type Task struct {
 	Tools   []string // the only built-in tools it has
 	Schema  string   // JSON schema of the answer
 	MaxTime time.Duration
-	MaxUSD  float64
 }
 
 // Result is what came out of a run. After an error it holds what is known.
 type Result struct {
 	Answer  json.RawMessage // follows Task.Schema
-	CostUSD float64         // as the CLI estimates it
 	Version string          // of the CLI
 	Output  string          // everything the CLI wrote, for the run's log
 }
@@ -61,7 +58,6 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 		"--append-system-prompt", task.Role,
 		"--output-format", "json", "--json-schema", task.Schema,
 		"--tools", strings.Join(task.Tools, ","),
-		"--max-budget-usd", strconv.FormatFloat(task.MaxUSD, 'f', -1, 64),
 		// Nobody is there to ask: what is not allowed is denied.
 		"--permission-mode", "dontAsk", "--permission-prompts", "none",
 		// The repository's settings, hooks and MCP servers are not loaded.
@@ -84,10 +80,8 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 		IsError bool            `json:"is_error"`
 		Result  string          `json:"result"`
 		Answer  json.RawMessage `json:"structured_output"`
-		CostUSD float64         `json:"total_cost_usd"`
 	}
 	readable := json.Unmarshal(stdout.Bytes(), &out) == nil
-	res.CostUSD = out.CostUSD
 	switch {
 	case ctx.Err() != nil:
 		return res, ctx.Err()
