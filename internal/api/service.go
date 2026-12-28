@@ -65,12 +65,12 @@ func agentRun(ctx context.Context) *core.AgentRun {
 	return run
 }
 
-// runOf is the run that a record names, nil if none.
-func runOf(r core.Record) *AgentRun {
-	if r.Run == nil {
+// runOf is a run as the API shows it, nil if there was none.
+func runOf(r *core.AgentRun) *AgentRun {
+	if r == nil {
 		return nil
 	}
-	return &AgentRun{ID: r.Run.ID, Version: r.Run.Version, Model: r.Run.Model, Config: r.Run.Config, Issue: r.Run.Issue, StartedBy: actor(r.Run.StartedBy)}
+	return &AgentRun{ID: r.ID, Version: r.Version, Model: r.Model, Config: r.Config, Issue: r.Issue, StartedBy: actor(r.StartedBy)}
 }
 
 // actor is who does something: the named agent, or without a name the
@@ -524,7 +524,7 @@ func detail(p *core.PR) *PR {
 	}
 	cur := p.Current().Number
 	for _, r := range p.Reviews {
-		rv := Review{ID: r.ID, Reviewer: actor(r.Reviewer), Revision: r.Revision,
+		rv := Review{ID: r.ID, Reviewer: actor(r.Reviewer), Run: runOf(r.Run), Revision: r.Revision,
 			Head: r.Head, Verdict: string(r.Verdict), Body: r.Body, Current: r.Revision == cur, At: r.At,
 			Retracted: r.Retracted, Amendments: append([]string{}, r.Amendments...), Comments: []ReviewComment{}}
 		for i, c := range r.Comments {
@@ -546,7 +546,7 @@ func detail(p *core.PR) *PR {
 		out.Reviews = append(out.Reviews, rv)
 	}
 	for _, r := range p.Records {
-		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At, Run: runOf(r)}
+		ev := TimelineEvent{ID: r.ID, Type: string(r.Type), Actor: actor(r.Actor), At: r.At, Run: runOf(r.Run)}
 		switch r.Type {
 		case core.RecordOpened:
 			ev.Summary = fmt.Sprintf("opened %s -> %s at %s", r.Opened.SourceBranch, r.Opened.TargetBranch, r.Revision.Head[:12])

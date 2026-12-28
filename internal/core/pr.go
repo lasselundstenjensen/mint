@@ -50,8 +50,9 @@ type ReviewEntry struct {
 	Reviewer   Actor
 	At         time.Time
 	Retracted  bool
-	Amendments []string // IDs of review.amended records, oldest first
-	Threads    []Thread // one per line comment, in the same order
+	Run        *AgentRun // the run of an agent that made it, if any
+	Amendments []string  // IDs of review.amended records, oldest first
+	Threads    []Thread  // one per line comment, in the same order
 }
 
 // Current returns the latest revision.
@@ -102,7 +103,7 @@ func Replay(records []Record, pol Policy) (*PR, error) {
 		case RecordRevised:
 			p.Revisions = append(p.Revisions, *r.Revision)
 		case RecordReviewed:
-			p.Reviews = append(p.Reviews, ReviewEntry{Review: *r.Review, ID: r.ID, Reviewer: r.Actor, At: r.At,
+			p.Reviews = append(p.Reviews, ReviewEntry{Review: *r.Review, ID: r.ID, Reviewer: r.Actor, Run: r.Run, At: r.At,
 				Threads: make([]Thread, len(r.Review.Comments))})
 		case RecordAmended:
 			rv := p.review(r.Amend.Review)

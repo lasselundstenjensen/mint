@@ -67,6 +67,12 @@ func TestRecordsNameTheAgentRun(t *testing.T) {
 	if pr.Timeline[1].Run != nil || pr.Timeline[2].Run != nil {
 		t.Errorf("a human's review or one outside a run names a run: %+v", pr.Timeline)
 	}
+	if pr, err = svc.SubmitReview(inRun, ReviewInput{PR: pr.ID, Verdict: "comment", Body: "Looks right.", AgentName: "reviewer"}); err != nil {
+		t.Fatal(err)
+	}
+	if last := pr.Reviews[2]; pr.Reviews[1].Run != nil || last.Run == nil || *last.Run != want {
+		t.Errorf("reviews %+v, want only the last to name the run", pr.Reviews)
+	}
 	recs, err := svc.store.Records(ctx, core.KindPR, pr.ID)
 	if err != nil {
 		t.Fatal(err)
