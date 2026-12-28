@@ -265,7 +265,7 @@ func TestOpenChecksAgentNames(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".mint", "reviewer.md"), []byte("Review this.\n"), 0o644)
 	for name, ok := range map[string]bool{"reviewer-2": true, "Re Viewer": false} {
 		os.WriteFile(filepath.Join(dir, ".mint", config.AgentsFile), []byte("agents:\n  - {name: "+name+
-			", role: reviewer, version: v1, model: m, prompt: reviewer.md, max_minutes: 1, max_usd: 1}\n"), 0o644)
+			", role: reviewer, version: v1, model: m, prompt: reviewer.md, max_minutes: 1}\n"), 0o644)
 		_, err := Open(ctx, dir)
 		if ok && err != nil || !ok && (!errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "agents.yaml")) {
 			t.Errorf("agent %q: %v, want accepted: %v", name, err, ok)
