@@ -79,6 +79,7 @@ the repository's `.gitignore`.
 | `internal/core` | domain model and rules; no backend or front-end imports |
 | `internal/backend/local` | git backend: records under `refs/mint/pr/<id>` |
 | `internal/config`, `internal/workspace` | `.mint/` files: parsing, defaults, layout migrations (ADR 0005) |
+| `internal/runner` | runs an agent as a Claude Code process, with its limits and sandbox (ADR 0011); not used yet |
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
 | `internal/eval` | eval harness, imported only by tests (ADR 0004) |
