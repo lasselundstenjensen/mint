@@ -7,6 +7,9 @@ their reviews in the repository itself, so review history works offline and
 without GitHub. See [`docs/spec/requirements.md`](docs/spec/requirements.md)
 for what mint will become and [`docs/adr/`](docs/adr/) for decisions made.
 
+New to the terms? [`docs/terminology.md`](docs/terminology.md) explains words
+such as *land*, *revision* and *escalation*.
+
 ## Status
 
 Milestones M1 to M5 of [`docs/plan.md`](docs/plan.md), and part of M6. `mint init` sets up
