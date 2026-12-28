@@ -47,6 +47,9 @@ type Repo interface {
 	MergeBase(ctx context.Context, a, b string) (string, error)
 	// CurrentBranch returns the checked-out branch name.
 	CurrentBranch(ctx context.Context) (string, error)
+	// CheckedOutIn returns the directory of the working tree that has the
+	// branch checked out, here or in another worktree; empty when none has.
+	CheckedOutIn(ctx context.Context, branch string) (string, error)
 	// Identity returns the configured user.
 	Identity(ctx context.Context) (name, email string, err error)
 	// Diff returns the unified diff from one commit to another with the
