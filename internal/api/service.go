@@ -45,15 +45,17 @@ func (s *Service) append(ctx context.Context, kind core.Kind, id string, rec cor
 	if err := s.store.Append(ctx, kind, id, rec); err != nil {
 		return err
 	}
-	zerolog.Ctx(ctx).Info().Str("kind", string(kind)).Str("id", id).Str("type", string(rec.Type)).Msg("record appended")
+	zerolog.Ctx(ctx).Info().Str("kind", string(kind)).Str("id", id).Str("type", string(rec.Type)).Str("by", rec.Actor.Name).Msg("record appended")
 	return nil
 }
 
 type agentRunKey struct{}
 
 // withAgentRun marks what follows as the work of one run of an agent. Every
-// record that an agent makes with this context names the run (R-AGT-03).
+// record that an agent makes with this context names the run (R-AGT-03), and
+// so does every line in mint's log.
 func withAgentRun(ctx context.Context, run core.AgentRun) context.Context {
+	ctx = zerolog.Ctx(ctx).With().Str("run", run.ID).Logger().WithContext(ctx)
 	return context.WithValue(ctx, agentRunKey{}, &run)
 }
 
