@@ -48,6 +48,14 @@ them all; `go test -run TestSpecCoverage -v ./internal/eval` checks the
 spec and lists which rules have a check. CI writes the same list to the
 job summary.
 
+Evals that call a real model run on your own machine, with Claude Code
+signed in (ADR 0013). They cost money and take a while. After changing the
+default reviewer agent, run its evals and commit the results file they write:
+
+```
+MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/reviewer
+```
+
 ## Commands
 
 ```sh
