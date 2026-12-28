@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mint.local/schema/reviewer.schema.json",
+  "title": "What the reviewer agent answers. It gives no verdict: mint derives that",
+  "type": "object",
+  "required": ["summary", "confidence", "findings", "question"],
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "description": "What the change does and how well it does it, in a few sentences",
+      "type": "string",
+      "minLength": 1
+    },
+    "confidence": {
+      "description": "How sure you are that this review is right and complete, from 0 to 1",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "start_line", "end_line", "severity", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "start_line": {
+            "description": "Line number as shown in the diff. For removed code, the nearest numbered line",
+            "type": "integer",
+            "minimum": 1
+          },
+          "end_line": {"type": "integer", "minimum": 1},
+          "severity": {
+            "description": "critical: security hole, data loss or similar harm. blocking: must be fixed before landing. minor: worth fixing, but can land",
+            "enum": ["critical", "blocking", "minor"]
+          },
+          "text": {
+            "description": "What is wrong, why it matters and how it could be fixed",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "question": {
+      "description": "Empty, or the one decision that a human must make: what to decide, the options and which one you lean to",
+      "type": "string"
+    }
+  }
+}

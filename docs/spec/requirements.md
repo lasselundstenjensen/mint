@@ -321,7 +321,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-AGT-03 | Every agent action MUST be attributable: agent name, version, model ID, config hash, and the human, issue or task that triggered it. | yes |
 | R-AGT-04 | Agents MUST produce Conventional Commits with meaningful scopes and descriptions. | yes |
 | R-AGT-05 | Author agent: changes MUST stay within the task's scope; the PR description MUST state what changed, why, and how it was tested, and link the issue. When the change is architectural, it MUST ask the orchestration agent for an ADR and never write one itself (R-ADR-09). | yes |
-| R-AGT-06 | Reviewer agent: MUST give a verdict, ground each finding in a file and line of the reviewed revision, not invent code that isn't in the diff, and escalate per R-REV-08 rather than approve what it should not decide alone. | yes |
+| R-AGT-06 | Reviewer agent: MUST give a verdict, ground each finding in a file and line of the reviewed revision, not invent code that isn't in the diff, and escalate per R-REV-08 rather than approve what it should not decide alone. It answers with findings, its confidence and any question for a human; mint derives the verdict from these. | yes |
 | R-AGT-07 | Fixer agent: MUST address each open review comment or reply explaining why not; MUST resolve rebase conflicts returned by the merge queue (R-MRG-08) keeping the intent of both sides, or escalate; MUST NOT touch unrelated code. | yes |
 | R-AGT-08 | Agents MUST NOT approve their own PRs, merge, change policy or config, or rewrite history. | yes |
 | R-AGT-09 | Agents MUST NOT disable, skip or weaken tests or checks to make a PR pass. | yes |
