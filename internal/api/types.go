@@ -258,6 +258,17 @@ type TimelineEvent struct {
 	Actor   Actor     `json:"actor"`
 	At      time.Time `json:"at"`
 	Summary string    `json:"summary"`
+	Run     *AgentRun `json:"run,omitempty"` // when an agent that mint started did this
+}
+
+// AgentRun is the run of an agent that led to a timeline entry (R-AGT-03).
+type AgentRun struct {
+	ID        string `json:"id"`
+	Version   string `json:"version"`
+	Model     string `json:"model"`
+	Config    string `json:"config"` // SHA-256 of the agent's config and prompt
+	Issue     string `json:"issue"`
+	StartedBy Actor  `json:"started_by"`
 }
 
 // OpenPRInput are the fields for opening a PR.

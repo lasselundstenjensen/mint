@@ -92,6 +92,7 @@ type Record struct {
 	Type     RecordType    `json:"type"`
 	At       time.Time     `json:"at"`
 	Actor    Actor         `json:"actor"`
+	Run      *AgentRun     `json:"run,omitempty"` // set when an agent that mint started did this
 	Opened   *Opened       `json:"opened,omitempty"`
 	Revision *Revision     `json:"revision,omitempty"`
 	Review   *Review       `json:"review,omitempty"`
@@ -106,6 +107,17 @@ type Record struct {
 	Assignee    string     `json:"assignee,omitempty"`     // issue.assigned, issue.unassigned (email)
 	Comment     string     `json:"comment,omitempty"`      // issue.commented
 	Link        string     `json:"link,omitempty"`         // issue.linked: a PR ID
+}
+
+// AgentRun says which run of an agent led to a record, and with what setup
+// (R-AGT-03, R-REV-05). The agent itself is the record's actor.
+type AgentRun struct {
+	ID        string `json:"id"`         // names the run's log
+	Version   string `json:"version"`    // of the agent
+	Model     string `json:"model"`      // model ID
+	Config    string `json:"config"`     // SHA-256 of the agent's config and prompt
+	Issue     string `json:"issue"`      // the issue the run worked on
+	StartedBy Actor  `json:"started_by"` // the human who runs mint
 }
 
 // IssueText is an issue's title and body (R-ISS-01).
