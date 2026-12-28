@@ -184,6 +184,7 @@ func (s *Service) runIssue(ctx context.Context, issue string, agents Agents) Run
 		if err == nil {
 			continue
 		}
+		zerolog.Ctx(ctx).Warn().Str("issue", issue).Str("pr", step.PR).Str("step", string(step.Kind)).Err(err).Msg("factory step failed")
 		// A refused landing can leave a new revision to review (R-MRG-06).
 		if next, nerr := s.nextStep(ctx, issue); step.Kind == core.StepLand && nerr == nil && next.Kind != core.StepLand {
 			continue

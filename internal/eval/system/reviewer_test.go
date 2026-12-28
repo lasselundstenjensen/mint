@@ -1,11 +1,14 @@
 package system
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rs/zerolog"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -30,10 +33,18 @@ func reviewedRun(t *testing.T, dir string, svc *api.Service, issue, out string) 
 	if err := os.Chmod(filepath.Join(bin, "claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	results := must[[]api.RunResult](t)(svc.Run(ctx, []string{issue}, svc.ClaudeCode(filepath.Join(bin, "claude"))))
+	var log bytes.Buffer
+	logged := zerolog.New(&log).WithContext(ctx)
+	results := must[[]api.RunResult](t)(svc.Run(logged, []string{issue}, svc.ClaudeCode(filepath.Join(bin, "claude"))))
 	input, _ := os.ReadFile(filepath.Join(bin, "input.txt"))
 	if files, _ := os.ReadFile(filepath.Join(bin, "files.txt")); !strings.Contains(string(files), "x.go") {
 		t.Errorf("the agent did not work in a copy of the PR's code: %s", files)
+	}
+	if !strings.Contains(log.String(), `"message":"agent started"`) || !strings.Contains(log.String(), `"message":"agent ended"`) {
+		t.Errorf("mint's log does not show the agent's run:\n%s", log.String())
+	}
+	if failed := strings.Contains(log.String(), `"message":"factory step failed"`); failed != (results[0].Outcome == api.OutcomeFailed) {
+		t.Errorf("outcome %s, but the log has a failed step: %v", results[0].Outcome, failed)
 	}
 	return results[0], string(input)
 }

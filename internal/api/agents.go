@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/rs/zerolog"
+
 	"github.com/lasselundstenjensen/mint/internal/config"
 	"github.com/lasselundstenjensen/mint/internal/core"
 	"github.com/lasselundstenjensen/mint/internal/runner"
@@ -102,7 +104,16 @@ func (c claudeCode) Review(ctx context.Context, task AgentTask) (ReviewInput, er
 	if err != nil {
 		return ReviewInput{}, err
 	}
-	return reviewFrom(answer, task.PR.CriticalAreas, policy.ConfidenceThreshold)
+	in, err := reviewFrom(answer, task.PR.CriticalAreas, policy.ConfidenceThreshold)
+	if err != nil {
+		return in, err
+	}
+	line := zerolog.Ctx(ctx).Info().Str("verdict", in.Verdict).Int("comments", len(in.Comments))
+	if in.Escalation != nil {
+		line = line.Str("trigger", in.Escalation.Trigger).Str("rule", in.Escalation.Rule)
+	}
+	line.Msg("verdict derived from the agent's answer")
+	return in, nil
 }
 
 // runLog is the log of one run of an agent: all that went in and came out
@@ -132,12 +143,16 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 	if task.PR != nil {
 		log.PR = task.PR.ID
 	}
+	zlog := zerolog.Ctx(ctx).With().Str("agent", a.Name).Logger()
+	zlog.Info().Str("role", a.Role).Str("version", a.Version).Str("model", a.Model).Int("max_minutes", a.MaxMinutes).
+		Str("dir", task.Dir).Int("input_bytes", len(input)).Msg("agent started")
 	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
 		MaxTime: time.Duration(a.MaxMinutes) * time.Minute})
 	log.Ended, log.CLI, log.Output = c.svc.now(), res.Version, res.Output
 	if failed != nil {
 		log.Error = failed.Error()
 	}
+	zlog.Info().Err(failed).Dur("duration", log.Ended.Sub(log.Started)).Str("cli", res.Version).Int("answer_bytes", len(res.Answer)).Msg("agent ended")
 	return res.Answer, errors.Join(failed, c.svc.logRun(context.WithoutCancel(ctx), log))
 }
 
