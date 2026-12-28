@@ -153,3 +153,23 @@ func TestResolvedEscalation(t *testing.T) {
 		t.Error("escalate review is gone from the list")
 	}
 }
+
+// TestPRPageNamesTheAgentRun: a review by an agent that mint started says
+// which run wrote it, so its log can be found; others say nothing (R-AGT-03).
+func TestPRPageNamesTheAgentRun(t *testing.T) {
+	t.Parallel()
+	alice := api.Actor{Name: "Alice", Kind: "human"}
+	pr := &api.PR{ID: "01KEXAMPLE", Reviews: []api.Review{
+		{Reviewer: api.Actor{Name: "reviewer", Kind: "agent"}, Verdict: "approve",
+			Run: &api.AgentRun{ID: "01RUN", Version: "2", Model: "some-model", StartedBy: alice}},
+		{Reviewer: alice, Verdict: "comment"},
+	}}
+	var page strings.Builder
+	if err := pages.ExecuteTemplate(&page, "pr.html", map[string]any{"PR": pr, "Form": reviewForm{}, "Refused": refusedChange{}}); err != nil {
+		t.Fatal(err)
+	}
+	got := text(page.String())
+	if want := "Agent version 2 with some-model, started by Alice . Run 01RUN"; strings.Count(got, want) != 1 || strings.Count(got, "Agent version") != 1 {
+		t.Errorf("page does not show %q once:\n%s", want, got)
+	}
+}
