@@ -337,8 +337,11 @@ func (s *Service) review(ctx context.Context, is *Issue, pr *PR, agents Agents) 
 // fix has the fixer agent answer the requested changes and records its
 // commits as the PR's next revision.
 func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
-	if err := s.notCheckedOut(ctx, pr.SourceBranch); err != nil {
+	// Someone who has the PR's branch open is working on it.
+	if dir, err := s.repo.CheckedOutIn(ctx, pr.SourceBranch); err != nil {
 		return err
+	} else if dir != "" {
+		return fmt.Errorf("%w: %s is checked out in %s: switch to another branch there, then try again", ErrRule, pr.SourceBranch, dir)
 	}
 	p, err := s.load(ctx, pr.ID)
 	if err != nil {

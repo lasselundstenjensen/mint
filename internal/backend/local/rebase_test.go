@@ -18,7 +18,7 @@ var mint = core.Actor{Name: "mint", Email: "mint@agents.mint.invalid", Kind: cor
 // TestRebase: a PR's commits are replayed onto the moved target without
 // touching the working tree. Each keeps its author, gets mint as committer
 // and the message the caller builds, and carries the same patch (R-MRG-03,
-// R-MRG-09, ADR 0006).
+// R-MRG-09, ADR 0010).
 //
 //	main:   init ── m1 (other.txt)
 //	          \

@@ -15,7 +15,7 @@ import (
 )
 
 // TestLockSerialisesLanders: landers on one target take turns; a lander
-// on another target does not wait (ADR 0006, R-MRG-07).
+// on another target does not wait (ADR 0010, R-MRG-07).
 //
 //	lander 1 ──[ lock main ]─────────────── unlock
 //	lander 2 ────── waits ──────────────────[ lock main ]── unlock

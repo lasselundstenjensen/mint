@@ -247,6 +247,7 @@ moves fast-forward.
 | R-MRG-09 | mint is the **committer** of every landed commit (configured mint identity); the original author is preserved. | yes |
 | R-MRG-10 | **Accountability.** For each landed PR mint MUST write a landing record: approvals used, checks run and their results, agent names and versions involved, policy version, queue position, and resulting commit SHAs. mint runs its own pre-land checks regardless of how many approvals exist. | yes |
 | R-MRG-11 | In GitHub mode, mint performs the rebase itself, pushes the rebased, trailered commits to the PR branch (patch-equivalent, so no re-review), then fast-forwards the target to the same SHAs so GitHub marks the PR merged **(guess: needs testing against GitHub's behaviour)**. GitHub's own merge button is not used. | yes |
+| R-MRG-12 | **Checked-out target.** Landing MUST work while the target branch is checked out in a worktree of the clone, and MUST move the branch and the files there together. It MUST NOT lose local changes: if it would overwrite an edit, an untracked or an ignored file, it is refused, names the files, and nothing moves (ADR 0010). | yes |
 
 ## 10. Architecture decision records
 

@@ -67,7 +67,7 @@ type Landing struct {
 	Checks    []string `json:"checks"`
 }
 
-// LandInput asks mint to land a PR (ADR 0006).
+// LandInput asks mint to land a PR (ADR 0010).
 type LandInput struct {
 	PR        string `json:"pr"`
 	Squash    bool   `json:"squash,omitempty"` // squash-rebase instead of rebase
