@@ -67,7 +67,7 @@ func approvedPR(t *testing.T, dir, issue string) {
 	}
 	eval.Git(t, dir, "add", "ready.txt")
 	eval.Git(t, dir, "commit", "-qm", "feat: ready")
-	eval.Git(t, dir, "checkout", "-qb", "elsewhere", "main") // mint does not land into a branch that is checked out
+	eval.Git(t, dir, "checkout", "-q", "main")
 	svc, err := api.Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)

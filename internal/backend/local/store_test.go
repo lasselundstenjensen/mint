@@ -333,7 +333,7 @@ func withRemote(t *testing.T) (s *Store, g, remote *git.Git, r core.Record) {
 
 // TestLocksStayLocal: landing locks under refs/mint/lock/ never leave the
 // clone, by plain git push and fetch or by sync, while records do
-// (ADR 0006: landing moves the local target only).
+// (ADR 0010: landing moves the local target only).
 //
 //	clone                          remote
 //	refs/mint/pr/<id>    ──push──► refs/mint/pr/<id>

@@ -77,10 +77,13 @@ type Repo interface {
 	Squash(ctx context.Context, s Squash) (string, error)
 	// Lock takes the landing lock of a target branch, waiting while
 	// another lander holds it and breaking it after staleAfter; it returns
-	// the release (ADR 0006).
+	// the release (ADR 0010).
 	Lock(ctx context.Context, branch, holder string, staleAfter time.Duration) (func(context.Context) error, error)
 	// UpdateBranch moves a branch from old to new only if it still points
 	// at old (compare-and-swap), so a landing never overwrites another.
+	// Where the branch is checked out, its files move along; that wraps
+	// ErrRule and moves nothing if it would overwrite local edits or
+	// untracked files (ADR 0010).
 	UpdateBranch(ctx context.Context, branch, new, old string) error
 	// Worktree checks a commit out in a new temporary directory, apart
 	// from the repository's working tree, and returns the directory with
@@ -108,7 +111,7 @@ type Commit struct {
 	Message   string
 }
 
-// Squash says what to squash and how to commit it (ADR 0006).
+// Squash says what to squash and how to commit it (ADR 0010).
 type Squash struct {
 	Base, Head string // the reviewed revision
 	Onto       string // the target tip
@@ -117,7 +120,7 @@ type Squash struct {
 	Message    string // the PR summary as a Conventional Commit, with trailers
 }
 
-// Rebase says what to replay and how to commit it (ADR 0006).
+// Rebase says what to replay and how to commit it (ADR 0010).
 type Rebase struct {
 	Base, Head string // the reviewed revision
 	Onto       string // the target tip

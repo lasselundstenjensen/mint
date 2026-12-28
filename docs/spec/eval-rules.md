@@ -143,6 +143,7 @@ run in the same harness. All **code** unless marked.
 | E-MRG-07 | A conflicting fixture aborts landing, leaves the target untouched, returns the PR to its author or the fixer agent with conflict details, and never auto-resolves. | R-MRG-08 | all |
 | E-MRG-08 | Every landed commit has the mint committer identity and the original author. | R-MRG-09 | all |
 | E-MRG-09 | Every landed PR has a landing record with approvals, checks, agent versions, policy version and resulting SHAs; pre-land checks run even with all approvals present. | R-MRG-10 | all |
+| E-MRG-10 | Landing into a checked-out target updates branch and files together, in the first or another worktree, and keeps local edits elsewhere; a local file in the way (untracked or ignored) refuses it, naming the file, with nothing moved. | R-MRG-12 | all |
 | E-POL-01 | A PR that edits the policy file is judged under the policy at its base, not its head. | R-POL-03 | all |
 | E-POL-02 | Policy comes only from the committed `.mint/policy.yaml`; with no policy file, the default of R-POL-04 applies (1 human approval, agent approvals advisory, no self-approval). | R-POL-01, R-POL-04 | all |
 | E-CHK-01 | Check results are recorded with actor, revision, status and log pointer; results from any runner are accepted only when attributed to the current revision; in GitHub mode, GitHub check runs are read the same way. | R-CHK-01, R-CHK-02 | all |
@@ -327,7 +328,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 
 | Component | code | judge | both | Total |
 |-----------|-----:|------:|-----:|------:|
-| System rules | 63 | 0 | 1 | 64 |
+| System rules | 64 | 0 | 1 | 65 |
 | GitHub-specific | 7 | 0 | 0 | 7 |
 | All agents | 5 | 1 | 3 | 9 |
 | Author agent | 3 | 2 | 2 | 7 |
@@ -337,7 +338,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
 | Harness | 6 | 0 | 0 | 6 |
-| **Total** | **93** | **8** | **15** | **116** |
+| **Total** | **94** | **8** | **15** | **117** |
 
 ## Requirements not evaluated
 

@@ -44,8 +44,8 @@ func landFixture(t *testing.T, change string) (dir string, svc *api.Service, pr 
 // TestLand: an approved PR lands by rebase onto the moved target: each
 // commit keeps its author, gets mint as committer and the trailers, the
 // target fast-forwards, the PR is merged with a landing record and the
-// issue it closes is closed. An unapproved PR, or landing into the
-// checked-out branch, is refused and nothing moves (E-MRG-01, E-MRG-02, E-MRG-08, E-MRG-09, E-ISS-01).
+// issue it closes is closed. An unapproved PR is refused and nothing moves
+// (E-MRG-01, E-MRG-02, E-MRG-08, E-MRG-09, E-ISS-01).
 func TestLand(t *testing.T) {
 	for _, backend := range eval.Backends(t, "E-MRG-01", "E-MRG-02", "E-MRG-08", "E-MRG-09", "E-ISS-01") {
 		t.Run(backend, func(t *testing.T) {
@@ -59,11 +59,6 @@ func TestLand(t *testing.T) {
 			}
 
 			must[*api.PR](t)(svc.SubmitReview(ctx, api.ReviewInput{PR: pr.ID, Verdict: "approve"}))
-			eval.Git(t, dir, "checkout", "-q", "main")
-			if _, err := svc.Land(ctx, api.LandInput{PR: pr.ID}); !errors.Is(err, api.ErrRule) || !strings.Contains(err.Error(), "checked out") {
-				t.Fatalf("landing into the checked-out branch: %v, want refused", err)
-			}
-			eval.Git(t, dir, "checkout", "-q", "feat/x")
 			got := must[*api.PR](t)(svc.Land(ctx, api.LandInput{PR: pr.ID}))
 			if got.State != "merged" || got.Landing == nil || got.Landing.From != before || len(got.Landing.Commits) != 2 {
 				t.Fatalf("landed PR: state %s, landing %+v", got.State, got.Landing)

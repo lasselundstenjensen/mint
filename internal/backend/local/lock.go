@@ -13,7 +13,7 @@ import (
 // logged when it ends.
 const longWait = 10 * time.Second
 
-// LockPrefix is where landing locks live, one per target branch (ADR 0006).
+// LockPrefix is where landing locks live, one per target branch (ADR 0010).
 const LockPrefix = "refs/mint/lock/"
 
 // Lock takes the landing lock of a target branch and returns a function
