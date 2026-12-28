@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -41,6 +42,9 @@ func (s *Service) AutoSync(ctx context.Context) SyncState {
 	if err != nil {
 		zerolog.Ctx(ctx).Warn().Err(err).Str("remote", remote).Msg("sync failed")
 		state.Problem = err.Error()
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			state.Problem = remote + " did not answer in time"
+		}
 	}
 	// Without cancel: a sync that ran out of time still says when one worked.
 	last, err := sy.LastSync(context.WithoutCancel(ctx))

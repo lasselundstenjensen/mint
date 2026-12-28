@@ -57,6 +57,10 @@ mint review    # open the review UI in the browser, until Ctrl-C
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
 
+`mint review` and `mint status` share issues, PRs and reviews with other
+clones by themselves, through the remote `origin` or the only one there is
+(ADR 0009). Branches are never pushed; without the remote, work goes on.
+
 mint logs what it does with [zerolog](https://github.com/rs/zerolog), as JSON
 lines appended to `mint.log` in the directory it runs in (tests use
 `mint.test.log`). Set `MINT_LOG` to `debug`, `warn`, `error` or `off` to
