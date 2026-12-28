@@ -93,7 +93,7 @@ type Repo interface {
 	// to work in, and returns its directory with a function that removes
 	// it. Commits made there are the agent's. The clone has no remote and
 	// none of mint's records, so git in it cannot change the repository
-	// (R-AGT-02, ADR 0011).
+	// (R-AGT-02, ADR 0012).
 	AgentClone(ctx context.Context, commit string, agent Actor) (string, func() error, error)
 	// TakeCommits copies the commits made in an agent's clone into the
 	// repository, without moving a branch, and returns the last one.

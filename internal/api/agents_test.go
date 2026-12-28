@@ -10,7 +10,7 @@ import (
 )
 
 // TestAgentWithRole: the agents of a branch are those committed at its tip,
-// so a PR cannot change the agent that reviews it (ADR 0011).
+// so a PR cannot change the agent that reviews it (ADR 0012).
 //
 //	main      .mint/agents.yaml: reviewer, prompt "You review ..."   ◄── used
 //	feat/x    .mint/agents.yaml: none                                ◄── checked out

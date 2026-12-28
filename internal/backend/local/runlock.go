@@ -82,7 +82,7 @@ func (s *Store) Running(ctx context.Context) (bool, string, error) {
 }
 
 // LogRun implements core.RunLogger. The logs stay on this machine, and only
-// this user can read them: they can hold secrets (ADR 0011).
+// this user can read them: they can hold secrets (ADR 0012).
 func (s *Store) LogRun(ctx context.Context, run string, log []byte) error {
 	path, err := s.gitFile(ctx, filepath.Join("mint", "runs", run+".json"))
 	if err != nil {

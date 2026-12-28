@@ -1,5 +1,5 @@
 // Package runner runs an agent as one process of a coding agent CLI (ADR
-// 0011). It knows nothing of issues, PRs or records.
+// 0012). It knows nothing of issues, PRs or records.
 package runner
 
 import (

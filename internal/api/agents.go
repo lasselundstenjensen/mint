@@ -30,7 +30,7 @@ func (a agentSetup) hash() (string, error) {
 
 // agentWithRole is the first agent with this role in agents.yaml at the tip
 // of branch. A PR is worked on by the agents of the branch it targets, so
-// it cannot change the agent that reviews it (ADR 0011).
+// it cannot change the agent that reviews it (ADR 0012).
 func (s *Service) agentWithRole(ctx context.Context, branch, role string) (agentSetup, error) {
 	agents, prompts, err := config.ParseAgents(func(name string) ([]byte, error) {
 		data, err := s.repo.ReadFile(ctx, branch, config.Dir+"/"+name)
@@ -69,7 +69,7 @@ func (s *Service) startAgent(ctx context.Context, a agentSetup, issue string) (c
 }
 
 // ClaudeCode are the agents of .mint/agents.yaml, run with Claude Code
-// (ADR 0011). command is how to start it, normally "claude".
+// (ADR 0012). command is how to start it, normally "claude".
 func (s *Service) ClaudeCode(command string) Agents {
 	return claudeCode{s, runner.ClaudeCode{Command: command}}
 }

@@ -7,7 +7,7 @@ import (
 
 // reviewerInput is what the reviewer agent gets to read, as text: the
 // issue, the PR, what earlier reviews said, and the diff of the current
-// revision (ADR 0011). The code itself is in the agent's folder.
+// revision (ADR 0012). The code itself is in the agent's folder.
 func reviewerInput(is *Issue, pr *PR, diff *Diff) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Issue: %s\n\n%s\n\n", is.Title, is.Body)
