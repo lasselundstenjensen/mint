@@ -14,7 +14,6 @@ const reviewerYAML = `  - name: reviewer
     model: claude-opus-5-6
     prompt: reviewer.md
     max_minutes: 20
-    max_usd: 5
 `
 
 // TestAgents reads the agents of a repository (R-AGT-14).
@@ -33,7 +32,7 @@ func TestAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Agent{Name: "reviewer", Role: "reviewer", Version: "1", Model: "claude-opus-5-6", Prompt: "reviewer.md", MaxMinutes: 20, MaxUSD: 5}
+	want := Agent{Name: "reviewer", Role: "reviewer", Version: "1", Model: "claude-opus-5-6", Prompt: "reviewer.md", MaxMinutes: 20}
 	if len(s.Agents.Agents) != 1 || s.Agents.Agents[0] != want {
 		t.Errorf("agents: %+v, want %+v", s.Agents.Agents, want)
 	}
@@ -52,8 +51,7 @@ func TestInvalidAgentsAreRejected(t *testing.T) {
 		"no model":        {"model: claude-opus-5-6", `model: ""`, `agent "reviewer": model ""`},
 		"no prompt file":  {"prompt: reviewer.md", "prompt: other.md", `agent "reviewer": prompt file .mint/other.md is missing`},
 		"no time limit":   {"max_minutes: 20", "max_minutes: 0", `agent "reviewer": max_minutes is 0: use more than 0`},
-		"no cost limit":   {"max_usd: 5", "max_usd: -1", `agent "reviewer": max_usd is -1: use more than 0`},
-		"unknown key":     {"max_usd: 5", "max_eur: 5", "field max_eur not found"},
+		"unknown key":     {"max_minutes: 20", "max_hours: 1", "field max_hours not found"},
 	} {
 		f := with(AgentsFile, "agents:\n"+strings.Replace(reviewerYAML, c.old, c.new, 1))
 		f["reviewer.md"] = []byte("Review this.\n")

@@ -329,7 +329,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-AGT-11 | Agent runs MUST be reproducible enough to evaluate: inputs, config and outputs are logged. | yes |
 | R-AGT-12 | Each agent MUST have a versioned eval suite (see §16) and a recorded baseline score; an agent change that regresses below baseline MUST NOT merge. | yes |
 | R-AGT-13 | Agents MUST behave the same in local and GitHub mode; the backend is invisible to them. | yes |
-| R-AGT-14 | The agents mint runs MUST be listed in a committed `.mint/agents.yaml`: name, role (R-AGT-01), version, model ID, prompt file in `.mint/`, and a time and cost limit per run. Names are unique, and `mint` is reserved. Without the file there are no agents (ADR 0011). | yes |
+| R-AGT-14 | The agents mint runs MUST be listed in a committed `.mint/agents.yaml`: name, role (R-AGT-01), version, model ID, prompt file in `.mint/`, and a time limit per run. Names are unique, and `mint` is reserved. Without the file there are no agents (ADR 0011). | yes |
 
 ## 15. Local web UI (review UI in v1, full UI in v2)
 
