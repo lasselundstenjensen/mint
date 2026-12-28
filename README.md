@@ -20,8 +20,9 @@ diffs and interdiffs, and syncs records between clones (M3). It applies
 the merge policy and escalations (M4), and lands approved PRs with
 pre-land checks (M5). `mint review` lists the PRs in the browser; reviewing
 there is being built (M6). `mint run` takes issues through author, review, fix
-and landing (M7), but the agents that write and review code (M8, M9) are not
-built yet, so for now it only lands approved PRs. Neither is the GitHub
+and landing (M7). Its reviewer agent runs with Claude Code, which you install
+and sign in to yourself (M8); the agents that write code (M9) are not built
+yet, so for now it reviews and lands existing PRs. Neither is the GitHub
 backend.
 
 ## Build and test
@@ -79,7 +80,7 @@ the repository's `.gitignore`.
 | `internal/core` | domain model and rules; no backend or front-end imports |
 | `internal/backend/local` | git backend: records under `refs/mint/pr/<id>` |
 | `internal/config`, `internal/workspace` | `.mint/` files: parsing, defaults, layout migrations (ADR 0005) |
-| `internal/runner` | runs an agent as a Claude Code process, with its limits and sandbox (ADR 0011); not used yet |
+| `internal/runner` | runs an agent as a Claude Code process, with its limits and sandbox (ADR 0011) |
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
 | `internal/eval` | eval harness, imported only by tests (ADR 0004) |

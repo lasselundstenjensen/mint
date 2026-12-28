@@ -60,6 +60,7 @@ type AgentTask struct {
 	Issue *Issue
 	PR    *PR    // nil for the author
 	Dir   string // a temporary checkout: the target branch for the author, else the PR's current revision
+	setup agentSetup
 }
 
 // How an issue came out of a run.
@@ -183,6 +184,7 @@ func (s *Service) runIssue(ctx context.Context, issue string, agents Agents) Run
 		if err == nil {
 			continue
 		}
+		zerolog.Ctx(ctx).Warn().Str("issue", issue).Str("pr", step.PR).Str("step", string(step.Kind)).Err(err).Msg("factory step failed")
 		// A refused landing can leave a new revision to review (R-MRG-06).
 		if next, nerr := s.nextStep(ctx, issue); step.Kind == core.StepLand && nerr == nil && next.Kind != core.StepLand {
 			continue
@@ -322,16 +324,33 @@ func (s *Service) author(ctx context.Context, is *Issue, agents Agents) error {
 
 // review has the reviewer agent review the PR's current revision.
 func (s *Service) review(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
-	var in ReviewInput
-	if _, err := s.inClone(ctx, "reviewer", pr.Revisions[len(pr.Revisions)-1].Head, func(dir string) (err error) {
-		in, err = agents.Review(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
+	setup, err := s.agentWithRole(ctx, pr.TargetBranch, "reviewer")
+	if err != nil {
 		return err
+	}
+	if ctx, err = s.startAgent(ctx, setup, is.ID); err != nil {
+		return err
+	}
+	var in ReviewInput
+	if _, err := s.inClone(ctx, setup.Name, pr.Revisions[len(pr.Revisions)-1].Head, func(dir string) (err error) {
+		in, err = agents.Review(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, setup: setup})
+		return seeLog(ctx, setup, err)
 	}); err != nil {
 		return err
 	}
-	in.PR, in.Revision, in.AgentName = pr.ID, pr.Revision, "reviewer"
-	_, err := s.SubmitReview(ctx, in)
-	return err
+	in.PR, in.Revision, in.AgentName = pr.ID, pr.Revision, setup.Name
+	_, err = s.SubmitReview(ctx, in)
+	return seeLog(ctx, setup, err)
+}
+
+// seeLog adds to an agent's error where the log of its run is. The error is
+// then no longer a broken rule that waits for a human: another run of the
+// agent may do better.
+func seeLog(ctx context.Context, a agentSetup, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %v (log: .git/mint/runs/%s.json)", a.Name, err, agentRun(ctx).ID)
 }
 
 // fix has the fixer agent answer the requested changes and records its

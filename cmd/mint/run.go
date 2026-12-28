@@ -22,7 +22,7 @@ type runOutput struct {
 func runFactory(ctx context.Context, svc *api.Service, c *common, issues []string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
-	results, err := svc.Run(ctx, issues, noAgents{})
+	results, err := svc.Run(ctx, issues, svc.ClaudeCode("claude"))
 	if ctx.Err() != nil {
 		err = errors.New("stopped before the run was finished: use mint run again to go on from here")
 	}
@@ -57,24 +57,4 @@ func printRun(w io.Writer, results []api.RunResult, finished bool) {
 			fmt.Fprintf(w, "          %s\n", r.Why)
 		}
 	}
-}
-
-// noAgents stands in for the agents until they are built. A run can still
-// land PRs that are approved.
-type noAgents struct{}
-
-func (noAgents) Author(context.Context, api.AgentTask) (string, string, error) {
-	return "", "", noAgent("author", "M9")
-}
-
-func (noAgents) Review(context.Context, api.AgentTask) (api.ReviewInput, error) {
-	return api.ReviewInput{}, noAgent("reviewer", "M8")
-}
-
-func (noAgents) Fix(context.Context, api.AgentTask) error {
-	return noAgent("fixer", "M9")
-}
-
-func noAgent(name, milestone string) error {
-	return fmt.Errorf("mint has no %s agent yet: it is planned for milestone %s (see docs/plan.md)", name, milestone)
 }
