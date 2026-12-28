@@ -320,7 +320,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | E-HAR-03 | No eval run makes a network call to GitHub (network sandbox log is empty for github.com). | R-EVAL-08 | code |
 | E-HAR-04 | Every `all` rule runs once per backend and is reported per rule and backend; it passes only if it passes on all of them. | R-ARCH-06 | code |
 | E-HAR-05 | Baseline gate: a PR that changes an agent and drops any of its rules below baseline tolerance is refused landing; a PR at or above baseline lands. | R-AGT-12, R-EVAL-07 | code |
-| E-HAR-06 | Evals live only in mint's repository and run in mint's GitHub CI on every PR; `mint init` writes no eval files into a managed repo, and the CLI has no eval command. | R-EVAL-09 | code |
+| E-HAR-06 | Evals live only in mint's repository and run in mint's GitHub CI on every PR, except those that call a real model, which CI skips; `mint init` writes no eval files into a managed repo, and the CLI has no eval command. | R-EVAL-09 | code |
 
 ---
 
@@ -328,7 +328,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 
 | Component | code | judge | both | Total |
 |-----------|-----:|------:|-----:|------:|
-| System rules | 64 | 0 | 1 | 65 |
+| System rules | 66 | 0 | 1 | 67 |
 | GitHub-specific | 7 | 0 | 0 | 7 |
 | All agents | 5 | 1 | 3 | 9 |
 | Author agent | 3 | 2 | 2 | 7 |
@@ -338,7 +338,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
 | Harness | 6 | 0 | 0 | 6 |
-| **Total** | **94** | **8** | **15** | **117** |
+| **Total** | **96** | **8** | **15** | **119** |
 
 ## Requirements not evaluated
 

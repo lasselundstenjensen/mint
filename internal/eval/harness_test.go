@@ -99,6 +99,9 @@ func TestEvalsStayInMint(t *testing.T) {
 			t.Errorf("ci.yml must contain %q so evals run on every PR", want)
 		}
 	}
+	if strings.Contains(string(ci), "MINT_MODEL_EVALS") {
+		t.Error("ci.yml must not turn on the evals that call a real model (ADR 0013)")
+	}
 }
 
 // TestProblemsAreFound runs the checks on a broken spec fixture.
