@@ -24,7 +24,7 @@ func (a *nosy) Author(ctx context.Context, task api.AgentTask) (string, string, 
 
 // TestAgentClone: an agent works in a clone of its own, so nothing it does
 // there with git reaches the repository except the commits mint takes over
-// (R-AGT-02, ADR 0011).
+// (R-AGT-02, ADR 0012).
 //
 //	repository                         the agent's clone
 //	refs/mint/*, remote origin    ✗    sees neither

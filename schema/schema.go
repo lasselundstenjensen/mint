@@ -1,6 +1,6 @@
 // Package schema holds the JSON Schemas that describe mint's formats: the
 // stored record format (R-NF-03, R-CORE-03), the CLI's --json output
-// (R-CLI-02) and what agents answer (ADR 0011). They are the documented
+// (R-CLI-02) and what agents answer (ADR 0012). They are the documented
 // contract; tests validate real output against them (E-CORE-03, E-CLI-01).
 package schema
 

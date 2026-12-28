@@ -34,7 +34,7 @@ func task(t *testing.T) Task {
 }
 
 // TestClaudeCode: a run gives Claude Code the task and its limits, and
-// returns the JSON answer (ADR 0011).
+// returns the JSON answer (ADR 0012).
 //
 //	Task ──► claude -p, in Task.Dir, input on stdin ──► structured_output
 func TestClaudeCode(t *testing.T) {
