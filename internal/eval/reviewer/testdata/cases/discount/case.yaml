@@ -1,0 +1,9 @@
+issue:
+  title: Give 10 % off from 5 pieces
+  body: |
+    A customer who buys 5 or more pieces of the same item gets 10 % off that
+    line of the cart. Round the line down to whole cents.
+pr:
+  title: "feat: give 10 % off from 5 pieces"
+  description: Takes 10 % off a line of the cart when it has enough pieces.
+verdict: approve
