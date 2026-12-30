@@ -34,7 +34,7 @@ const (
 // Layout is the `.mint/` layout version this build of mint reads and writes
 // (R-NF-05). Raise it, and add a Step, whenever the files change in a way
 // an older mint would misread.
-const Layout = 4
+const Layout = 5
 
 // FactoryLabel is built in: it always exists and marks an issue for
 // `mint run` (R-ISS-06).

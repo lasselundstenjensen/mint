@@ -64,11 +64,11 @@ func TestInitSetsUpAndIsIdempotent(t *testing.T) {
 				t.Errorf("%s: %s differs from the default", name, n)
 			}
 		}
-		if len(got) != 5 {
-			t.Errorf("%s: .mint/ holds %d files, want config, policy, labels, agents and the reviewer's prompt only (no eval files)", name, len(got))
+		if len(got) != 7 {
+			t.Errorf("%s: .mint/ holds %d files, want config, policy, labels, agents and their three prompts only (no eval files)", name, len(got))
 		}
 		files := eval.Git(t, dir, "show", "--name-only", "--format=", "HEAD~1")
-		if files != ".mint/agents.yaml\n.mint/config.yaml\n.mint/labels.yaml\n.mint/policy.yaml\n.mint/reviewer.md" {
+		if files != ".mint/agents.yaml\n.mint/author.md\n.mint/config.yaml\n.mint/fixer.md\n.mint/labels.yaml\n.mint/policy.yaml\n.mint/reviewer.md" {
 			t.Errorf("%s: init commit touches %q", name, files)
 		}
 		msg := eval.Git(t, dir, "log", "-1", "--format=%B", "HEAD~1")

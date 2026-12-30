@@ -37,8 +37,8 @@ func TestAgentWithRole(t *testing.T) {
 	if err != nil || first.Name != "reviewer" || first.Version != "1" || !strings.HasPrefix(first.prompt, "You review") {
 		t.Fatalf("on main: %+v, %v", first, err)
 	}
-	if _, err := svc.agentWithRole(ctx, "main", "fixer"); err == nil || !strings.Contains(err.Error(), ".mint/agents.yaml on main lists no fixer") {
-		t.Errorf("no fixer: %v", err)
+	if _, err := svc.agentWithRole(ctx, "main", "architect"); err == nil || !strings.Contains(err.Error(), ".mint/agents.yaml on main lists no architect") {
+		t.Errorf("no architect: %v", err)
 	}
 	if _, err := svc.agentWithRole(ctx, "feat/x", "reviewer"); err == nil || !strings.Contains(err.Error(), "on feat/x lists no reviewer") {
 		t.Errorf("no agents: %v", err)
