@@ -186,7 +186,9 @@ classDiagram
   the issue and its linked PRs and stored nowhere: author (no PR that is
   open or landed), review (no agent reviewed the current revision), fix
   (changes requested of an agent's PR), land (`ReadyToLand`), wait (a human
-  has to act) or done (R-FAC-02, R-FAC-03).
+  has to act) or done (R-FAC-02, R-FAC-03). Without a PR it also waits when
+  an agent asked something in a comment on the issue, until a human comments
+  or edits the issue.
 - Text that refers to another repository (`owner/repo#12`, a forge issue
   or PR URL) is rejected in titles, bodies and comments (R-CORE-07).
 - An agent acts under its own name and email, `<name>@agents.mint.invalid`,

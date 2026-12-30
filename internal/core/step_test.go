@@ -14,6 +14,9 @@ import (
 //	---------------------------------------------   ---------
 //	closed                                          done
 //	open, no PR                                     author
+//	... an agent asked something on the issue       wait
+//	... a person then commented or edited the issue author
+//	... only a label changed since the question     wait
 //	only a PR closed without landing                author
 //	PR landed                                       done
 //	PR landed, then the issue was reopened          author
@@ -33,6 +36,10 @@ func TestNextStep(t *testing.T) {
 	issue := func(state IssueState) *Issue { return &Issue{ID: "I", State: state} }
 	open := issue(IssueOpen)
 	reopened := &Issue{ID: "I", State: IssueOpen, Records: []Record{{Type: RecordIssueReopened, At: at(9)}}}
+	said := func(by Actor, t RecordType) Record { return Record{Type: t, Actor: by, Comment: "Per item?"} }
+	asked := func(then ...Record) *Issue {
+		return &Issue{ID: "I", State: IssueOpen, Records: append([]Record{said(alice, RecordIssueOpened), said(robot, RecordIssueCommented)}, then...)}
+	}
 	review := func(revision int, by Actor, v Verdict) ReviewEntry {
 		return ReviewEntry{Review: Review{Revision: revision, Verdict: v}, Reviewer: by}
 	}
@@ -56,6 +63,11 @@ func TestNextStep(t *testing.T) {
 	}{
 		{"issue closed", issue(IssueClosed), []*PR{pr(StateOpen, robot)}, StepDone, ""},
 		{"no PR", open, nil, StepAuthor, ""},
+		{"asked", asked(), nil, StepWait, "Per item?"},
+		{"asked, then labelled", asked(said(alice, RecordIssueLabelled)), nil, StepWait, "Per item?"},
+		{"asked, answered", asked(said(alice, RecordIssueCommented)), nil, StepAuthor, ""},
+		{"asked, issue edited", asked(said(alice, RecordIssueEdited)), nil, StepAuthor, ""},
+		{"asked, PR opened by hand", asked(), []*PR{pr(StateApproved, alice)}, StepLand, ""},
 		{"PR closed", open, []*PR{closed}, StepAuthor, ""},
 		{"landed", open, []*PR{pr(StateMerged, robot)}, StepDone, ""},
 		{"landed, reopened", reopened, []*PR{pr(StateMerged, robot)}, StepAuthor, ""},
@@ -76,7 +88,7 @@ func TestNextStep(t *testing.T) {
 		if got.Kind != c.want || !strings.Contains(got.Why, c.why) || (got.Kind == StepWait) != (got.Why != "") {
 			t.Errorf("%s: %+v, want %s because %q", c.name, got, c.want, c.why)
 		}
-		if needsPR := c.want != StepAuthor && c.issue.State == IssueOpen; needsPR != (got.PR == "P") {
+		if needsPR := len(c.prs) > 0 && c.want != StepAuthor && c.issue.State == IssueOpen; needsPR != (got.PR == "P") {
 			t.Errorf("%s: step names PR %q", c.name, got.PR)
 		}
 	}
