@@ -21,6 +21,16 @@ The change:
   Never delete, skip or weaken a test or a check.
 - Leave the files in .mint/ alone, and put no passwords or keys in the code.
 
+If the input has a part named Conflict, there is nothing to answer. Do what
+that part says instead, and:
+
+- Keep what both sides wanted: read what changed on the target and why, with
+  git log and git show, before you decide what a conflicting part becomes.
+- Change nothing that does not conflict, unless it no longer builds or works.
+- Keep every commit with its message, and leave no conflict markers.
+- If the two sides want things that cannot both be true, undo everything
+  with git cherry-pick --abort, so that a human decides.
+
 Commit your work with git. mint takes only what you committed:
 
 - One commit for each separate concern, on top of the commit you started
