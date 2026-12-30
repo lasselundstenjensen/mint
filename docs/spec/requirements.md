@@ -318,7 +318,7 @@ Agents are participants that act through the service API, like any front-end.
 
 | ID | Requirement | Eval |
 |----|-------------|------|
-| R-AGT-01 | Agent roles in v1: **orchestration agent** (top-ranked agent; coordinates the others and is the only one that proposes ADRs or their retirement), **architect agents** (at least two; approve or reject ADRs and retirements), **author agent** (turns an issue or task into a branch + PR), **reviewer agent** (reviews a PR revision), **fixer agent** (addresses review comments with new commits). **(guess: author, reviewer and fixer set)** | yes |
+| R-AGT-01 | Agent roles in v1: **orchestration agent** (top-ranked agent; coordinates the others and is the only one that proposes ADRs or their retirement), **architect agents** (at least two; approve or reject ADRs and retirements), **author agent** (turns an issue or task into a branch + PR), **reviewer agent** (reviews a PR revision), **fixer agent** (addresses review comments with new commits). | yes |
 | R-AGT-02 | Every agent MUST act through the service API; no direct writes to storage, git refs or GitHub. | yes |
 | R-AGT-03 | Every agent action MUST be attributable: agent name, version, model ID, config hash, and the human, issue or task that triggered it. | yes |
 | R-AGT-04 | Agents MUST produce Conventional Commits with meaningful scopes and descriptions. | yes |
@@ -407,8 +407,8 @@ detailed is in the UI (§15).
 - **Q3. Do agent approvals ever count toward merge policy?** *Settled
   2026-12-18:* advisory by default; policy may make them count (R-POL-04).
 - **Q4. Language.** *Settled 2026-12-14:* Go (R-CLI-04, ADR 0003).
-- **Q5. Which agents are in v1?** R-AGT-01 lists orchestration, architect,
-  author, reviewer and fixer agents. Is the author/reviewer/fixer split right?
+- **Q5. Which agents are in v1?** *Settled 2026-12-30:* the split into author,
+  reviewer and fixer agents stays (R-AGT-01).
 - **Q6. Switch-over.** *Partly settled 2026-12-14:* switching is a config
   edit, no command in v1, formats must keep a later move possible both ways
   (R-MODE-05). Still open: is choosing the backend per domain (R-MODE-03)
