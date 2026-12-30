@@ -357,7 +357,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-EVAL-06 | Judges MUST themselves be checked against a small human-labelled set (judge agreement) before their scores gate a merge. | yes |
 | R-EVAL-07 | Regression threshold: a rule fails the gate if its score drops more than the allowed tolerance below baseline **(guess: code checks 0 tolerance; judge rules −5 percentage points or outside 2σ of baseline)**. | yes |
 | R-EVAL-08 | Eval suites MUST NOT call live GitHub; the GitHub backend is evaluated against recorded or faked `gh` responses. | yes |
-| R-EVAL-09 | Evals prove that mint itself works. They live in and run only in mint's own repository, as part of mint's GitHub CI. They are never installed in or run against a managed project's repository, and are not a `mint` CLI command. | yes |
+| R-EVAL-09 | Evals prove that mint itself works. They live in and run only in mint's own repository: as part of its GitHub CI, or on the maintainer's machine when they call a real model, with the results committed (ADR 0013). They are never installed in or run against a managed project's repository, and are not a `mint` CLI command. | yes |
 
 ## 17. Interface (CLI)
 
