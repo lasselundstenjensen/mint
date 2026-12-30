@@ -10,14 +10,19 @@ import (
 // revision (ADR 0012). The code itself is in the agent's folder.
 func reviewerInput(is *Issue, pr *PR, diff *Diff) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Issue: %s\n\n%s\n\n", is.Title, is.Body)
-	fmt.Fprintf(&b, "# Pull request: %s\n\n%s\n\n", pr.Title, pr.Description)
-	writeReviews(&b, pr.Reviews)
+	writePR(&b, is, pr)
 	fmt.Fprintf(&b, "# Diff of revision %d\n\nA finding points to lines by the number in front of them.\n", pr.Revision)
 	for _, f := range diff.Files {
 		writeDiff(&b, f)
 	}
 	return b.String()
+}
+
+// writePR writes the issue, the PR and what its reviews said.
+func writePR(b *strings.Builder, is *Issue, pr *PR) {
+	fmt.Fprintf(b, "# Issue: %s\n\n%s\n\n", is.Title, is.Body)
+	fmt.Fprintf(b, "# Pull request: %s\n\n%s\n\n", pr.Title, pr.Description)
+	writeReviews(b, pr.Reviews)
 }
 
 func writeReviews(b *strings.Builder, reviews []Review) {
