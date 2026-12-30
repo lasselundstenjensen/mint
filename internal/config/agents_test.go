@@ -63,23 +63,66 @@ func TestInvalidAgentsAreRejected(t *testing.T) {
 	}
 }
 
-// TestMigrateAgents is the step from layout 3 to 4. It adds the default
+// TestMigrateReviewer is the step from layout 3 to 4. It adds the default
 // reviewer, and leaves files with those names alone if there are any.
 //
 //	in .mint/ at layout 3       after the step
-//	neither file            →   the default agents.yaml and reviewer.md
+//	neither file            →   agents.yaml with the reviewer, and reviewer.md
 //	the user's own files    →   unchanged
-func TestMigrateAgents(t *testing.T) {
+func TestMigrateReviewer(t *testing.T) {
 	eval.Rule(t, "E-NF-02")
 	layout3 := Files{ConfigFile: []byte("layout: 3\nbackend: local\n")}
-	got, err := addAgents(layout3.Clone())
+	got, err := addReviewer(layout3.Clone())
 	if err != nil || string(got[ConfigFile]) != "layout: 4\nbackend: local\n" ||
-		string(got[AgentsFile]) != string(defaultAgents) || string(got["reviewer.md"]) != string(defaultReviewer) {
+		string(got[AgentsFile]) != string(layout4Agents) || string(got["reviewer.md"]) != string(defaultReviewer) {
 		t.Errorf("no agents before: %v, %v", got.Names(), err)
 	}
 	layout3[AgentsFile], layout3["reviewer.md"] = []byte("agents: []\n"), []byte("Mine.\n")
-	got, err = addAgents(layout3.Clone())
+	got, err = addReviewer(layout3.Clone())
 	if err != nil || string(got[AgentsFile]) != "agents: []\n" || string(got["reviewer.md"]) != "Mine.\n" {
 		t.Errorf("own files: %q, %q, %v, want them unchanged", got[AgentsFile], got["reviewer.md"], err)
+	}
+}
+
+// TestMigrateWriters is the step from layout 4 to 5. It adds the default
+// author and fixer to agents.yaml, unless that would undo a choice of the
+// user.
+//
+//	agents.yaml at layout 4          after the step
+//	the reviewer, maybe changed  →   author and fixer added, with their prompts
+//	an author of their own       →   unchanged
+//	a list that cannot grow      →   unchanged
+//	no agents, or no file        →   unchanged
+func TestMigrateWriters(t *testing.T) {
+	eval.Rule(t, "E-NF-02")
+	reviewer := strings.Replace(string(layout4Agents), "max_minutes: 20", "max_minutes: 5", 1)
+	own := strings.Replace(reviewer, "role: reviewer", "role: author", 1)
+	for name, c := range map[string]struct {
+		agents string // empty: no file
+		added  bool
+	}{
+		"reviewer":   {reviewer, true},
+		"no newline": {strings.TrimSpace(reviewer), true},
+		"own author": {own, false},
+		"one line":   {`agents: [{name: r, role: reviewer, version: "1", model: m, prompt: reviewer.md, max_minutes: 5}]`, false},
+		"no agents":  {"agents: []\n", false},
+		"no file":    {"", false},
+	} {
+		layout4 := Files{ConfigFile: []byte("layout: 4\nbackend: local\n"), "reviewer.md": defaultReviewer, "fixer.md": []byte("Mine.\n")}
+		if c.agents != "" {
+			layout4[AgentsFile] = []byte(c.agents)
+		}
+		got, err := addWriters(layout4.Clone())
+		if err != nil || string(got[ConfigFile]) != "layout: 5\nbackend: local\n" || string(got["fixer.md"]) != "Mine.\n" {
+			t.Errorf("%s: %q, %v", name, got, err)
+			continue
+		}
+		want, prompt := c.agents, ""
+		if c.added {
+			want, prompt = reviewer+string(layout5Agents), string(defaultAuthor)
+		}
+		if string(got[AgentsFile]) != want || string(got["author.md"]) != prompt {
+			t.Errorf("%s: agents.yaml is now\n%s\nand author.md %q", name, got[AgentsFile], got["author.md"])
+		}
 	}
 }

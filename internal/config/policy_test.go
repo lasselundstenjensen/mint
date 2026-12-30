@@ -95,8 +95,9 @@ func TestMigrateLayout1(t *testing.T) {
 	if string(next[LabelsFile]) != string(f[LabelsFile]) {
 		t.Error("labels.yaml changed")
 	}
-	if string(next[AgentsFile]) != string(defaultAgents) || string(next["reviewer.md"]) != string(defaultReviewer) {
-		t.Error("the default reviewer was not added")
+	if string(next[AgentsFile]) != string(defaultAgents) || string(next["reviewer.md"]) != string(defaultReviewer) ||
+		string(next["author.md"]) != string(defaultAuthor) || string(next["fixer.md"]) != string(defaultFixer) {
+		t.Error("the default agents were not added")
 	}
 }
 
