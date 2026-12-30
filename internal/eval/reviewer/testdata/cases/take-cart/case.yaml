@@ -1,0 +1,10 @@
+issue:
+  title: Take a whole cart from the stock
+  body: |
+    At checkout, take all pieces of the cart from the stock. If anything is
+    missing, take nothing, so that nobody pays for half an order. The same
+    item can be on more than one line.
+pr:
+  title: "feat: take a whole cart from the stock"
+  description: Adds Stock.TakeCart, which takes everything in a cart or nothing.
+verdict: approve
