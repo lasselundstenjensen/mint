@@ -3,11 +3,16 @@ package config
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"strings"
 )
 
-// reviewerPrompt is the prompt file of the default reviewer.
-const reviewerPrompt = "reviewer.md"
+// The prompt files of the default agents.
+const (
+	reviewerPrompt = "reviewer.md"
+	authorPrompt   = "author.md"
+	fixerPrompt    = "fixer.md"
+)
 
 // The files `mint init` writes, kept as plain files next to this code so
 // they are easy to edit and review.
@@ -22,6 +27,10 @@ var (
 	defaultAgents []byte
 	//go:embed defaults/reviewer.md
 	defaultReviewer []byte
+	//go:embed defaults/author.md
+	defaultAuthor []byte
+	//go:embed defaults/fixer.md
+	defaultFixer []byte
 	// layout2Policy is what the step to layout 2 appends to policy.yaml;
 	// defaults/policy.yaml ends with the same text.
 	//go:embed migrations/layout2-policy.yaml
@@ -29,6 +38,13 @@ var (
 	// layout3Policy is what the step to layout 3 appends.
 	//go:embed migrations/layout3-policy.yaml
 	layout3Policy []byte
+	// layout4Agents is the agents.yaml that the step to layout 4 writes and
+	// layout5Agents is what the step to layout 5 appends;
+	// defaults/agents.yaml is both together.
+	//go:embed migrations/layout4-agents.yaml
+	layout4Agents []byte
+	//go:embed migrations/layout5-agents.yaml
+	layout5Agents []byte
 )
 
 // Defaults returns the files `mint init` writes into a repository that has
@@ -41,6 +57,8 @@ func Defaults() Files {
 		LabelsFile:     defaultLabels,
 		AgentsFile:     defaultAgents,
 		reviewerPrompt: defaultReviewer,
+		authorPrompt:   defaultAuthor,
+		fixerPrompt:    defaultFixer,
 	}.Clone()
 }
 
@@ -65,7 +83,8 @@ func DefaultMigrator() Migrator {
 	return Migrator{Layout: Layout, Steps: []Step{
 		{From: 1, Title: "Add critical areas, default owners and the agent confidence threshold to policy.yaml.", Apply: addCriticalAreas},
 		{From: 2, Title: "Add pre-land checks to policy.yaml.", Apply: addPreLandChecks},
-		{From: 3, Title: "Add the reviewer agent in agents.yaml and its prompt in reviewer.md.", Apply: addAgents},
+		{From: 3, Title: "Add the reviewer agent in agents.yaml and its prompt in reviewer.md.", Apply: addReviewer},
+		{From: 4, Title: "Add the author and fixer agents in agents.yaml and their prompts in author.md and fixer.md.", Apply: addWriters},
 	}}
 }
 
@@ -81,18 +100,53 @@ func addPreLandChecks(f Files) (Files, error) {
 	return appendPolicy(f, 2, layout3Policy)
 }
 
-// addAgents is the step from layout 3 to 4: it adds the default agents,
-// unless the user has files with those names.
-func addAgents(f Files) (Files, error) {
+// addReviewer is the step from layout 3 to 4: it adds the default
+// reviewer, unless the user has files with those names.
+func addReviewer(f Files) (Files, error) {
 	if err := bumpLayout(f, 3); err != nil {
 		return nil, err
 	}
-	for name, content := range map[string][]byte{AgentsFile: defaultAgents, reviewerPrompt: defaultReviewer} {
-		if _, exists := f[name]; !exists {
-			f[name] = content
-		}
-	}
+	f.addMissing(AgentsFile, layout4Agents)
+	f.addMissing(reviewerPrompt, defaultReviewer)
 	return f, nil
+}
+
+// addWriters is the step from layout 4 to 5: it adds the default author and
+// fixer to the agents, unless the user has none or already has one of these.
+func addWriters(f Files) (Files, error) {
+	if err := bumpLayout(f, 4); err != nil {
+		return nil, err
+	}
+	agents, _, err := ParseAgents(func(name string) ([]byte, error) { return f[name], nil })
+	if err != nil {
+		return nil, err
+	}
+	if len(agents.Agents) == 0 || slices.ContainsFunc(agents.Agents, func(a Agent) bool { return a.Role == "author" || a.Role == "fixer" }) {
+		return f, nil
+	}
+	more := f.Clone()
+	more[AgentsFile] = appendText(more[AgentsFile], layout5Agents)
+	more.addMissing(authorPrompt, defaultAuthor)
+	more.addMissing(fixerPrompt, defaultFixer)
+	if _, _, err := ParseAgents(func(name string) ([]byte, error) { return more[name], nil }); err != nil {
+		return f, nil // written in another form; mint run says which agent is missing
+	}
+	return more, nil
+}
+
+// addMissing adds a file unless there is one with that name.
+func (f Files) addMissing(name string, content []byte) {
+	if _, exists := f[name]; !exists {
+		f[name] = content
+	}
+}
+
+// appendText appends text to a file, on a line of its own.
+func appendText(file, text []byte) []byte {
+	if len(file) > 0 && file[len(file)-1] != '\n' {
+		file = append(file, '\n')
+	}
+	return append(file, text...)
 }
 
 // bumpLayout changes the layout in config.yaml from from to from+1.
@@ -116,10 +170,7 @@ func appendPolicy(f Files, from int, text []byte) (Files, error) {
 	if !ok {
 		return f, nil // no policy file: the defaults already apply
 	}
-	if len(policy) > 0 && policy[len(policy)-1] != '\n' {
-		policy = append(policy, '\n')
-	}
-	f[PolicyFile] = append(policy, text...)
+	f[PolicyFile] = appendText(policy, text)
 	return f, nil
 }
 
