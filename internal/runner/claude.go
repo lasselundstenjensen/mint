@@ -21,7 +21,7 @@ type Task struct {
 	Role    string   // the agent's own prompt: who it is and how it works
 	Input   string   // what to work on, as text
 	Model   string   // model ID
-	Tools   []string // the only built-in tools it has
+	Tools   []string // the only built-in tools it has; without Edit, Write and Bash it can only read
 	Schema  string   // JSON schema of the answer
 	MaxTime time.Duration
 }
@@ -42,6 +42,14 @@ type ClaudeCode struct {
 // sandbox makes Claude Code run shell commands in its sandbox, or not start.
 const sandbox = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":true}}`
 
+// allowed is what the agent may do without asking, with the tools it has:
+//
+//	Bash         any command, because each one runs in the sandbox
+//	Edit(./**)   change files in Task.Dir, with Edit and Write
+//
+// Claude Code still refuses changes to its own settings and to git's hooks.
+const allowed = "Bash,Edit(./**)"
+
 // Run runs the task to its end and returns the answer.
 func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	version, err := exec.CommandContext(ctx, c.Command, "--version").Output()
@@ -58,6 +66,7 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 		"--append-system-prompt", task.Role,
 		"--output-format", "json", "--json-schema", task.Schema,
 		"--tools", strings.Join(task.Tools, ","),
+		"--allowedTools", allowed,
 		// Nobody is there to ask: what is not allowed is denied.
 		"--permission-mode", "dontAsk", "--permission-prompts", "none",
 		// The repository's settings, hooks and MCP servers are not loaded.

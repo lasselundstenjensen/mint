@@ -58,6 +58,7 @@ func TestClaudeCode(t *testing.T) {
 	for _, want := range []string{
 		"-p", "--model\nsome-model", "--append-system-prompt\nYou review.", "--json-schema\n{\"type\":\"object\"}",
 		"--tools\nRead,Grep",
+		"--allowedTools\nBash,Edit(./**)\n",            // commands in the sandbox, files in Task.Dir
 		"--permission-mode\ndontAsk",                   // what is not allowed is denied, never asked
 		"--setting-sources\nuser\n--strict-mcp-config", // nothing the repository configures is loaded
 		`"failIfUnavailable":true`, `"allowUnsandboxedCommands":false`,
