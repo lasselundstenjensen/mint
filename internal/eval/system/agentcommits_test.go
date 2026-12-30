@@ -15,10 +15,10 @@ type unruly struct {
 	then func(dir string)
 }
 
-func (a *unruly) Author(ctx context.Context, task api.AgentTask) (string, string, error) {
-	title, description, err := a.scripted.Author(ctx, task)
+func (a *unruly) Author(ctx context.Context, task api.AgentTask) (api.Authored, error) {
+	got, err := a.scripted.Author(ctx, task)
 	a.then(task.Dir)
-	return title, description, err
+	return got, err
 }
 
 // TestAgentCommits: mint takes over an agent's commits only if the agent

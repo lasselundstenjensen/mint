@@ -16,7 +16,7 @@ type nosy struct {
 	saw string // mint refs and remotes it could see
 }
 
-func (a *nosy) Author(ctx context.Context, task api.AgentTask) (string, string, error) {
+func (a *nosy) Author(ctx context.Context, task api.AgentTask) (api.Authored, error) {
 	a.saw = eval.Git(a.t, task.Dir, "for-each-ref", "refs/mint") + eval.Git(a.t, task.Dir, "remote")
 	eval.Git(a.t, task.Dir, "branch", "-f", "main", "HEAD~1")
 	return a.scripted.Author(ctx, task)
