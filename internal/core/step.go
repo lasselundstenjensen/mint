@@ -53,6 +53,8 @@ func nextForPR(p *PR) Step {
 	switch {
 	case p.State == StateDraft:
 		return wait("the PR is a draft")
+	case p.State == StateChangesRequested && p.Author.Kind == Agent && p.declined():
+		return wait("the fixer left the code as it is, see its replies: resolve or answer them, or review the PR")
 	case p.State == StateChangesRequested && p.Author.Kind == Agent:
 		return Step{Kind: StepFix, PR: p.ID}
 	case p.State == StateChangesRequested:
@@ -76,6 +78,25 @@ func (p *PR) agentReviewed() bool {
 		}
 	}
 	return false
+}
+
+// declined reports whether an agent answered every line comment that asks
+// for changes to the current revision. Had it changed the code, there would
+// be a new revision.
+func (p *PR) declined() bool {
+	answered := 0
+	for _, r := range p.Reviews {
+		if r.Revision != p.Current().Number || r.Verdict != RequestChanges || r.Retracted {
+			continue
+		}
+		for _, th := range r.Threads {
+			if n := len(th.Replies); n == 0 || th.Replies[n-1].Author.Kind != Agent {
+				return false
+			}
+			answered++
+		}
+	}
+	return answered > 0
 }
 
 // reopenedAfter reports whether the issue was reopened after p landed:

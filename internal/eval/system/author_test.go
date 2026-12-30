@@ -10,18 +10,18 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-// authoring is a stand-in for Claude Code: it keeps what it gets to read in
-// input.txt, runs work in its folder and answers with the author's answer.
-// As a reviewer it finds nothing.
-func authoring(t *testing.T, work, answer string) (command, bin string) {
+// writerStandIn is a stand-in for Claude Code as an author or fixer: it
+// keeps what it gets to read in input.txt, runs work in its folder and gives
+// the answer. As a reviewer it finds nothing.
+func writerStandIn(t *testing.T, work, answer string) (command, bin string) {
 	t.Helper()
 	bin = t.TempDir()
-	write(t, bin, "author.json", `{"is_error":false,"structured_output":`+answer+`}`)
+	write(t, bin, "answer.json", `{"is_error":false,"structured_output":`+answer+`}`)
 	write(t, bin, "reviewer.json", answered(""))
 	write(t, bin, "claude", "#!/bin/sh\n"+
 		`if [ "$1" = --version ]; then echo 9.9.9; exit; fi`+"\n"+
 		`case "$*" in *"You review"*) cat `+bin+"/reviewer.json; exit;; esac\n"+
-		"cat > "+bin+"/input.txt\n"+work+"\ncat "+bin+"/author.json\n")
+		"cat > "+bin+"/input.txt\n"+work+"\ncat "+bin+"/answer.json\n")
 	command = filepath.Join(bin, "claude")
 	if err := os.Chmod(command, 0o755); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestAuthorAgent(t *testing.T) {
 	eval.Rule(t, "E-AUT-01")
 	dir, svc, ids := runFixture(t, false, "Discounts")
 	issue := ids["Discounts"]
-	claude, bin := authoring(t, `echo "5 %" > discount.txt && git add . && git commit -qm "feat(shop): add discounts"`,
+	claude, bin := writerStandIn(t, `echo "5 %" > discount.txt && git add . && git commit -qm "feat(shop): add discounts"`,
 		`{"title":"feat(shop): add discounts","what":"Adds them.","why":"The issue asks.","tested":"By hand.","question":"","adr":""}`)
 	got := must[[]api.RunResult](t)(svc.Run(ctx, []string{issue}, svc.ClaudeCode(claude)))[0]
 	if got.Outcome != "waiting" || !strings.Contains(got.Why, "a human has to review") {
@@ -71,7 +71,7 @@ func TestAuthorAsks(t *testing.T) {
 	eval.Backends(t, "E-FAC-02")
 	_, svc, ids := runFixture(t, false, "Discounts")
 	issue := ids["Discounts"]
-	claude, bin := authoring(t, "echo run >> $(dirname $0)/runs.txt",
+	claude, bin := writerStandIn(t, "echo run >> $(dirname $0)/runs.txt",
 		`{"title":"","what":"","why":"","tested":"","question":"Per item or per cart?","adr":""}`)
 	run := func() api.RunResult {
 		return must[[]api.RunResult](t)(svc.Run(ctx, []string{issue}, svc.ClaudeCode(claude)))[0]

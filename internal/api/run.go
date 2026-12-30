@@ -51,8 +51,9 @@ type Agents interface {
 	// Review looks at the PR's current revision and returns a review. The
 	// factory fills in the PR, the revision and the reviewer.
 	Review(ctx context.Context, task AgentTask) (ReviewInput, error)
-	// Fix answers the requested changes with commits in task.Dir.
-	Fix(ctx context.Context, task AgentTask) error
+	// Fix answers the requested changes with commits in task.Dir, and with
+	// replies to line comments. The factory fills in the PR and the agent.
+	Fix(ctx context.Context, task AgentTask) ([]ThreadInput, error)
 }
 
 // AgentTask is what an agent gets to work with.
@@ -365,14 +366,18 @@ func seeLog(ctx context.Context, a agentSetup, err error) error {
 	return fmt.Errorf("%s: %v (log: .git/mint/runs/%s.json)", a.Name, err, agentRun(ctx).ID)
 }
 
-// fix has the fixer agent answer the requested changes and records its
-// commits as the PR's next revision.
+// fix has the fixer agent answer the requested changes, records its
+// commits as the PR's next revision and posts its replies.
 func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) error {
 	// Someone who has the PR's branch open is working on it.
 	if dir, err := s.repo.CheckedOutIn(ctx, pr.SourceBranch); err != nil {
 		return err
 	} else if dir != "" {
 		return fmt.Errorf("%w: %s is checked out in %s: switch to another branch there, then try again", ErrRule, pr.SourceBranch, dir)
+	}
+	setup, err := s.agentWithRole(ctx, pr.TargetBranch, "fixer")
+	if err != nil {
+		return err
 	}
 	p, err := s.load(ctx, pr.ID)
 	if err != nil {
@@ -385,23 +390,38 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 	}
 	if old != p.SourceHead() {
 		// Someone, or a run that was stopped, already added commits.
-		_, err := s.UpdatePR(ctx, pr.ID, "fixer")
+		_, err := s.UpdatePR(ctx, pr.ID, setup.Name)
 		return err
 	}
-	head, err := s.inClone(ctx, "fixer", from, func(dir string) error {
-		return agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir})
+	if ctx, err = s.startAgent(ctx, setup, is.ID); err != nil {
+		return err
+	}
+	var replies []ThreadInput
+	head, err := s.inClone(ctx, setup.Name, from, func(dir string) (err error) {
+		replies, err = agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, setup: setup})
+		return err
 	})
 	if err != nil {
-		return err
+		return seeLog(ctx, setup, err)
 	}
-	if head == from {
+	if head == from && len(replies) == 0 {
 		return fmt.Errorf("%w: the fixer agent made no commits", ErrRule)
 	}
-	if err := s.repo.UpdateBranch(ctx, pr.SourceBranch, head, old); err != nil {
-		return err
+	if head != from {
+		if err := s.repo.UpdateBranch(ctx, pr.SourceBranch, head, old); err != nil {
+			return err
+		}
+		if _, err := s.UpdatePR(ctx, pr.ID, setup.Name); err != nil {
+			return err
+		}
 	}
-	_, err = s.UpdatePR(ctx, pr.ID, "fixer")
-	return err
+	for _, r := range replies {
+		r.PR, r.Action, r.AgentName = pr.ID, "reply", setup.Name
+		if _, err := s.ChangeThread(ctx, r); err != nil {
+			return seeLog(ctx, setup, err)
+		}
+	}
+	return nil
 }
 
 // inClone lets an agent work in a temporary clone at commit and returns the

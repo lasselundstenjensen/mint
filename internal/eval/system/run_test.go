@@ -62,11 +62,11 @@ func (a *scripted) Review(_ context.Context, task api.AgentTask) (api.ReviewInpu
 	return api.ReviewInput{Verdict: "approve"}, nil
 }
 
-func (a *scripted) Fix(_ context.Context, task api.AgentTask) error {
+func (a *scripted) Fix(_ context.Context, task api.AgentTask) ([]api.ThreadInput, error) {
 	if title := a.called("fixer", task); !strings.Contains(title, "stubborn") {
 		a.commit(task, fmt.Sprintf("%s-fix%d.txt", task.Issue.ID, task.PR.Revision))
 	}
-	return nil
+	return nil, nil
 }
 
 // runFixture sets mint up with one issue per title, all labelled factory.
