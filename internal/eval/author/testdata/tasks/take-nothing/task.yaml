@@ -1,0 +1,7 @@
+issue:
+  title: Stock goes up when somebody orders -2 pens
+  body: |
+    A customer typed -2 as the number of pens. The order went through, and
+    afterwards we had two pens more than before. An order for less than one
+    piece must be refused like one for more than we have.
+paths: [stock.go, stock_test.go]

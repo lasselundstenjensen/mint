@@ -1,0 +1,17 @@
+diff --git a/stock.go b/stock.go
+--- a/stock.go
++++ b/stock.go
+@@ -20,11 +20,11 @@ func (s *Stock) Left(name string) int {
+ }
+ 
+ // Take takes n pieces of an item, or none and returns false if fewer are
+-// left.
++// left or n is less than 1.
+ func (s *Stock) Take(name string, n int) bool {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+-	if s.left[name] < n {
++	if n < 1 || s.left[name] < n {
+ 		return false
+ 	}
+ 	s.left[name] -= n
