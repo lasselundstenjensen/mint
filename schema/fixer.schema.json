@@ -1,0 +1,31 @@
+{
+  "$comment": "No $schema here: Claude Code gets this file and refuses the one the others name",
+  "$id": "https://mint.local/schema/fixer.schema.json",
+  "title": "What the fixer agent answers. mint posts the replies",
+  "type": "object",
+  "required": ["replies"],
+  "additionalProperties": false,
+  "properties": {
+    "replies": {
+      "description": "One reply to each comment under 'Comments to answer'. Empty if there are none",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["comment", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "description": "Number of the comment",
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "description": "What you did about it, or why you left the code as it is",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
