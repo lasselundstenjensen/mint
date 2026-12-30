@@ -393,7 +393,7 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 }
 
 // inClone lets an agent work in a temporary clone at commit and returns the
-// commit it ended on.
+// commit it ended on. It is an error if the agent may not make its commits.
 func (s *Service) inClone(ctx context.Context, agent, commit string, work func(dir string) error) (string, error) {
 	who, err := core.NewAgent(agent)
 	if err != nil {
@@ -411,5 +411,9 @@ func (s *Service) inClone(ctx context.Context, agent, commit string, work func(d
 	if err := work(dir); err != nil {
 		return "", err
 	}
-	return s.repo.TakeCommits(ctx, dir)
+	head, err := s.repo.TakeCommits(ctx, dir)
+	if err != nil {
+		return "", err
+	}
+	return head, s.checkAgentCommits(ctx, commit, head)
 }
