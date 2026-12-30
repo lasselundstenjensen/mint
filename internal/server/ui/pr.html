@@ -30,6 +30,9 @@
 <article>
 <h3>{{template "actor" .Reviewer}} <span class="verdict {{.Verdict}}">{{.Verdict}}</span></h3>
 <p class="muted">on revision {{.Revision}}{{if not .Current}}, not the current one{{end}}{{if .Retracted}}, retracted{{end}}, {{template "time" .At}}</p>
+{{- with .Run}}
+<p class="muted">Agent version {{.Version}} with {{.Model}}, started by {{template "actor" .StartedBy}}. Run <code>{{.ID}}</code></p>
+{{- end}}
 {{- if .Body}}
 <p class="text">{{.Body}}</p>
 {{- end}}
