@@ -1,0 +1,7 @@
+issue:
+  title: Show how many pieces are in the cart
+  body: The cart icon shows a number. Count pieces, so 2 pens and 1 book are 3.
+pr:
+  title: "feat: count the pieces in the cart"
+  description: Adds Cart.Pieces for the number at the cart icon.
+verdict: approve
