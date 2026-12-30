@@ -1,0 +1,34 @@
+{
+  "$comment": "No $schema here: Claude Code gets this file and refuses the one the others name",
+  "$id": "https://mint.local/schema/author.schema.json",
+  "title": "What the author agent answers. mint opens the PR from it",
+  "type": "object",
+  "required": ["title", "what", "why", "tested", "question", "adr"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "description": "Title of the pull request as a Conventional Commit header, such as 'fix(cart): round prices once': lowercase, no period at the end, at most 72 characters. Empty if you ask a question or need an ADR",
+      "type": "string"
+    },
+    "what": {
+      "description": "What changed, in a few sentences. Empty if you ask a question or need an ADR",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it was changed this way. Empty if you ask a question or need an ADR",
+      "type": "string"
+    },
+    "tested": {
+      "description": "How it was tested: the tests you added and the commands you ran, with their outcome. Say so if something could not be run. Empty if you ask a question or need an ADR",
+      "type": "string"
+    },
+    "question": {
+      "description": "Empty, or the one thing a human must decide before the issue can be solved: what to decide, the options and which one you lean to",
+      "type": "string"
+    },
+    "adr": {
+      "description": "Empty, or the architecture decision that must be recorded before the issue can be solved. Never write the record yourself",
+      "type": "string"
+    }
+  }
+}
