@@ -6,9 +6,8 @@ mint's GitHub CI and the domain model diagram updated. Milestones marked
 **ADR** add architecture and need an ADR that the maintainer proposes and approves
 (R-ADR-15).
 
-Status (2026-12-27): M1 to M4 are built. M5 still lacks trace, verify and
-ADR numbering at landing; the sync front-end follows ADR 0009. M6 still
-lacks the last API routes.
+Status (2026-12-30): M1 to M8 are built, except ADR numbering at landing
+(M5) and the judges (M8, moved to after M9). M9 has started.
 
 A milestone may land as several small PRs; it is done when all of them
 have merged and its eval rules are green. Once M11 is done, mint
@@ -149,15 +148,16 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
   verdicts cannot tell an agent from the person who runs it. Give each
   agent its own stable identity (name and email) and record who runs it,
   and update self-approval to compare identities (R-CORE-05, R-POL-04).
-- **Blocks on:** LLM provider and models for agents and judges; how API
-  keys reach `mint run` locally and mint's CI; who labels the ≥ 20-case
-  human set per judge.
+- **Moved to after M9** (2026-12-30): the rubrics and the κ check of the
+  judges, and with them the judge half of E-REVA-01/02/04..06/08/10/11 and
+  E-JDG-01..03. The human labels (≥ 20 per judge) come from real reviews
+  then, which say more than made-up ones.
 
 ### M9. Author and fixer agents
 - **Delivers:** real author and fixer agents plugged into `mint run`.
 - **Closes:** R-AGT-04/05/07 · E-AUT-01..07, E-FIX-01..05.
-- **Blocks on:** Q5 (agent split); task fixtures with hidden acceptance
-  tests.
+- **Needs:** task fixtures with hidden acceptance tests. Rules that only a
+  judge can score wait for the judges (see M8).
 
 ### M10. Orchestration and architect agents
 - **Delivers:** orchestration agent driving `mint run` and proposing ADRs;
