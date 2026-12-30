@@ -49,10 +49,12 @@ job summary.
 
 Evals that call a real model run on your own machine, with Claude Code
 signed in (ADR 0013). They cost money and take a while. After changing the
-default reviewer agent, run its evals and commit the results file they write:
+default reviewer or author agent, run its evals and commit the results file
+they write:
 
 ```
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/reviewer
+MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
 ```
 
 ## Commands
