@@ -77,9 +77,6 @@ echo '{"structured_output":{"summary":"Fine.","confidence":0.9,"question":"","fi
 //	results.json ──► measured this agent, on these cases? ──► not below baseline.json?
 func TestResults(t *testing.T) {
 	t.Parallel()
-	if _, err := os.Stat(resultsFile); os.IsNotExist(err) {
-		t.Skip("no results yet: the gate starts with the first ones")
-	}
 	var r results
 	readJSON(t, resultsFile, &r)
 	var baseline map[string]float64
