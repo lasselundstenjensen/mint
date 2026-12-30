@@ -1,0 +1,27 @@
+diff --git a/stock.go b/stock.go
+--- a/stock.go
++++ b/stock.go
+@@ -30,3 +30,23 @@ func (s *Stock) Take(name string, n int) bool {
+ 	s.left[name] -= n
+ 	return true
+ }
++
++// TakeCart takes everything in a cart, or nothing and returns false if
++// anything is missing.
++func (s *Stock) TakeCart(c Cart) bool {
++	pieces := map[string]int{}
++	for _, item := range c {
++		pieces[item.Name] += item.Count
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for name, n := range pieces {
++		if s.left[name] < n {
++			return false
++		}
++	}
++	for name, n := range pieces {
++		s.left[name] -= n
++	}
++	return true
++}
