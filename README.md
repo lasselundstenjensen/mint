@@ -84,6 +84,7 @@ the repository's `.gitignore`.
 | `internal/api` | service API shared by the CLI, agents and the v2 UI |
 | `cmd/mint` | CLI; imports only `internal/api` |
 | `internal/eval` | eval harness, with LLM judges that grade agents, imported only by tests (ADR 0004) |
+| `internal/eval/reviewer` | evals of the reviewer agent: small PRs with a known right answer (ADR 0013) |
 | `schema/` | JSON Schemas for records, `--json` output and what agents answer |
 
 `internal/arch_test.go` enforces these import rules. The domain model is
