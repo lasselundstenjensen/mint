@@ -578,6 +578,7 @@ components:
       properties:
         id: {type: string}
         reviewer: {$ref: "#/components/schemas/Actor"}
+        run: {$ref: "#/components/schemas/AgentRun"}
         revision: {type: integer, minimum: 1}
         head: {$ref: "#/components/schemas/SHA"}
         verdict: {type: string}

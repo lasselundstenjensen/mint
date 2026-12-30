@@ -118,6 +118,7 @@ type Revision struct {
 type Review struct {
 	ID         string          `json:"id"`
 	Reviewer   Actor           `json:"reviewer"`
+	Run        *AgentRun       `json:"run,omitempty"` // when an agent that mint started wrote it
 	Revision   int             `json:"revision"`
 	Head       string          `json:"head"`
 	Verdict    string          `json:"verdict"`
@@ -261,7 +262,8 @@ type TimelineEvent struct {
 	Run     *AgentRun `json:"run,omitempty"` // when an agent that mint started did this
 }
 
-// AgentRun is the run of an agent that led to a timeline entry (R-AGT-03).
+// AgentRun is the run of an agent that led to a review or timeline entry
+// (R-AGT-03).
 type AgentRun struct {
 	ID        string `json:"id"`
 	Version   string `json:"version"`
