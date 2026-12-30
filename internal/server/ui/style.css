@@ -54,7 +54,7 @@ section p { margin: 4px 0; }
 section h2 { margin: 0 0 8px; font-size: 18px; }
 section h3 { margin: 12px 0 0; font-size: 16px; }
 article + article { margin-top: 20px; }
-.question { padding: 16px; border: 2px solid var(--warn); border-radius: 6px; }
+.question { margin: 16px 0; padding: 16px; border: 2px solid var(--warn); border-radius: 6px; }
 .question + section { border-top: 0; }
 .review section { display: grid; justify-items: start; gap: 8px; }
 .review .file { display: block; }
