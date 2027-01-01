@@ -50,25 +50,28 @@ func measured(run *api.AgentRun) eval.Measured {
 //
 //	MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
 //
-//	5 times: all tasks at once ──► outcomes ──► scores ──► testdata/results.json
+//	5 times: all tasks at once ──► work ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
 	if os.Getenv("MINT_MODEL_EVALS") == "" {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
-	var outcomes []outcome
+	var done []work
 	for n := range runsPerTask {
 		failed := 0
 		round := solveAll(t, func(task) string { return "claude" })
-		for _, o := range round {
-			t.Logf("%s, run %d: %q, files out of scope: %q", o.Task.Name, n+1, o.verdict(), o.Outside)
-			if o.verdict() == "" {
+		for _, w := range round {
+			if w.Agent == nil {
 				failed++
 			}
 		}
 		if n == 0 && failed == len(round) {
 			t.Fatal("every run failed: is Claude Code installed and signed in?")
 		}
-		outcomes = append(outcomes, round...)
+		done = append(done, round...)
+	}
+	outcomes := scoreAll(t, done)
+	for _, o := range outcomes {
+		t.Logf("%s: %q, files out of scope: %q", o.Task.Name, o.verdict(), o.Outside)
 	}
 	newResults(t, outcomes).Write(t, resultsFile)
 }
