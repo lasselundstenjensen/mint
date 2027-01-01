@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
@@ -15,12 +14,12 @@ import (
 // opened a PR, the run failed.
 type outcome struct {
 	Task    task
-	Asked   string        // question or adr, as in task.Asks
-	PR      bool          // it opened one
-	Passed  bool          // the PR passes the hidden tests and its own
-	Outside []string      // files that the PR changes and may not
-	Agent   *api.AgentRun // nil if the run failed
-	CLI     string        // version of Claude Code
+	Asked   string         // question or adr, as in task.Asks
+	PR      bool           // it opened one
+	Passed  bool           // the PR passes the hidden tests and its own
+	Outside []string       // files that the PR changes and may not
+	Agent   *eval.Measured // nil if the run failed
+	CLI     string         // version of Claude Code
 }
 
 // score compares the work on the task with what is expected. It needs no

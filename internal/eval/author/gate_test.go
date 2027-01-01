@@ -23,7 +23,7 @@ func TestResults(t *testing.T) {
 	// A run with a stand-in tells which agent mint would start.
 	k := loadTasks(t)[0]
 	run := k.solve(t, k.goodAuthor(t)).Agent
-	for _, p := range r.Problems(measured(run), eval.HashFiles(t, shop, "testdata/tasks"), baseline) {
+	for _, p := range r.Problems(*run, eval.HashFiles(t, shop, "testdata/tasks"), baseline) {
 		t.Error(p)
 	}
 }

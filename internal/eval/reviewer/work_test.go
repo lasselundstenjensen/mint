@@ -3,22 +3,18 @@ package reviewer
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 // work is what the reviewer said in one run on a case. It says nothing about
 // how good that is: see evalCase.score.
 type work struct {
+	eval.Run
 	Case     string // its name
 	Verdict  string // empty if the run gave no review
 	Findings []finding
-	Agent    *api.AgentRun // nil if the run gave no review
-	CLI      string        // version of Claude Code
 }
 
 type finding struct {
@@ -46,30 +42,18 @@ func (c evalCase) review(t *testing.T, claude string) work {
 	if pr, err = svc.GetPR(ctx, pr.ID); err != nil {
 		t.Fatal(err)
 	}
-	w := work{Case: c.Name}
+	run, log := eval.ReadRun(t, dir, "reviewer/"+c.Name)
+	w := work{Run: run, Case: c.Name}
 	if len(pr.Reviews) == 0 {
 		t.Logf("%s: no review: %s", c.Name, results[0].Why)
 		return w
 	}
-	w.Verdict, w.Agent = pr.Reviews[0].Verdict, pr.Timeline[len(pr.Timeline)-1].Run
-	w.Findings, w.CLI = readLog(t, filepath.Join(dir, ".git", "mint", "runs", w.Agent.ID+".json"))
+	w.Verdict = pr.Reviews[0].Verdict
+	// The review itself does not list its findings when it escalates.
+	var said struct{ Findings []finding }
+	if err := json.Unmarshal(log.Answer, &said); err != nil {
+		t.Fatal(err)
+	}
+	w.Findings = said.Findings
 	return w
-}
-
-// readLog takes the findings from the log of a run. The review itself does
-// not list them when it escalates.
-func readLog(t *testing.T, path string) ([]finding, string) {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var log struct {
-		CLI    string
-		Answer struct{ Findings []finding }
-	}
-	if err := json.Unmarshal(data, &log); err != nil {
-		t.Fatal(err)
-	}
-	return log.Answer.Findings, log.CLI
 }

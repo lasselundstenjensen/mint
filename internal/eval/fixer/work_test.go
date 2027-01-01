@@ -17,12 +17,11 @@ import (
 // work is what the fixer left after one run on a case. It says nothing
 // about how good that is: see fixCase.score.
 type work struct {
-	Case     string        // its name
-	Answered bool          // every comment has its reply
-	Changed  bool          // the PR has a new revision
-	Patch    string        // what the fixer changed, for a conflict compared to main
-	Agent    *api.AgentRun // nil if the run failed
-	CLI      string        // version of Claude Code
+	eval.Run
+	Case     string // its name
+	Answered bool   // every comment has its reply
+	Changed  bool   // the PR has a new revision
+	Patch    string // what the fixer changed, for a conflict compared to main
 }
 
 // onlyFixer ends the run of an issue once the fixer is done.
@@ -88,8 +87,9 @@ func (c fixCase) fix(t *testing.T, claude string) work {
 	pr, err = svc.GetPR(ctx, pr.ID)
 	check(t, err)
 
-	w := work{Case: c.Name, Changed: pr.Revision > 1}
-	if w.Agent, w.CLI = readLog(t, dir); w.Agent == nil {
+	run, _ := eval.ReadRun(t, dir, "fixer/"+c.Name)
+	w := work{Run: run, Case: c.Name, Changed: pr.Revision > 1}
+	if w.Agent == nil {
 		t.Logf("%s: the fixer failed: %s", c.Name, results[0].Why)
 		return w
 	}
@@ -98,23 +98,4 @@ func (c fixCase) fix(t *testing.T, claude string) work {
 		w.Patch = eval.Patch(t, dir, from+".."+pr.Revisions[len(pr.Revisions)-1].Head)
 	}
 	return w
-}
-
-// readLog reads which agent ran from the log of the only run in dir, nil if
-// it failed.
-func readLog(t *testing.T, dir string) (*api.AgentRun, string) {
-	t.Helper()
-	logs, err := filepath.Glob(filepath.Join(dir, ".git", "mint", "runs", "*.json"))
-	if err != nil || len(logs) != 1 {
-		t.Fatalf("%d logs of runs, want 1: %v", len(logs), err)
-	}
-	var log struct {
-		api.AgentRun
-		CLI, Error string
-	}
-	eval.ReadJSON(t, logs[0], &log)
-	if log.Error != "" {
-		return nil, log.CLI
-	}
-	return &log.AgentRun, log.CLI
 }

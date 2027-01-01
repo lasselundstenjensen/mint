@@ -1,11 +1,9 @@
 package author
 
 import (
-	"os"
 	"slices"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
@@ -34,14 +32,10 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	for _, o := range outcomes {
 		r.Verdicts[o.Task.Name] = append(r.Verdicts[o.Task.Name], o.verdict())
 		if o.Agent != nil {
-			r.Agent, r.CLI = measured(o.Agent), o.CLI
+			r.Agent, r.CLI = *o.Agent, o.CLI
 		}
 	}
 	return r
-}
-
-func measured(run *api.AgentRun) eval.Measured {
-	return eval.Measured{Version: run.Version, Model: run.Model, Config: run.Config}
 }
 
 // TestModel has the author that mint init sets up solve every task, with the
@@ -52,7 +46,7 @@ func measured(run *api.AgentRun) eval.Measured {
 //
 //	5 times: all tasks at once ──► work ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
-	if os.Getenv("MINT_MODEL_EVALS") == "" {
+	if !eval.CallsModel() {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
 	var done []work
@@ -88,7 +82,7 @@ func TestModel(t *testing.T) {
 //	(failed)             (empty)
 func TestNewResults(t *testing.T) {
 	k := task{Name: "restock"}
-	run := api.AgentRun{Version: "1", Model: "some-model", Config: "abc"}
+	run := eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
 	got := newResults(t, []outcome{
 		{Task: k, PR: true, Passed: true, Agent: &run, CLI: "9.9.9"},
 		{Task: k, PR: true, Passed: true, Outside: []string{"go.mod"}},
@@ -96,7 +90,7 @@ func TestNewResults(t *testing.T) {
 		{Task: k, Asked: "question"},
 		{Task: k},
 	})
-	if got.Agent != measured(&run) || got.CLI != "9.9.9" || got.Scores["E-AUT-01"].Right != 3 {
+	if got.Agent != run || got.CLI != "9.9.9" || got.Scores["E-AUT-01"].Right != 3 {
 		t.Errorf("results %+v", got)
 	}
 	want := []string{"PR", "PR out of scope", "PR that fails", "question", ""}

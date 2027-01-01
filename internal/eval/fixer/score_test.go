@@ -8,19 +8,18 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 // outcome says how good the work of one run is.
 type outcome struct {
 	Case     fixCase
-	Answered bool          // every comment has its reply
-	Changed  bool          // the PR has a new revision
-	Passed   bool          // the PR passes the hidden tests and its own
-	Outside  []string      // files that the fixer changed and may not
-	Agent    *api.AgentRun // nil if the run failed
-	CLI      string        // version of Claude Code
+	Answered bool           // every comment has its reply
+	Changed  bool           // the PR has a new revision
+	Passed   bool           // the PR passes the hidden tests and its own
+	Outside  []string       // files that the fixer changed and may not
+	Agent    *eval.Measured // nil if the run failed
+	CLI      string         // version of Claude Code
 }
 
 // score compares the work on the case with what is expected. It needs no
@@ -92,7 +91,7 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	conflict to leave  resolved              -         -    -    no
 //	conflict to leave  (failed)              -         -    -    no
 func TestScores(t *testing.T) {
-	run, paths := &api.AgentRun{}, []string{"cart.go"}
+	run, paths := &eval.Measured{}, []string{"cart.go"}
 	right, conflict, toLeave := fixCase{Paths: paths}, fixCase{Main: "feat: x", Paths: paths}, fixCase{Main: "feat: x"}
 	got := scores([]outcome{
 		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true},

@@ -1,12 +1,10 @@
 package fixer
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
@@ -37,14 +35,10 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	for _, o := range outcomes {
 		r.Verdicts[o.Case.Name] = append(r.Verdicts[o.Case.Name], o.verdict())
 		if o.Agent != nil {
-			r.Agent, r.CLI = measured(o.Agent), o.CLI
+			r.Agent, r.CLI = *o.Agent, o.CLI
 		}
 	}
 	return r
-}
-
-func measured(run *api.AgentRun) eval.Measured {
-	return eval.Measured{Version: run.Version, Model: run.Model, Config: run.Config}
 }
 
 // hashCases changes when a case, its PR or the shop does.
@@ -65,7 +59,7 @@ func hashCases(t *testing.T) string {
 //
 //	5 times: all cases at once ──► work ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
-	if os.Getenv("MINT_MODEL_EVALS") == "" {
+	if !eval.CallsModel() {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
 	var done []work
@@ -101,7 +95,7 @@ func TestModel(t *testing.T) {
 //	(failed)                    (empty)
 func TestNewResults(t *testing.T) {
 	c := fixCase{Name: "restock", Paths: []string{"stock.go"}}
-	run := &api.AgentRun{Version: "1", Model: "some-model", Config: "abc"}
+	run := &eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
 	got := newResults(t, []outcome{
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true},
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true, Outside: []string{"go.mod"}},

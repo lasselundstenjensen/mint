@@ -160,6 +160,7 @@ type runLog struct {
 	core.AgentRun
 	Agent   config.Agent    `json:"agent"`
 	Prompt  string          `json:"prompt"`
+	Dir     string          `json:"dir"`
 	Input   string          `json:"input"`
 	PR      string          `json:"pr,omitempty"`
 	Started time.Time       `json:"started"`
@@ -178,7 +179,7 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 		return nil, err
 	}
 	a := task.setup
-	log := runLog{AgentRun: *agentRun(ctx), Agent: a.Agent, Prompt: a.prompt, Input: input, Started: c.svc.now()}
+	log := runLog{AgentRun: *agentRun(ctx), Agent: a.Agent, Prompt: a.prompt, Dir: task.Dir, Input: input, Started: c.svc.now()}
 	if task.PR != nil {
 		log.PR = task.PR.ID
 	}
