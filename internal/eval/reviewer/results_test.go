@@ -1,15 +1,15 @@
 package reviewer
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-const (
-	resultsFile = "testdata/results.json"
-	runsPerCase = 5 // the reviewer does not say the same each time (R-EVAL-05)
-)
+var resultsFile = filepath.Join(folder, "results.json")
+
+const runsPerCase = 5 // the reviewer does not say the same each time (R-EVAL-05)
 
 func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	t.Helper()
@@ -24,7 +24,7 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	return r
 }
 
-func hashCases(t *testing.T) string { return eval.HashFiles(t, "testdata/shop", "testdata/cases") }
+func hashCases(t *testing.T) string { return eval.HashFiles(t, shop, cases) }
 
 // TestModel runs the reviewer that mint init sets up, with the real Claude
 // Code, on every case and writes the results file (ADR 0013). It costs

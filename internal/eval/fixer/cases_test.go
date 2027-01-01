@@ -22,9 +22,10 @@ func TestMain(m *testing.M) {
 }
 
 // The project and the PRs are those of the reviewer's evals.
-const (
-	shop = "../reviewer/testdata/shop"
-	prs  = "../reviewer/testdata/cases"
+var (
+	shop   = eval.Folder("project", "../reviewer/testdata/shop")
+	prs    = eval.Folder("reviewer/cases", "../reviewer/testdata/cases")
+	folder = eval.Folder("fixer", "testdata")
 )
 
 // fixCase is a PR with a review to answer or a conflict to resolve, and what
@@ -46,7 +47,7 @@ type comment struct {
 
 func loadCases(t *testing.T) []fixCase {
 	t.Helper()
-	files, err := filepath.Glob("testdata/cases/*/case.yaml")
+	files, err := filepath.Glob(filepath.Join(folder, "cases/*/case.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no cases: %v", err)
 	}
@@ -70,7 +71,7 @@ func loadCases(t *testing.T) []fixCase {
 
 func (c fixCase) file(t *testing.T, name string) string {
 	t.Helper()
-	path, err := filepath.Abs(filepath.Join("testdata/cases", c.Name, name))
+	path, err := filepath.Abs(filepath.Join(folder, "cases", c.Name, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,19 +98,7 @@ func (c fixCase) repo(t *testing.T) string {
 	}
 	commit("feat: add the shop")
 	eval.Git(t, dir, "checkout", "-qb", "change")
-	files, err := filepath.Glob(filepath.Join(prs, c.PR, "*.go"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no PR %s: %v", c.PR, err)
-	}
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err == nil {
-			err = os.WriteFile(filepath.Join(dir, filepath.Base(file)), data, 0o644)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	eval.CopyPR(t, filepath.Join(prs, c.PR), dir)
 	commit("feat: change the shop")
 	if c.Main != "" {
 		eval.Git(t, dir, "checkout", "-q", "main")

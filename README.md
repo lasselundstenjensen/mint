@@ -62,6 +62,10 @@ MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 The agents in these evals cannot read your home folder or this checkout,
 which holds the expected results.
 
+Set `MINT_EVAL_CASES` to the full path of another folder to take the cases,
+and the project they are about, from there. `internal/eval/folder.go` shows
+its layout.
+
 ## Commands
 
 ```sh
