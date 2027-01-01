@@ -21,6 +21,7 @@ import (
 //	adds both commits to main      revision 2 on main, reviewed
 //	stops after the first          still revision 1, waits for a human
 //	leaves it                      still revision 1, waits for a human
+//	commits conflict markers       still revision 1, waits for a human
 func TestFixerConflict(t *testing.T) {
 	t.Parallel()
 	// The second commit applies by itself once the first is resolved.
@@ -31,6 +32,7 @@ func TestFixerConflict(t *testing.T) {
 	}{
 		"resolves": {resolve, "a human has to review", 2},
 		"stops":    {strings.Replace(resolve, "PR", "PR~1", 1), "moved 1 of the PR's 2 commits", 1},
+		"markers":  {"git cherry-pick PR >&2; for commit in 1 2; do git add a.txt; git -c core.editor=true cherry-pick --continue >&2; done; true", "left conflict markers in a.txt", 1},
 		"leaves":   {"true", "moved 0 of the PR's 2 commits", 1},
 	} {
 		t.Run(name, func(t *testing.T) {
