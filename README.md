@@ -21,8 +21,9 @@ the merge policy and escalations (M4), and lands approved PRs with
 pre-land checks (M5). `mint review` lists the PRs in the browser and takes
 reviews (M6). `mint run` takes issues through author, review, fix and landing
 (M7). Its agents run with Claude Code, which you install and sign in to
-yourself: the reviewer (M8) and the author, which solves an issue and opens a
-PR (M9). The fixer agent and the GitHub backend are not built yet.
+yourself: the reviewer (M8), the author, which solves an issue and opens a
+PR, and the fixer, which answers requested changes (M9). The GitHub backend is
+not built yet.
 
 ## Build and test
 

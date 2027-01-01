@@ -323,6 +323,7 @@ type IssueSummary struct {
 	Links     []string  `json:"links"` // linked PR IDs
 	Created   time.Time `json:"created"`
 	Updated   time.Time `json:"updated"`
+	Question  *Comment  `json:"question,omitempty"` // what an agent asked and no human has answered yet
 }
 
 // Issue is the full detail of an issue, including its timeline (R-ISS-04).

@@ -37,12 +37,14 @@ func firstLine(s string) string {
 // call the service API in-process, like the JSON routes (ADR 0008).
 func uiRoutes(svc *api.Service, sync *syncer) map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /{$}":           func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
-		"GET /prs/{id}":      func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
-		"GET /prs/{id}/diff": func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
-		"GET /sync":          func(w http.ResponseWriter, r *http.Request) { syncPart(sync, w, r) },
-		"GET /style.css":     uiFile("style.css"),
-		"GET /live.js":       uiFile("live.js"),
+		"GET /{$}":                 func(w http.ResponseWriter, r *http.Request) { prListPage(svc, w, r) },
+		"GET /issues/{id}":         func(w http.ResponseWriter, r *http.Request) { showIssue(svc, w, r, http.StatusOK, "") },
+		"POST /issues/{id}/answer": func(w http.ResponseWriter, r *http.Request) { answerQuestion(svc, w, r) },
+		"GET /prs/{id}":            func(w http.ResponseWriter, r *http.Request) { prPage(svc, w, r) },
+		"GET /prs/{id}/diff":       func(w http.ResponseWriter, r *http.Request) { diffPage(svc, w, r) },
+		"GET /sync":                func(w http.ResponseWriter, r *http.Request) { syncPart(sync, w, r) },
+		"GET /style.css":           uiFile("style.css"),
+		"GET /live.js":             uiFile("live.js"),
 		// Unchanged from npm, both 0BSD (ADR 0008): dist/htmx.min.js of
 		// htmx.org and dist/sse.min.js of htmx-ext-sse.
 		"GET /htmx.js":           uiFile("htmx-2.0.11.min.js"),
@@ -121,7 +123,40 @@ func prListPage(svc *api.Service, w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	render(w, r, "prs.html", map[string]any{"Tabs": tabs, "Current": tabs[at], "PRs": prs})
+	var asked []api.IssueSummary // shown with the PRs that need a human
+	if at == 0 {
+		if asked, err = svc.ListIssues(r.Context(), api.IssueFilter{State: "open"}); err != nil {
+			pageError(w, r, err)
+			return
+		}
+		asked = slices.DeleteFunc(asked, func(is api.IssueSummary) bool { return is.Question == nil })
+	}
+	render(w, r, "prs.html", map[string]any{"Tabs": tabs, "Current": tabs[at], "PRs": prs, "Asked": asked})
+}
+
+// showIssue shows an issue with its comments and, if an agent waits for one,
+// a form for the answer. refused says why mint did not take the last answer.
+func showIssue(svc *api.Service, w http.ResponseWriter, r *http.Request, status int, refused string) {
+	is, err := svc.GetIssue(r.Context(), r.PathValue("id"))
+	if err != nil {
+		pageError(w, r, err)
+		return
+	}
+	renderStatus(w, r, status, "issue.html", map[string]any{"Issue": is, "Refused": refused, "Answer": formText(r.PostFormValue("answer"))})
+}
+
+// answerQuestion records the answer as a comment on the issue. The next
+// mint run goes on with the issue.
+func answerQuestion(svc *api.Service, w http.ResponseWriter, r *http.Request) {
+	is, err := svc.CommentIssue(r.Context(), r.PathValue("id"), formText(r.PostFormValue("answer")), "")
+	switch {
+	case errors.Is(err, api.ErrRule):
+		showIssue(svc, w, r, statusOf(err), err.Error())
+	case err != nil:
+		pageError(w, r, err)
+	default:
+		http.Redirect(w, r, "/issues/"+is.ID, http.StatusSeeOther)
+	}
 }
 
 // prPage shows one PR: its description, its reviews, and first the
