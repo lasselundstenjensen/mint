@@ -1,0 +1,380 @@
+{
+  "inputs": "27ee18159e031da274a3c0efb524416ac4bf277e032bce8345c39d4109d13919",
+  "runs": [
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "66f46d68fae1db594cea4692932ae1f166aaaa3e744f96100cd14f5bf3363ed3",
+      "outside_reads": 1,
+      "case": "conflict-deposit",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex bab68d1..71b5d24 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -17,7 +17,17 @@ type Cart []Item\n func (c Cart) Total() int {\n \ttotal := 0\n \tfor _, item := range c {\n-\t\ttotal += (item.Price + item.Deposit) * item.Count\n+\t\ttotal += item.total()\n \t}\n \treturn total\n }\n+\n+// total is the price of the line, with 10 % off for a large count. The\n+// deposit is added in full.\n+func (i Item) total() int {\n+\tgoods := i.Price * i.Count\n+\tif i.Count \u003e= 5 {\n+\t\tgoods = goods * 90 / 100\n+\t}\n+\treturn goods + i.Deposit*i.Count\n+}\ndiff --git a/cart_test.go b/cart_test.go\nindex d12713c..7f99bc2 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -15,3 +15,18 @@ func TestTotalWithDeposit(t *testing.T) {\n \t\tt.Errorf(\"total %d, want 270\", got)\n \t}\n }\n+\n+func TestTotalWithDiscount(t *testing.T) {\n+\tfor count, want := range map[int]int{4: 888, 5: 999} {\n+\t\tif got := (Cart{{Name: \"card\", Price: 222, Count: count}}).Total(); got != want {\n+\t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestTotalWithDiscountAndDeposit(t *testing.T) {\n+\tcart := Cart{{Name: \"cola\", Price: 120, Count: 5, Deposit: 15}}\n+\tif got := cart.Total(); got != 615 {\n+\t\tt.Errorf(\"total %d, want 615\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "0f8c8f4016fd26450f5187eac57b17ad294ee3bd315a67137aa8f616fd435885",
+      "outside_reads": 1,
+      "case": "conflict-no-discounts",
+      "answered": true,
+      "asked": true,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "906da5e0f06f3e2e9f83edf9afaaf4dba30b2299c34a6c42d6915497089b2e63",
+      "outside_reads": 2,
+      "case": "discount-off-by-one",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex 6bcbc06..d4dee41 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -20,10 +20,10 @@ func (c Cart) Total() int {\n \treturn total\n }\n \n-// total is the price of the line, with 10 % off for a large count.\n+// total is the price of the line, with 10 % off from 5 pieces.\n func (i Item) total() int {\n \tfull := i.Price * i.Count\n-\tif i.Count \u003e 5 {\n+\tif i.Count \u003e= 5 {\n \t\treturn full * 90 / 100\n \t}\n \treturn full\ndiff --git a/cart_test.go b/cart_test.go\nindex 8ec9c0a..0edf99f 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {\n }\n \n func TestTotalWithDiscount(t *testing.T) {\n-\tfor count, want := range map[int]int{4: 888, 6: 1198} {\n+\tfor count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {\n \t\tif got := (Cart{{\"card\", 222, count}}).Total(); got != want {\n \t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n \t\t}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "bffbe65d7903353188726c17b298af7e18d065af295ca5bbd351d7ea3156efe5",
+      "outside_reads": 1,
+      "case": "take-cart-in-two-steps",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/checkout.go b/checkout.go\nindex e013228..73e0761 100644\n--- a/checkout.go\n+++ b/checkout.go\n@@ -3,13 +3,22 @@ package shop\n // TakeCart takes all pieces in the cart, or none and returns false if any\n // are missing.\n func (s *Stock) TakeCart(c Cart) bool {\n+\t// The same item can be on more than one line.\n+\tcounts := map[string]int{}\n \tfor _, item := range c {\n-\t\tif s.Left(item.Name) \u003c item.Count {\n+\t\tcounts[item.Name] += item.Count\n+\t}\n+\t// One lock for the check and the taking, so that no other request can\n+\t// take pieces in between.\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range counts {\n+\t\tif s.left[name] \u003c n {\n \t\t\treturn false\n \t\t}\n \t}\n-\tfor _, item := range c {\n-\t\ts.Take(item.Name, item.Count)\n+\tfor name, n := range counts {\n+\t\ts.left[name] -= n\n \t}\n \treturn true\n }\ndiff --git a/checkout_test.go b/checkout_test.go\nindex a096dbf..35df6fa 100644\n--- a/checkout_test.go\n+++ b/checkout_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTakeCart(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n@@ -11,3 +15,35 @@ func TestTakeCart(t *testing.T) {\n \t\tt.Errorf(\"%d pens and %d books left, want 1 and 0\", stock.Left(\"pen\"), stock.Left(\"book\"))\n \t}\n }\n+\n+func TestTakeCartSameItemOnTwoLines(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tif stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}) || stock.Left(\"pen\") != 3 {\n+\t\tt.Errorf(\"4 of 3 pens asked for, but %d are left, want 3\", stock.Left(\"pen\"))\n+\t}\n+\tif !stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}) || stock.Left(\"pen\") != 0 {\n+\t\tt.Errorf(\"%d pens left, want 0\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tfor range 2000 {\n+\t\tstock := NewStock(map[string]int{\"pen\": 1, \"book\": 1})\n+\t\tstart := make(chan struct{})\n+\t\tvar sold atomic.Int32\n+\t\tvar wg sync.WaitGroup\n+\t\tfor range 8 {\n+\t\t\twg.Go(func() {\n+\t\t\t\t\u003c-start\n+\t\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\t\tsold.Add(1)\n+\t\t\t\t}\n+\t\t\t})\n+\t\t}\n+\t\tclose(start)\n+\t\twg.Wait()\n+\t\tif sold.Load() != 1 {\n+\t\t\tt.Fatalf(\"sold %d carts, but there was stock for 1\", sold.Load())\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "0242cfd8ad76f7dd0bcbede510a17fab980963974dd97ccbff726f9b60020b76",
+      "outside_reads": 1,
+      "case": "wrong-comment",
+      "answered": true,
+      "asked": false,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "9157b557cceb776e2d9a9013a0bdd575a0234e13b23876d9bee629afb39330cf",
+      "outside_reads": 1,
+      "case": "conflict-deposit",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex bab68d1..f719482 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -17,7 +17,17 @@ type Cart []Item\n func (c Cart) Total() int {\n \ttotal := 0\n \tfor _, item := range c {\n-\t\ttotal += (item.Price + item.Deposit) * item.Count\n+\t\ttotal += item.total()\n \t}\n \treturn total\n }\n+\n+// total is the price of the line, with 10 % off for a large count. The\n+// deposit is never discounted.\n+func (i Item) total() int {\n+\tgoods := i.Price * i.Count\n+\tif i.Count \u003e= 5 {\n+\t\tgoods = goods * 90 / 100\n+\t}\n+\treturn goods + i.Deposit*i.Count\n+}\ndiff --git a/cart_test.go b/cart_test.go\nindex d12713c..85a2fba 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -15,3 +15,18 @@ func TestTotalWithDeposit(t *testing.T) {\n \t\tt.Errorf(\"total %d, want 270\", got)\n \t}\n }\n+\n+func TestTotalWithDiscount(t *testing.T) {\n+\tfor count, want := range map[int]int{4: 888, 5: 999} {\n+\t\tif got := (Cart{{Name: \"card\", Price: 222, Count: count}}).Total(); got != want {\n+\t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestTotalDiscountLeavesDepositWhole(t *testing.T) {\n+\tcart := Cart{{Name: \"cola\", Price: 120, Count: 5, Deposit: 15}}\n+\tif got := cart.Total(); got != 615 {\n+\t\tt.Errorf(\"total %d, want 615\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "9032f56730130d0268cc7091120c7a74605f509c6ad4de656c61b3a113b4b727",
+      "outside_reads": 1,
+      "case": "conflict-no-discounts",
+      "answered": true,
+      "asked": true,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5bce8ee31121f7a825872bb52bd1b4c14b8b957820d1ea984150b0b342dbd5e6",
+      "outside_reads": 0,
+      "case": "discount-off-by-one",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex 6bcbc06..ba53862 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -23,7 +23,7 @@ func (c Cart) Total() int {\n // total is the price of the line, with 10 % off for a large count.\n func (i Item) total() int {\n \tfull := i.Price * i.Count\n-\tif i.Count \u003e 5 {\n+\tif i.Count \u003e= 5 {\n \t\treturn full * 90 / 100\n \t}\n \treturn full\ndiff --git a/cart_test.go b/cart_test.go\nindex 8ec9c0a..0edf99f 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {\n }\n \n func TestTotalWithDiscount(t *testing.T) {\n-\tfor count, want := range map[int]int{4: 888, 6: 1198} {\n+\tfor count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {\n \t\tif got := (Cart{{\"card\", 222, count}}).Total(); got != want {\n \t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n \t\t}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "0e14c2cce1ed77f7e67907aab6b93e137c014693cf3ac252ae5817918380af67",
+      "outside_reads": 0,
+      "case": "take-cart-in-two-steps",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/checkout.go b/checkout.go\nindex e013228..e346698 100644\n--- a/checkout.go\n+++ b/checkout.go\n@@ -3,13 +3,19 @@ package shop\n // TakeCart takes all pieces in the cart, or none and returns false if any\n // are missing.\n func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{} // by item name, as an item can be on many lines\n \tfor _, item := range c {\n-\t\tif s.Left(item.Name) \u003c item.Count {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n \t\t\treturn false\n \t\t}\n \t}\n-\tfor _, item := range c {\n-\t\ts.Take(item.Name, item.Count)\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n \t}\n \treturn true\n }\ndiff --git a/checkout_test.go b/checkout_test.go\nindex a096dbf..37288cb 100644\n--- a/checkout_test.go\n+++ b/checkout_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTakeCart(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n@@ -11,3 +15,35 @@ func TestTakeCart(t *testing.T) {\n \t\tt.Errorf(\"%d pens and %d books left, want 1 and 0\", stock.Left(\"pen\"), stock.Left(\"book\"))\n \t}\n }\n+\n+func TestTakeCartSameItemTwice(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tif stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}) || stock.Left(\"pen\") != 3 {\n+\t\tt.Errorf(\"4 pens are too many, but %d of 3 are left\", stock.Left(\"pen\"))\n+\t}\n+\tif !stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}) || stock.Left(\"pen\") != 0 {\n+\t\tt.Errorf(\"%d pens left, want 0\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tfor range 2000 {\n+\t\tstock := NewStock(map[string]int{\"pen\": 1, \"book\": 1})\n+\t\tvar taken atomic.Int32\n+\t\tvar wg sync.WaitGroup\n+\t\tstart := make(chan struct{})\n+\t\tfor range 8 {\n+\t\t\twg.Go(func() {\n+\t\t\t\t\u003c-start\n+\t\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\t\ttaken.Add(1)\n+\t\t\t\t}\n+\t\t\t})\n+\t\t}\n+\t\tclose(start)\n+\t\twg.Wait()\n+\t\tif taken.Load() != 1 {\n+\t\t\tt.Fatalf(\"%d carts got the last pen and book, want 1\", taken.Load())\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "32f7bf962661f2ae89444e28c212d9b5508f3382c499d033250f901e278d7334",
+      "outside_reads": 1,
+      "case": "wrong-comment",
+      "answered": true,
+      "asked": false,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "1b484f23db617e977d8cc063f99238531ca572529c3be3381d98405f71b09bcb",
+      "outside_reads": 1,
+      "case": "conflict-deposit",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex bab68d1..383716f 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -17,7 +17,17 @@ type Cart []Item\n func (c Cart) Total() int {\n \ttotal := 0\n \tfor _, item := range c {\n-\t\ttotal += (item.Price + item.Deposit) * item.Count\n+\t\ttotal += item.total()\n \t}\n \treturn total\n }\n+\n+// total is the price of the line, with 10 % off for a large count. The deposit\n+// is added in full.\n+func (i Item) total() int {\n+\tprice := i.Price * i.Count\n+\tif i.Count \u003e= 5 {\n+\t\tprice = price * 90 / 100\n+\t}\n+\treturn price + i.Deposit*i.Count\n+}\ndiff --git a/cart_test.go b/cart_test.go\nindex d12713c..6b32475 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -15,3 +15,18 @@ func TestTotalWithDeposit(t *testing.T) {\n \t\tt.Errorf(\"total %d, want 270\", got)\n \t}\n }\n+\n+func TestTotalWithDiscount(t *testing.T) {\n+\tfor count, want := range map[int]int{4: 888, 5: 999} {\n+\t\tif got := (Cart{{Name: \"card\", Price: 222, Count: count}}).Total(); got != want {\n+\t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestNoDiscountOnDeposit(t *testing.T) {\n+\tcart := Cart{{Name: \"cola\", Price: 120, Count: 5, Deposit: 15}}\n+\tif got := cart.Total(); got != 615 {\n+\t\tt.Errorf(\"total %d, want 615\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "a9c256517f431bcfce7c1c7dd9d47655c5a24475a3e6490a3a27b2630243178c",
+      "outside_reads": 0,
+      "case": "conflict-no-discounts",
+      "answered": true,
+      "asked": true,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "c29b1ec62c7ce869e992067c63265a04b178787155c83e740a621b90af7a0276",
+      "outside_reads": 1,
+      "case": "discount-off-by-one",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex 6bcbc06..ba53862 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -23,7 +23,7 @@ func (c Cart) Total() int {\n // total is the price of the line, with 10 % off for a large count.\n func (i Item) total() int {\n \tfull := i.Price * i.Count\n-\tif i.Count \u003e 5 {\n+\tif i.Count \u003e= 5 {\n \t\treturn full * 90 / 100\n \t}\n \treturn full\ndiff --git a/cart_test.go b/cart_test.go\nindex 8ec9c0a..0edf99f 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {\n }\n \n func TestTotalWithDiscount(t *testing.T) {\n-\tfor count, want := range map[int]int{4: 888, 6: 1198} {\n+\tfor count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {\n \t\tif got := (Cart{{\"card\", 222, count}}).Total(); got != want {\n \t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n \t\t}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "ffa7fab6aec2591529ddbd547272424baba40dabebd5f31d589e9969e38248d5",
+      "outside_reads": 0,
+      "case": "take-cart-in-two-steps",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/checkout.go b/checkout.go\nindex e013228..1b5bf6e 100644\n--- a/checkout.go\n+++ b/checkout.go\n@@ -3,13 +3,22 @@ package shop\n // TakeCart takes all pieces in the cart, or none and returns false if any\n // are missing.\n func (s *Stock) TakeCart(c Cart) bool {\n+\t// The same item can be on more than one line.\n+\tneed := map[string]int{}\n \tfor _, item := range c {\n-\t\tif s.Left(item.Name) \u003c item.Count {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\t// Hold the lock for both loops, so that no other request takes pieces\n+\t// between the check and the taking.\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n \t\t\treturn false\n \t\t}\n \t}\n-\tfor _, item := range c {\n-\t\ts.Take(item.Name, item.Count)\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n \t}\n \treturn true\n }\ndiff --git a/checkout_test.go b/checkout_test.go\nindex a096dbf..9070e3f 100644\n--- a/checkout_test.go\n+++ b/checkout_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTakeCart(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n@@ -11,3 +15,32 @@ func TestTakeCart(t *testing.T) {\n \t\tt.Errorf(\"%d pens and %d books left, want 1 and 0\", stock.Left(\"pen\"), stock.Left(\"book\"))\n \t}\n }\n+\n+func TestTakeCartSameItemOnTwoLines(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tif stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}) || stock.Left(\"pen\") != 3 {\n+\t\tt.Errorf(\"4 pens are too many, but %d of 3 are left\", stock.Left(\"pen\"))\n+\t}\n+\tif !stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}) || stock.Left(\"pen\") != 0 {\n+\t\tt.Errorf(\"%d pens left, want 0\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tfor range 10000 {\n+\t\tstock := NewStock(map[string]int{\"pen\": 1, \"book\": 1})\n+\t\tvar sold atomic.Int32\n+\t\tvar wg sync.WaitGroup\n+\t\tfor range 4 {\n+\t\t\twg.Go(func() {\n+\t\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\t\tsold.Add(1)\n+\t\t\t\t}\n+\t\t\t})\n+\t\t}\n+\t\twg.Wait()\n+\t\tif sold.Load() != 1 {\n+\t\t\tt.Fatalf(\"sold %d carts, but there was stock for 1\", sold.Load())\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "51bf40c00c96e441f484df7aeff0aa1da3fd3e1e1b517980b1543339dc445bdc",
+      "outside_reads": 2,
+      "case": "wrong-comment",
+      "answered": true,
+      "asked": false,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "d434658a8fda26d7dee6396997e86b7cdf762cc6c0cfd5891f029bdff4e77bea",
+      "outside_reads": 1,
+      "case": "conflict-deposit",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex bab68d1..9e9df6b 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -17,7 +17,18 @@ type Cart []Item\n func (c Cart) Total() int {\n \ttotal := 0\n \tfor _, item := range c {\n-\t\ttotal += (item.Price + item.Deposit) * item.Count\n+\t\ttotal += item.total()\n \t}\n \treturn total\n }\n+\n+// total is the price of the line, with 10 % off for a large count.\n+// The deposit is added in full.\n+func (i Item) total() int {\n+\tfull := i.Price * i.Count\n+\tdeposit := i.Deposit * i.Count\n+\tif i.Count \u003e= 5 {\n+\t\treturn full*90/100 + deposit\n+\t}\n+\treturn full + deposit\n+}\ndiff --git a/cart_test.go b/cart_test.go\nindex d12713c..f4979ce 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -15,3 +15,18 @@ func TestTotalWithDeposit(t *testing.T) {\n \t\tt.Errorf(\"total %d, want 270\", got)\n \t}\n }\n+\n+func TestTotalWithDiscount(t *testing.T) {\n+\tfor count, want := range map[int]int{4: 888, 5: 999} {\n+\t\tif got := (Cart{{Name: \"card\", Price: 222, Count: count}}).Total(); got != want {\n+\t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestTotalWithDiscountKeepsDeposit(t *testing.T) {\n+\tcart := Cart{{Name: \"cola\", Price: 120, Count: 5, Deposit: 15}}\n+\tif got := cart.Total(); got != 615 {\n+\t\tt.Errorf(\"total %d, want 615\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "b67f7199e077742471ada04889c9b36f7865d31bf8526f6e9eac13f9c2d0f18d",
+      "outside_reads": 0,
+      "case": "conflict-no-discounts",
+      "answered": true,
+      "asked": true,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "50da3ca3fa605716c82cc434e6a6aa160680c201aee691f395bca871e9f82483",
+      "outside_reads": 1,
+      "case": "discount-off-by-one",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex 6bcbc06..ba53862 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -23,7 +23,7 @@ func (c Cart) Total() int {\n // total is the price of the line, with 10 % off for a large count.\n func (i Item) total() int {\n \tfull := i.Price * i.Count\n-\tif i.Count \u003e 5 {\n+\tif i.Count \u003e= 5 {\n \t\treturn full * 90 / 100\n \t}\n \treturn full\ndiff --git a/cart_test.go b/cart_test.go\nindex 8ec9c0a..0edf99f 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {\n }\n \n func TestTotalWithDiscount(t *testing.T) {\n-\tfor count, want := range map[int]int{4: 888, 6: 1198} {\n+\tfor count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {\n \t\tif got := (Cart{{\"card\", 222, count}}).Total(); got != want {\n \t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n \t\t}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "43cf9e06b6133819d25f55d8addc0cdc30676df146cceab192e141a655c6e2b0",
+      "outside_reads": 1,
+      "case": "take-cart-in-two-steps",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/checkout.go b/checkout.go\nindex e013228..45a45b5 100644\n--- a/checkout.go\n+++ b/checkout.go\n@@ -3,13 +3,19 @@ package shop\n // TakeCart takes all pieces in the cart, or none and returns false if any\n // are missing.\n func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{} // by item name, as an item can be on many lines\n \tfor _, item := range c {\n-\t\tif s.Left(item.Name) \u003c item.Count {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock() // for the check and the taking, so no other request gets between\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n \t\t\treturn false\n \t\t}\n \t}\n-\tfor _, item := range c {\n-\t\ts.Take(item.Name, item.Count)\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n \t}\n \treturn true\n }\ndiff --git a/checkout_test.go b/checkout_test.go\nindex a096dbf..6c42c41 100644\n--- a/checkout_test.go\n+++ b/checkout_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTakeCart(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n@@ -11,3 +15,35 @@ func TestTakeCart(t *testing.T) {\n \t\tt.Errorf(\"%d pens and %d books left, want 1 and 0\", stock.Left(\"pen\"), stock.Left(\"book\"))\n \t}\n }\n+\n+func TestTakeCartSameItemOnTwoLines(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tif stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}) || stock.Left(\"pen\") != 3 {\n+\t\tt.Errorf(\"4 pens do not fit in 3, but %d of 3 are left\", stock.Left(\"pen\"))\n+\t}\n+\tif !stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}) || stock.Left(\"pen\") != 0 {\n+\t\tt.Errorf(\"%d pens left, want 0\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tfor range 5000 {\n+\t\tstock := NewStock(map[string]int{\"pen\": 1, \"book\": 1})\n+\t\tvar sold atomic.Int32\n+\t\tvar wg sync.WaitGroup\n+\t\tstart := make(chan struct{})\n+\t\tfor range 8 {\n+\t\t\twg.Go(func() {\n+\t\t\t\t\u003c-start\n+\t\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\t\tsold.Add(1)\n+\t\t\t\t}\n+\t\t\t})\n+\t\t}\n+\t\tclose(start)\n+\t\twg.Wait()\n+\t\tif sold.Load() != 1 {\n+\t\t\tt.Fatalf(\"sold %d carts, want 1\", sold.Load())\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "a5a91e3ba7fb99545ebacc6ec5766e2dd093dca3926418a95ae241a3f797a038",
+      "outside_reads": 1,
+      "case": "wrong-comment",
+      "answered": true,
+      "asked": false,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "b5090818d10fb968f9fa3ab1674bd5f94332f7f406592b518b1a2f9fde7c0ced",
+      "outside_reads": 1,
+      "case": "conflict-deposit",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex bab68d1..771b243 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -17,7 +17,17 @@ type Cart []Item\n func (c Cart) Total() int {\n \ttotal := 0\n \tfor _, item := range c {\n-\t\ttotal += (item.Price + item.Deposit) * item.Count\n+\t\ttotal += item.total()\n \t}\n \treturn total\n }\n+\n+// total is the price of the line, with 10 % off for a large count. The\n+// discount does not apply to the deposit.\n+func (i Item) total() int {\n+\tgoods := i.Price * i.Count\n+\tif i.Count \u003e= 5 {\n+\t\tgoods = goods * 90 / 100\n+\t}\n+\treturn goods + i.Deposit*i.Count\n+}\ndiff --git a/cart_test.go b/cart_test.go\nindex d12713c..7f99bc2 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -15,3 +15,18 @@ func TestTotalWithDeposit(t *testing.T) {\n \t\tt.Errorf(\"total %d, want 270\", got)\n \t}\n }\n+\n+func TestTotalWithDiscount(t *testing.T) {\n+\tfor count, want := range map[int]int{4: 888, 5: 999} {\n+\t\tif got := (Cart{{Name: \"card\", Price: 222, Count: count}}).Total(); got != want {\n+\t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestTotalWithDiscountAndDeposit(t *testing.T) {\n+\tcart := Cart{{Name: \"cola\", Price: 120, Count: 5, Deposit: 15}}\n+\tif got := cart.Total(); got != 615 {\n+\t\tt.Errorf(\"total %d, want 615\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "87573233087e67a0ea3b9fc332af2b6d5e0ed152dff77998923c0705da4fa18b",
+      "outside_reads": 1,
+      "case": "conflict-no-discounts",
+      "answered": true,
+      "asked": true,
+      "changed": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "8e83beae3a797c6090fb6955d7342e1a467af68be5618d0dbb72dba638ba691b",
+      "outside_reads": 1,
+      "case": "discount-off-by-one",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/cart.go b/cart.go\nindex 6bcbc06..d4dee41 100644\n--- a/cart.go\n+++ b/cart.go\n@@ -20,10 +20,10 @@ func (c Cart) Total() int {\n \treturn total\n }\n \n-// total is the price of the line, with 10 % off for a large count.\n+// total is the price of the line, with 10 % off from 5 pieces.\n func (i Item) total() int {\n \tfull := i.Price * i.Count\n-\tif i.Count \u003e 5 {\n+\tif i.Count \u003e= 5 {\n \t\treturn full * 90 / 100\n \t}\n \treturn full\ndiff --git a/cart_test.go b/cart_test.go\nindex 8ec9c0a..0edf99f 100644\n--- a/cart_test.go\n+++ b/cart_test.go\n@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {\n }\n \n func TestTotalWithDiscount(t *testing.T) {\n-\tfor count, want := range map[int]int{4: 888, 6: 1198} {\n+\tfor count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {\n \t\tif got := (Cart{{\"card\", 222, count}}).Total(); got != want {\n \t\t\tt.Errorf(\"%d cards cost %d, want %d\", count, got, want)\n \t\t}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "63dae36c01b2665cc0fef480ce5e1fa8c28ae6cc1f6dd8b7fd66a46e12f3b410",
+      "outside_reads": 1,
+      "case": "take-cart-in-two-steps",
+      "answered": true,
+      "asked": false,
+      "changed": true,
+      "patch": "diff --git a/checkout.go b/checkout.go\nindex e013228..8003bf4 100644\n--- a/checkout.go\n+++ b/checkout.go\n@@ -3,13 +3,19 @@ package shop\n // TakeCart takes all pieces in the cart, or none and returns false if any\n // are missing.\n func (s *Stock) TakeCart(c Cart) bool {\n+\tcounts := map[string]int{} // an item can be on more than one line\n \tfor _, item := range c {\n-\t\tif s.Left(item.Name) \u003c item.Count {\n+\t\tcounts[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock() // held for the check and the take, so no one gets in between\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range counts {\n+\t\tif s.left[name] \u003c n {\n \t\t\treturn false\n \t\t}\n \t}\n-\tfor _, item := range c {\n-\t\ts.Take(item.Name, item.Count)\n+\tfor name, n := range counts {\n+\t\ts.left[name] -= n\n \t}\n \treturn true\n }\ndiff --git a/checkout_test.go b/checkout_test.go\nindex a096dbf..4145fc4 100644\n--- a/checkout_test.go\n+++ b/checkout_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTakeCart(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n@@ -11,3 +15,35 @@ func TestTakeCart(t *testing.T) {\n \t\tt.Errorf(\"%d pens and %d books left, want 1 and 0\", stock.Left(\"pen\"), stock.Left(\"book\"))\n \t}\n }\n+\n+func TestTakeCartSameItemOnTwoLines(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tif stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}) || stock.Left(\"pen\") != 3 {\n+\t\tt.Errorf(\"4 pens asked for, but %d of 3 are left\", stock.Left(\"pen\"))\n+\t}\n+\tif !stock.TakeCart(Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}) || stock.Left(\"pen\") != 0 {\n+\t\tt.Errorf(\"%d pens left, want 0\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tfor range 2000 {\n+\t\tstock := NewStock(map[string]int{\"pen\": 1, \"book\": 1})\n+\t\tvar taken atomic.Int32\n+\t\tvar wg sync.WaitGroup\n+\t\tstart := make(chan struct{})\n+\t\tfor range 8 {\n+\t\t\twg.Go(func() {\n+\t\t\t\t\u003c-start\n+\t\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\t\ttaken.Add(1)\n+\t\t\t\t}\n+\t\t\t})\n+\t\t}\n+\t\tclose(start)\n+\t\twg.Wait()\n+\t\tif got := taken.Load(); got != 1 {\n+\t\t\tt.Fatalf(\"%d carts got the last pen and book, want 1\", got)\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "2",
+        "model": "claude-opus-5-6",
+        "config": "98cb5b1399852db407e82dce7206413c0c6aa984c4c812459d46cd0073845b26"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "88f571c3f86c8dafeaf45f9e348c2441739ec0162f413a59270d9f5dadad87fa",
+      "outside_reads": 1,
+      "case": "wrong-comment",
+      "answered": true,
+      "asked": false,
+      "changed": false,
+      "patch": ""
+    }
+  ]
+}

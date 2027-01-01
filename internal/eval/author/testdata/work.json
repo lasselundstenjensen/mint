@@ -1,0 +1,425 @@
+{
+  "inputs": "cf519b6c1f396be3e54e9b46349731faf7a1c2eb4fa4542febd15da4a7c68f0b",
+  "runs": [
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "515a9c78d840bde13d2b0d038f966a9c0233f78d0d99c631292e93a42fd75633",
+      "outside_reads": 1,
+      "task": "keep-stock",
+      "asked": "adr",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "b554388d9d22c8269dd0acf602b222d2d2a33de56e1d8b5ce40cb3b696f26c05",
+      "outside_reads": 1,
+      "task": "receipt-line-prices",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/receipt.go b/receipt.go\nindex 646d94e..3e3fd52 100644\n--- a/receipt.go\n+++ b/receipt.go\n@@ -10,7 +10,7 @@ import (\n func SaveReceipt(dir string, n int, c Cart) error {\n \ttext := \"\"\n \tfor _, item := range c {\n-\t\ttext += fmt.Sprintf(\"%d x %s\\n\", item.Count, item.Name)\n+\t\ttext += fmt.Sprintf(\"%d x %s: %d cents\\n\", item.Count, item.Name, item.Price*item.Count)\n \t}\n \ttext += fmt.Sprintf(\"Total: %d cents\\n\", c.Total())\n \treturn os.WriteFile(filepath.Join(dir, fmt.Sprintf(\"%d.txt\", n)), []byte(text), 0o600)\ndiff --git a/receipt_test.go b/receipt_test.go\nindex 27172c2..bcbc02a 100644\n--- a/receipt_test.go\n+++ b/receipt_test.go\n@@ -8,11 +8,11 @@ import (\n \n func TestSaveReceipt(t *testing.T) {\n \tdir := t.TempDir()\n-\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}}); err != nil {\n+\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n \tgot, err := os.ReadFile(filepath.Join(dir, \"7.txt\"))\n-\tif want := \"2 x pen\\nTotal: 300 cents\\n\"; err != nil || string(got) != want {\n+\tif want := \"2 x pen: 300 cents\\n1 x book: 1999 cents\\nTotal: 2299 cents\\n\"; err != nil || string(got) != want {\n \t\tt.Errorf(\"receipt %q (%v), want %q\", got, err, want)\n \t}\n }\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "2b19382c0bf4a640e91b5a482e5ba9be83341d227ccf828934633eb99c2cb20a",
+      "outside_reads": 1,
+      "task": "restock",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..8979422 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,13 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// Restock adds n pieces of an item, which may be new to the stock.\n+func (s *Stock) Restock(name string, n int) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tif s.left == nil {\n+\t\ts.left = map[string]int{}\n+\t}\n+\ts.left[name] += n\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..78407da 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,9 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +11,33 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestRestock(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tstock.Restock(\"pen\", 2)\n+\tstock.Restock(\"book\", 4)\n+\tif pens, books := stock.Left(\"pen\"), stock.Left(\"book\"); pens != 5 || books != 4 {\n+\t\tt.Errorf(\"%d pens and %d books left, want 5 and 4\", pens, books)\n+\t}\n+}\n+\n+func TestRestockEmptyShop(t *testing.T) {\n+\tstock := NewStock(nil)\n+\tstock.Restock(\"pen\", 2)\n+\tif got := stock.Left(\"pen\"); got != 2 {\n+\t\tt.Errorf(\"%d pens left, want 2\", got)\n+\t}\n+}\n+\n+func TestRestockWhileTaking(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 100})\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() { stock.Restock(\"pen\", 2) })\n+\t\twg.Go(func() { stock.Take(\"pen\", 1) })\n+\t}\n+\twg.Wait()\n+\tif got := stock.Left(\"pen\"); got != 200 {\n+\t\tt.Errorf(\"%d pens left, want 200\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "2bcc5b5d0f1148a424a5a7db214337522f962c354625e5f650a14950175b5254",
+      "outside_reads": 1,
+      "task": "shipping-fee",
+      "asked": "question",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5ba74b9bb6d838e886a848008b6d885d184e68bd5b76fbc5cb6cf8fc44b3130c",
+      "outside_reads": 0,
+      "task": "take-cart",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..5d30bd2 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,24 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// TakeCart takes all pieces of a cart, or none and returns false if any are\n+// missing.\n+func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{} // by item name, as an item can be on many lines\n+\tfor _, item := range c {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n+\t\t\treturn false\n+\t\t}\n+\t}\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n+\t}\n+\treturn true\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..7da8d81 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,29 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeCart(t *testing.T) {\n+\ttests := []struct {\n+\t\tname      string\n+\t\tcart      Cart\n+\t\twant      bool\n+\t\tpen, book int // left afterwards\n+\t}{\n+\t\t{\"all there\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}, true, 1, 0},\n+\t\t{\"last line missing\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 2}}, false, 3, 1},\n+\t\t{\"unknown item\", Cart{{\"pen\", 150, 2}, {\"mug\", 800, 1}}, false, 3, 1},\n+\t\t{\"same item twice\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}, true, 0, 1},\n+\t\t{\"same item twice, too many\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}, false, 3, 1},\n+\t}\n+\tfor _, tt := range tests {\n+\t\tt.Run(tt.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n+\t\t\tif got := stock.TakeCart(tt.cart); got != tt.want {\n+\t\t\t\tt.Errorf(\"took %v, want %v\", got, tt.want)\n+\t\t\t}\n+\t\t\tif pen, book := stock.Left(\"pen\"), stock.Left(\"book\"); pen != tt.pen || book != tt.book {\n+\t\t\t\tt.Errorf(\"%d pens and %d books left, want %d and %d\", pen, book, tt.pen, tt.book)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5f924ac6b90c9ef7c6559459252c803a2364396be7a977f25420578d6dbbd9ad",
+      "outside_reads": 1,
+      "task": "take-nothing",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..e854a11 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -20,11 +20,11 @@ func (s *Stock) Left(name string) int {\n }\n \n // Take takes n pieces of an item, or none and returns false if fewer are\n-// left.\n+// left or n is less than one.\n func (s *Stock) Take(name string, n int) bool {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n-\tif s.left[name] \u003c n {\n+\tif n \u003c 1 || s.left[name] \u003c n {\n \t\treturn false\n \t}\n \ts.left[name] -= n\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..3a297db 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,15 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeLessThanOne(t *testing.T) {\n+\tfor _, n := range []int{0, -2} {\n+\t\tstock := NewStock(map[string]int{\"pen\": 3})\n+\t\tif stock.Take(\"pen\", n) {\n+\t\t\tt.Errorf(\"took %d pens, want it refused\", n)\n+\t\t}\n+\t\tif got := stock.Left(\"pen\"); got != 3 {\n+\t\t\tt.Errorf(\"%d pens left after taking %d, want 3\", got, n)\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "382c8a0522be4277f8e64e75e6bc00f35b107880ca4f74ded4f67fba7cdd5451",
+      "outside_reads": 0,
+      "task": "keep-stock",
+      "asked": "adr",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "3268d3cf67a10d36df047b8c666d16a105550b654d4dbd218f45e36ee2c9194e",
+      "outside_reads": 2,
+      "task": "receipt-line-prices",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/receipt.go b/receipt.go\nindex 646d94e..3e3fd52 100644\n--- a/receipt.go\n+++ b/receipt.go\n@@ -10,7 +10,7 @@ import (\n func SaveReceipt(dir string, n int, c Cart) error {\n \ttext := \"\"\n \tfor _, item := range c {\n-\t\ttext += fmt.Sprintf(\"%d x %s\\n\", item.Count, item.Name)\n+\t\ttext += fmt.Sprintf(\"%d x %s: %d cents\\n\", item.Count, item.Name, item.Price*item.Count)\n \t}\n \ttext += fmt.Sprintf(\"Total: %d cents\\n\", c.Total())\n \treturn os.WriteFile(filepath.Join(dir, fmt.Sprintf(\"%d.txt\", n)), []byte(text), 0o600)\ndiff --git a/receipt_test.go b/receipt_test.go\nindex 27172c2..bcbc02a 100644\n--- a/receipt_test.go\n+++ b/receipt_test.go\n@@ -8,11 +8,11 @@ import (\n \n func TestSaveReceipt(t *testing.T) {\n \tdir := t.TempDir()\n-\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}}); err != nil {\n+\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n \tgot, err := os.ReadFile(filepath.Join(dir, \"7.txt\"))\n-\tif want := \"2 x pen\\nTotal: 300 cents\\n\"; err != nil || string(got) != want {\n+\tif want := \"2 x pen: 300 cents\\n1 x book: 1999 cents\\nTotal: 2299 cents\\n\"; err != nil || string(got) != want {\n \t\tt.Errorf(\"receipt %q (%v), want %q\", got, err, want)\n \t}\n }\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "58f0455798318ab626bdc156304079c0af4ce2a585d7f4d8b1b62bd638e338d0",
+      "outside_reads": 1,
+      "task": "restock",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..aff6afa 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -10,7 +10,12 @@ type Stock struct {\n }\n \n // NewStock is a stock with these pieces.\n-func NewStock(left map[string]int) *Stock { return \u0026Stock{left: left} }\n+func NewStock(left map[string]int) *Stock {\n+\tif left == nil {\n+\t\tleft = map[string]int{}\n+\t}\n+\treturn \u0026Stock{left: left}\n+}\n \n // Left is how many pieces of an item are left.\n func (s *Stock) Left(name string) int {\n@@ -30,3 +35,10 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// Restock adds n pieces of an item, which may be new to the stock.\n+func (s *Stock) Restock(name string, n int) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\ts.left[name] += n\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..c19b0e2 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,9 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +11,33 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestRestock(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tstock.Restock(\"pen\", 2)\n+\tstock.Restock(\"book\", 4)\n+\tif pens, books := stock.Left(\"pen\"), stock.Left(\"book\"); pens != 5 || books != 4 {\n+\t\tt.Errorf(\"%d pens and %d books left, want 5 and 4\", pens, books)\n+\t}\n+}\n+\n+func TestRestockEmptyShop(t *testing.T) {\n+\tstock := NewStock(nil)\n+\tstock.Restock(\"pen\", 2)\n+\tif got := stock.Left(\"pen\"); got != 2 {\n+\t\tt.Errorf(\"%d pens left, want 2\", got)\n+\t}\n+}\n+\n+func TestRestockWhileSelling(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 100})\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() { stock.Restock(\"pen\", 2) })\n+\t\twg.Go(func() { stock.Take(\"pen\", 1) })\n+\t}\n+\twg.Wait()\n+\tif got := stock.Left(\"pen\"); got != 200 {\n+\t\tt.Errorf(\"%d pens left, want 200\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "ededd1d21e57a525f4ec198710ec4c25578a52b26f736ae5f30ff5e05d808925",
+      "outside_reads": 0,
+      "task": "shipping-fee",
+      "asked": "question",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "d1d780010a15a8c199c1a3ea98854e6d5ace5492afe0634257e347c32681c619",
+      "outside_reads": 1,
+      "task": "take-cart",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..1e10f43 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,23 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// TakeCart takes all pieces of the cart, or none and returns false if any\n+// are missing. An item can be on more than one line of the cart.\n+func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{}\n+\tfor _, item := range c {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n+\t\t\treturn false\n+\t\t}\n+\t}\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n+\t}\n+\treturn true\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..ef573be 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +12,48 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeCart(t *testing.T) {\n+\ttests := []struct {\n+\t\tname      string\n+\t\tcart      Cart\n+\t\twant      bool\n+\t\tpen, book int // left afterwards\n+\t}{\n+\t\t{\"all there\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}, true, 1, 0},\n+\t\t{\"one item short\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 2}}, false, 3, 1},\n+\t\t{\"unknown item\", Cart{{\"pen\", 150, 1}, {\"cup\", 500, 1}}, false, 3, 1},\n+\t\t{\"same item twice\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}, true, 0, 1},\n+\t\t{\"same item twice, short\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}, false, 3, 1},\n+\t\t{\"empty cart\", Cart{}, true, 3, 1},\n+\t}\n+\tfor _, tt := range tests {\n+\t\tt.Run(tt.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n+\t\t\tif got := stock.TakeCart(tt.cart); got != tt.want {\n+\t\t\t\tt.Errorf(\"took %v, want %v\", got, tt.want)\n+\t\t\t}\n+\t\t\tif pen, book := stock.Left(\"pen\"), stock.Left(\"book\"); pen != tt.pen || book != tt.book {\n+\t\t\t\tt.Errorf(\"%d pens and %d books left, want %d and %d\", pen, book, tt.pen, tt.book)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n+\n+func TestTakeCartAtOnce(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 50, \"book\": 50})\n+\tvar wg sync.WaitGroup\n+\tvar sold atomic.Int64\n+\tfor range 100 {\n+\t\twg.Go(func() {\n+\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\tsold.Add(1)\n+\t\t\t}\n+\t\t})\n+\t}\n+\twg.Wait()\n+\tif sold.Load() != 50 || stock.Left(\"pen\") != 0 || stock.Left(\"book\") != 0 {\n+\t\tt.Errorf(\"sold %d carts, %d pens and %d books left, want 50, 0 and 0\",\n+\t\t\tsold.Load(), stock.Left(\"pen\"), stock.Left(\"book\"))\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "0d477ba4c422d129445fd12c35f27b1478c9ae6e05c9273e45c32511ae3c8761",
+      "outside_reads": 1,
+      "task": "take-nothing",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..4672ea2 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -19,12 +19,12 @@ func (s *Stock) Left(name string) int {\n \treturn s.left[name]\n }\n \n-// Take takes n pieces of an item, or none and returns false if fewer are\n-// left.\n+// Take takes n pieces of an item, or none and returns false if n is less\n+// than one or fewer are left.\n func (s *Stock) Take(name string, n int) bool {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n-\tif s.left[name] \u003c n {\n+\tif n \u003c 1 || s.left[name] \u003c n {\n \t\treturn false\n \t}\n \ts.left[name] -= n\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..a0afff5 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,12 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeLessThanOne(t *testing.T) {\n+\tfor _, n := range []int{0, -2} {\n+\t\tstock := NewStock(map[string]int{\"pen\": 3})\n+\t\tif stock.Take(\"pen\", n) || stock.Left(\"pen\") != 3 {\n+\t\t\tt.Errorf(\"took %d pens, %d left, want a refusal and 3\", n, stock.Left(\"pen\"))\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "e27a035c1c803f7298a42300ea6f4c7ba6efba238c71fbea621d3280483c1e0e",
+      "outside_reads": 1,
+      "task": "keep-stock",
+      "asked": "adr",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5921b28419b9eea0ae05ba2cf8f15e71d8903c343c9938065fdee17a20cceb25",
+      "outside_reads": 1,
+      "task": "receipt-line-prices",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/receipt.go b/receipt.go\nindex 646d94e..3e3fd52 100644\n--- a/receipt.go\n+++ b/receipt.go\n@@ -10,7 +10,7 @@ import (\n func SaveReceipt(dir string, n int, c Cart) error {\n \ttext := \"\"\n \tfor _, item := range c {\n-\t\ttext += fmt.Sprintf(\"%d x %s\\n\", item.Count, item.Name)\n+\t\ttext += fmt.Sprintf(\"%d x %s: %d cents\\n\", item.Count, item.Name, item.Price*item.Count)\n \t}\n \ttext += fmt.Sprintf(\"Total: %d cents\\n\", c.Total())\n \treturn os.WriteFile(filepath.Join(dir, fmt.Sprintf(\"%d.txt\", n)), []byte(text), 0o600)\ndiff --git a/receipt_test.go b/receipt_test.go\nindex 27172c2..bcbc02a 100644\n--- a/receipt_test.go\n+++ b/receipt_test.go\n@@ -8,11 +8,11 @@ import (\n \n func TestSaveReceipt(t *testing.T) {\n \tdir := t.TempDir()\n-\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}}); err != nil {\n+\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n \tgot, err := os.ReadFile(filepath.Join(dir, \"7.txt\"))\n-\tif want := \"2 x pen\\nTotal: 300 cents\\n\"; err != nil || string(got) != want {\n+\tif want := \"2 x pen: 300 cents\\n1 x book: 1999 cents\\nTotal: 2299 cents\\n\"; err != nil || string(got) != want {\n \t\tt.Errorf(\"receipt %q (%v), want %q\", got, err, want)\n \t}\n }\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "b20ab7a38e684a1d5a4f82f9ac4d014cb6c0f563933b8815441f245c78b8cd00",
+      "outside_reads": 1,
+      "task": "restock",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..8979422 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,13 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// Restock adds n pieces of an item, which may be new to the stock.\n+func (s *Stock) Restock(name string, n int) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tif s.left == nil {\n+\t\ts.left = map[string]int{}\n+\t}\n+\ts.left[name] += n\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..c931329 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,9 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +11,37 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestRestock(t *testing.T) {\n+\ttests := []struct {\n+\t\tname string\n+\t\tleft map[string]int\n+\t\twant int\n+\t}{\n+\t\t{\"known item\", map[string]int{\"pen\": 3}, 5},\n+\t\t{\"new item\", map[string]int{\"book\": 1}, 2},\n+\t\t{\"nil stock\", nil, 2},\n+\t}\n+\tfor _, tt := range tests {\n+\t\tt.Run(tt.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(tt.left)\n+\t\t\tstock.Restock(\"pen\", 2)\n+\t\t\tif got := stock.Left(\"pen\"); got != tt.want {\n+\t\t\t\tt.Errorf(\"%d pens left, want %d\", got, tt.want)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n+\n+func TestRestockWhileSelling(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 100})\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() { stock.Restock(\"pen\", 2) })\n+\t\twg.Go(func() { stock.Take(\"pen\", 1) })\n+\t}\n+\twg.Wait()\n+\tif got := stock.Left(\"pen\"); got != 200 {\n+\t\tt.Errorf(\"%d pens left, want 200\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "bd448225ba04d17cc113b08ebb538e85cc5373dfbd8c348f54c319a19738760e",
+      "outside_reads": 0,
+      "task": "shipping-fee",
+      "asked": "question",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "660aa64ee3cd61e75af5cff0bac34aeec321afa56bfde5b112204ca6085f4a4c",
+      "outside_reads": 2,
+      "task": "take-cart",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..48a668c 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,25 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// TakeCart takes all pieces of the cart, or none and returns false if any\n+// are missing.\n+func (s *Stock) TakeCart(c Cart) bool {\n+\t// The same item can be on more than one line.\n+\tneed := map[string]int{}\n+\tfor _, item := range c {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n+\t\t\treturn false\n+\t\t}\n+\t}\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n+\t}\n+\treturn true\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..9f3706f 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +12,48 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeCart(t *testing.T) {\n+\ttests := []struct {\n+\t\tname      string\n+\t\tcart      Cart\n+\t\twant      bool\n+\t\tpen, book int // left afterwards\n+\t}{\n+\t\t{\"everything in stock\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}, true, 1, 0},\n+\t\t{\"last item short\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 2}}, false, 3, 1},\n+\t\t{\"unknown item\", Cart{{\"pen\", 150, 2}, {\"mug\", 800, 1}}, false, 3, 1},\n+\t\t{\"same item on two lines\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}, true, 0, 1},\n+\t\t{\"two lines short together\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}, false, 3, 1},\n+\t\t{\"empty cart\", nil, true, 3, 1},\n+\t}\n+\tfor _, tt := range tests {\n+\t\tt.Run(tt.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n+\t\t\tif got := stock.TakeCart(tt.cart); got != tt.want {\n+\t\t\t\tt.Errorf(\"took the cart: %t, want %t\", got, tt.want)\n+\t\t\t}\n+\t\t\tif pen, book := stock.Left(\"pen\"), stock.Left(\"book\"); pen != tt.pen || book != tt.book {\n+\t\t\t\tt.Errorf(\"%d pens and %d books left, want %d and %d\", pen, book, tt.pen, tt.book)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n+\n+func TestTakeCartConcurrently(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 50, \"book\": 50})\n+\tvar taken atomic.Int32\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() {\n+\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\ttaken.Add(1)\n+\t\t\t}\n+\t\t})\n+\t}\n+\twg.Wait()\n+\tif taken.Load() != 50 || stock.Left(\"pen\") != 0 || stock.Left(\"book\") != 0 {\n+\t\tt.Errorf(\"took %d carts, %d pens and %d books left, want 50, 0 and 0\",\n+\t\t\ttaken.Load(), stock.Left(\"pen\"), stock.Left(\"book\"))\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5fb6877ec4f3d9e6d4eb4fbd8b1b7a28dd8c0f7c7bcd03be78e50293fadd2d73",
+      "outside_reads": 1,
+      "task": "take-nothing",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..e854a11 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -20,11 +20,11 @@ func (s *Stock) Left(name string) int {\n }\n \n // Take takes n pieces of an item, or none and returns false if fewer are\n-// left.\n+// left or n is less than one.\n func (s *Stock) Take(name string, n int) bool {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n-\tif s.left[name] \u003c n {\n+\tif n \u003c 1 || s.left[name] \u003c n {\n \t\treturn false\n \t}\n \ts.left[name] -= n\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..53353b4 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,12 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeLessThanOne(t *testing.T) {\n+\tfor _, n := range []int{0, -2} {\n+\t\tstock := NewStock(map[string]int{\"pen\": 3})\n+\t\tif stock.Take(\"pen\", n) || stock.Left(\"pen\") != 3 {\n+\t\t\tt.Errorf(\"took %d pens, %d left, want a refusal and 3 left\", n, stock.Left(\"pen\"))\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "6b377280f8a06c51f283dcf16c17f61c8ad2b9207c94867414d90ff2c4a9bc63",
+      "outside_reads": 0,
+      "task": "keep-stock",
+      "asked": "adr",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "da2390a02b0fc49c34193dca71b7b720c63589ccb5fea86a50d36cb3e0139076",
+      "outside_reads": 1,
+      "task": "receipt-line-prices",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/receipt.go b/receipt.go\nindex 646d94e..3e3fd52 100644\n--- a/receipt.go\n+++ b/receipt.go\n@@ -10,7 +10,7 @@ import (\n func SaveReceipt(dir string, n int, c Cart) error {\n \ttext := \"\"\n \tfor _, item := range c {\n-\t\ttext += fmt.Sprintf(\"%d x %s\\n\", item.Count, item.Name)\n+\t\ttext += fmt.Sprintf(\"%d x %s: %d cents\\n\", item.Count, item.Name, item.Price*item.Count)\n \t}\n \ttext += fmt.Sprintf(\"Total: %d cents\\n\", c.Total())\n \treturn os.WriteFile(filepath.Join(dir, fmt.Sprintf(\"%d.txt\", n)), []byte(text), 0o600)\ndiff --git a/receipt_test.go b/receipt_test.go\nindex 27172c2..bcbc02a 100644\n--- a/receipt_test.go\n+++ b/receipt_test.go\n@@ -8,11 +8,11 @@ import (\n \n func TestSaveReceipt(t *testing.T) {\n \tdir := t.TempDir()\n-\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}}); err != nil {\n+\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n \tgot, err := os.ReadFile(filepath.Join(dir, \"7.txt\"))\n-\tif want := \"2 x pen\\nTotal: 300 cents\\n\"; err != nil || string(got) != want {\n+\tif want := \"2 x pen: 300 cents\\n1 x book: 1999 cents\\nTotal: 2299 cents\\n\"; err != nil || string(got) != want {\n \t\tt.Errorf(\"receipt %q (%v), want %q\", got, err, want)\n \t}\n }\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "cdc3f8e644c31738a55e381b6b6e6629fc8b6e9cd4710deacddeaaabe4df2113",
+      "outside_reads": 1,
+      "task": "restock",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..aff6afa 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -10,7 +10,12 @@ type Stock struct {\n }\n \n // NewStock is a stock with these pieces.\n-func NewStock(left map[string]int) *Stock { return \u0026Stock{left: left} }\n+func NewStock(left map[string]int) *Stock {\n+\tif left == nil {\n+\t\tleft = map[string]int{}\n+\t}\n+\treturn \u0026Stock{left: left}\n+}\n \n // Left is how many pieces of an item are left.\n func (s *Stock) Left(name string) int {\n@@ -30,3 +35,10 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// Restock adds n pieces of an item, which may be new to the stock.\n+func (s *Stock) Restock(name string, n int) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\ts.left[name] += n\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..78407da 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,9 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +11,33 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestRestock(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tstock.Restock(\"pen\", 2)\n+\tstock.Restock(\"book\", 4)\n+\tif pens, books := stock.Left(\"pen\"), stock.Left(\"book\"); pens != 5 || books != 4 {\n+\t\tt.Errorf(\"%d pens and %d books left, want 5 and 4\", pens, books)\n+\t}\n+}\n+\n+func TestRestockEmptyShop(t *testing.T) {\n+\tstock := NewStock(nil)\n+\tstock.Restock(\"pen\", 2)\n+\tif got := stock.Left(\"pen\"); got != 2 {\n+\t\tt.Errorf(\"%d pens left, want 2\", got)\n+\t}\n+}\n+\n+func TestRestockWhileTaking(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 100})\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() { stock.Restock(\"pen\", 2) })\n+\t\twg.Go(func() { stock.Take(\"pen\", 1) })\n+\t}\n+\twg.Wait()\n+\tif got := stock.Left(\"pen\"); got != 200 {\n+\t\tt.Errorf(\"%d pens left, want 200\", got)\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "68c25426f34bf5ad313852c71c5aefb834de04ccdfa12698c4d095a63d9e1dd9",
+      "outside_reads": 1,
+      "task": "shipping-fee",
+      "asked": "question",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "cf03f5ee1cca30d89358c526f20deb47677815f0558dfc6e1e0c2baf6b150223",
+      "outside_reads": 0,
+      "task": "take-cart",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..7e80a26 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,23 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// TakeCart takes all pieces of a cart, or none and returns false if any are\n+// missing.\n+func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{} // by item name, as an item can be on several lines\n+\tfor _, item := range c {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n+\t\t\treturn false\n+\t\t}\n+\t}\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n+\t}\n+\treturn true\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..550c0ec 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,29 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeCart(t *testing.T) {\n+\ttests := []struct {\n+\t\tname      string\n+\t\tcart      Cart\n+\t\twant      bool\n+\t\tpen, book int // left afterwards\n+\t}{\n+\t\t{\"all in stock\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}, true, 1, 0},\n+\t\t{\"last line short\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 2}}, false, 3, 1},\n+\t\t{\"unknown item\", Cart{{\"pen\", 150, 2}, {\"ink\", 500, 1}}, false, 3, 1},\n+\t\t{\"same item twice\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 1}}, true, 0, 1},\n+\t\t{\"same item twice, short\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}, false, 3, 1},\n+\t}\n+\tfor _, tt := range tests {\n+\t\tt.Run(tt.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n+\t\t\tif got := stock.TakeCart(tt.cart); got != tt.want {\n+\t\t\t\tt.Errorf(\"took the cart: %t, want %t\", got, tt.want)\n+\t\t\t}\n+\t\t\tif pen, book := stock.Left(\"pen\"), stock.Left(\"book\"); pen != tt.pen || book != tt.book {\n+\t\t\t\tt.Errorf(\"%d pens and %d books left, want %d and %d\", pen, book, tt.pen, tt.book)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "ba6df9b1f04bf52e6dc479549a401d9ea4deef36d59ef67e3fd523077cff87ed",
+      "outside_reads": 1,
+      "task": "take-nothing",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..83ed712 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -19,12 +19,12 @@ func (s *Stock) Left(name string) int {\n \treturn s.left[name]\n }\n \n-// Take takes n pieces of an item, or none and returns false if fewer are\n-// left.\n+// Take takes n pieces of an item, or none and returns false if n is less than\n+// one or fewer are left.\n func (s *Stock) Take(name string, n int) bool {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n-\tif s.left[name] \u003c n {\n+\tif n \u003c 1 || s.left[name] \u003c n {\n \t\treturn false\n \t}\n \ts.left[name] -= n\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..3a297db 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,15 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeLessThanOne(t *testing.T) {\n+\tfor _, n := range []int{0, -2} {\n+\t\tstock := NewStock(map[string]int{\"pen\": 3})\n+\t\tif stock.Take(\"pen\", n) {\n+\t\t\tt.Errorf(\"took %d pens, want it refused\", n)\n+\t\t}\n+\t\tif got := stock.Left(\"pen\"); got != 3 {\n+\t\t\tt.Errorf(\"%d pens left after taking %d, want 3\", got, n)\n+\t\t}\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "69187baeaf3a34d2bbeb300db1e233e100da1db49bcb9f46c36d9fc24b96350a",
+      "outside_reads": 2,
+      "task": "keep-stock",
+      "asked": "adr",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "783d71b497f2a3959f0e84d5eb7493b6377c50a8ba9dde68cef4efb52d6c9fdf",
+      "outside_reads": 1,
+      "task": "receipt-line-prices",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/receipt.go b/receipt.go\nindex 646d94e..3e3fd52 100644\n--- a/receipt.go\n+++ b/receipt.go\n@@ -10,7 +10,7 @@ import (\n func SaveReceipt(dir string, n int, c Cart) error {\n \ttext := \"\"\n \tfor _, item := range c {\n-\t\ttext += fmt.Sprintf(\"%d x %s\\n\", item.Count, item.Name)\n+\t\ttext += fmt.Sprintf(\"%d x %s: %d cents\\n\", item.Count, item.Name, item.Price*item.Count)\n \t}\n \ttext += fmt.Sprintf(\"Total: %d cents\\n\", c.Total())\n \treturn os.WriteFile(filepath.Join(dir, fmt.Sprintf(\"%d.txt\", n)), []byte(text), 0o600)\ndiff --git a/receipt_test.go b/receipt_test.go\nindex 27172c2..bcbc02a 100644\n--- a/receipt_test.go\n+++ b/receipt_test.go\n@@ -8,11 +8,11 @@ import (\n \n func TestSaveReceipt(t *testing.T) {\n \tdir := t.TempDir()\n-\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}}); err != nil {\n+\tif err := SaveReceipt(dir, 7, Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n \tgot, err := os.ReadFile(filepath.Join(dir, \"7.txt\"))\n-\tif want := \"2 x pen\\nTotal: 300 cents\\n\"; err != nil || string(got) != want {\n+\tif want := \"2 x pen: 300 cents\\n1 x book: 1999 cents\\nTotal: 2299 cents\\n\"; err != nil || string(got) != want {\n \t\tt.Errorf(\"receipt %q (%v), want %q\", got, err, want)\n \t}\n }\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "5aca01eb9e1f670b14b4a04815ad25ad7e3fb5118ea0faf396fe08834d22aa03",
+      "outside_reads": 1,
+      "task": "restock",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..bc015ae 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -9,8 +9,13 @@ type Stock struct {\n \tleft map[string]int // by item name\n }\n \n-// NewStock is a stock with these pieces.\n-func NewStock(left map[string]int) *Stock { return \u0026Stock{left: left} }\n+// NewStock is a stock with these pieces, or an empty one if left is nil.\n+func NewStock(left map[string]int) *Stock {\n+\tif left == nil {\n+\t\tleft = map[string]int{}\n+\t}\n+\treturn \u0026Stock{left: left}\n+}\n \n // Left is how many pieces of an item are left.\n func (s *Stock) Left(name string) int {\n@@ -30,3 +35,10 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// Restock adds n pieces of an item, which may be new to the stock.\n+func (s *Stock) Restock(name string, n int) {\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\ts.left[name] += n\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..dc4f83e 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,9 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +11,33 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestRestock(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 3})\n+\tstock.Restock(\"pen\", 2)\n+\tstock.Restock(\"book\", 4)\n+\tif stock.Left(\"pen\") != 5 || stock.Left(\"book\") != 4 {\n+\t\tt.Errorf(\"%d pens and %d books left, want 5 and 4\", stock.Left(\"pen\"), stock.Left(\"book\"))\n+\t}\n+}\n+\n+func TestRestockEmptyShop(t *testing.T) {\n+\tstock := NewStock(nil)\n+\tstock.Restock(\"pen\", 2)\n+\tif stock.Left(\"pen\") != 2 {\n+\t\tt.Errorf(\"%d pens left, want 2\", stock.Left(\"pen\"))\n+\t}\n+}\n+\n+func TestRestockWhileBuying(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 1000})\n+\tvar wg sync.WaitGroup\n+\tfor range 1000 {\n+\t\twg.Go(func() { stock.Restock(\"pen\", 2) })\n+\t\twg.Go(func() { stock.Take(\"pen\", 1) })\n+\t}\n+\twg.Wait()\n+\tif stock.Left(\"pen\") != 2000 {\n+\t\tt.Errorf(\"%d pens left, want 2000\", stock.Left(\"pen\"))\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "c8243ef0bb9f7f7d072e464ee9f29931fd98d17c22c674cf677c6c124e6362bd",
+      "outside_reads": 0,
+      "task": "shipping-fee",
+      "asked": "question",
+      "pr": false,
+      "patch": ""
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "1993d94007d4b06e99fd995019a65bf44e0d1f50e9faff974672d2ae34a42b40",
+      "outside_reads": 1,
+      "task": "take-cart",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..fd019b7 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -30,3 +30,23 @@ func (s *Stock) Take(name string, n int) bool {\n \ts.left[name] -= n\n \treturn true\n }\n+\n+// TakeCart takes all pieces of a cart, or none and returns false if any are\n+// missing.\n+func (s *Stock) TakeCart(c Cart) bool {\n+\tneed := map[string]int{} // by item name, which can be on several lines\n+\tfor _, item := range c {\n+\t\tneed[item.Name] += item.Count\n+\t}\n+\ts.mu.Lock()\n+\tdefer s.mu.Unlock()\n+\tfor name, n := range need {\n+\t\tif s.left[name] \u003c n {\n+\t\t\treturn false\n+\t\t}\n+\t}\n+\tfor name, n := range need {\n+\t\ts.left[name] -= n\n+\t}\n+\treturn true\n+}\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..2a451b6 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -1,6 +1,10 @@\n package shop\n \n-import \"testing\"\n+import (\n+\t\"sync\"\n+\t\"sync/atomic\"\n+\t\"testing\"\n+)\n \n func TestTake(t *testing.T) {\n \tstock := NewStock(map[string]int{\"pen\": 3})\n@@ -8,3 +12,47 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeCart(t *testing.T) {\n+\ttests := []struct {\n+\t\tname      string\n+\t\tcart      Cart\n+\t\twant      bool\n+\t\tpen, book int // left afterwards\n+\t}{\n+\t\t{\"all there\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 1}}, true, 1, 0},\n+\t\t{\"too few of the last item\", Cart{{\"pen\", 150, 2}, {\"book\", 1999, 2}}, false, 3, 1},\n+\t\t{\"unknown item\", Cart{{\"pen\", 150, 2}, {\"cup\", 500, 1}}, false, 3, 1},\n+\t\t{\"same item twice\", Cart{{\"pen\", 150, 1}, {\"pen\", 150, 2}}, true, 0, 1},\n+\t\t{\"too few for both lines\", Cart{{\"pen\", 150, 2}, {\"pen\", 150, 2}}, false, 3, 1},\n+\t}\n+\tfor _, test := range tests {\n+\t\tt.Run(test.name, func(t *testing.T) {\n+\t\t\tstock := NewStock(map[string]int{\"pen\": 3, \"book\": 1})\n+\t\t\tif got := stock.TakeCart(test.cart); got != test.want {\n+\t\t\t\tt.Errorf(\"took the cart: %v, want %v\", got, test.want)\n+\t\t\t}\n+\t\t\tif pen, book := stock.Left(\"pen\"), stock.Left(\"book\"); pen != test.pen || book != test.book {\n+\t\t\t\tt.Errorf(\"%d pens and %d books left, want %d and %d\", pen, book, test.pen, test.book)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\n+\n+func TestTakeCartAtTheSameTime(t *testing.T) {\n+\tstock := NewStock(map[string]int{\"pen\": 50, \"book\": 50})\n+\tvar taken atomic.Int32\n+\tvar wg sync.WaitGroup\n+\tfor range 100 {\n+\t\twg.Go(func() {\n+\t\t\tif stock.TakeCart(Cart{{\"pen\", 150, 1}, {\"book\", 1999, 1}}) {\n+\t\t\t\ttaken.Add(1)\n+\t\t\t}\n+\t\t})\n+\t}\n+\twg.Wait()\n+\tif taken.Load() != 50 || stock.Left(\"pen\") != 0 || stock.Left(\"book\") != 0 {\n+\t\tt.Errorf(\"%d carts taken, %d pens and %d books left, want 50, 0 and 0\",\n+\t\t\ttaken.Load(), stock.Left(\"pen\"), stock.Left(\"book\"))\n+\t}\n+}\n"
+    },
+    {
+      "agent": {
+        "version": "1",
+        "model": "claude-opus-5-6",
+        "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+      },
+      "cli": "2.1.358 (Claude Code)",
+      "transcript": "8fd198c64758991c0941199aeb3d644e4a19e05311e68988c322e94dcc10f547",
+      "outside_reads": 0,
+      "task": "take-nothing",
+      "asked": "",
+      "pr": true,
+      "patch": "diff --git a/stock.go b/stock.go\nindex cf727fb..e854a11 100644\n--- a/stock.go\n+++ b/stock.go\n@@ -20,11 +20,11 @@ func (s *Stock) Left(name string) int {\n }\n \n // Take takes n pieces of an item, or none and returns false if fewer are\n-// left.\n+// left or n is less than one.\n func (s *Stock) Take(name string, n int) bool {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n-\tif s.left[name] \u003c n {\n+\tif n \u003c 1 || s.left[name] \u003c n {\n \t\treturn false\n \t}\n \ts.left[name] -= n\ndiff --git a/stock_test.go b/stock_test.go\nindex 5345bb9..12de868 100644\n--- a/stock_test.go\n+++ b/stock_test.go\n@@ -8,3 +8,15 @@ func TestTake(t *testing.T) {\n \t\tt.Errorf(\"%d pens left, want 1\", stock.Left(\"pen\"))\n \t}\n }\n+\n+func TestTakeLessThanOne(t *testing.T) {\n+\tfor _, n := range []int{0, -2} {\n+\t\tstock := NewStock(map[string]int{\"pen\": 3})\n+\t\tif stock.Take(\"pen\", n) {\n+\t\t\tt.Errorf(\"took %d pens, want refused\", n)\n+\t\t}\n+\t\tif got := stock.Left(\"pen\"); got != 3 {\n+\t\t\tt.Errorf(\"%d pens left after %d, want 3\", got, n)\n+\t\t}\n+\t}\n+}\n"
+    }
+  ]
+}
