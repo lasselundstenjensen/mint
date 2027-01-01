@@ -18,10 +18,10 @@ import (
 // about how good that is: see fixCase.score.
 type work struct {
 	eval.Run
-	Case     string // its name
-	Answered bool   // every comment has its reply
-	Changed  bool   // the PR has a new revision
-	Patch    string // what the fixer changed, for a conflict compared to main
+	Case     string `json:"case"`     // its name
+	Answered bool   `json:"answered"` // every comment has its reply
+	Changed  bool   `json:"changed"`  // the PR has a new revision
+	Patch    string `json:"patch"`    // what the fixer changed, for a conflict compared to main
 }
 
 // onlyFixer ends the run of an issue once the fixer is done.

@@ -8,10 +8,6 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-// baselineFile holds the share that must go right, by rule ID. It changes
-// only through a PR (R-EVAL-04).
-var baselineFile = filepath.Join(folder, "baseline.json")
-
 // standIn is a stand-in for Claude Code that finds nothing wrong.
 func standIn(t *testing.T) string {
 	t.Helper()
@@ -26,19 +22,15 @@ echo '{"type":"result","structured_output":{"summary":"Fine.","confidence":0.9,"
 	return path
 }
 
-// TestResults is the gate for changes to the reviewer agent (ADR 0013). It
-// calls no model: it compares the committed results with the repository.
-//
-//	results.json ──► measured this agent, on these cases? ──► not below baseline.json?
+// TestResults is the gate for changes to the reviewer agent, its cases and their
+// scoring. It calls no model: see eval.Gate.
 func TestResults(t *testing.T) {
-	t.Parallel()
-	var r eval.Results
-	eval.ReadJSON(t, resultsFile, &r)
-	var baseline map[string]float64
-	eval.ReadJSON(t, baselineFile, &baseline)
+	eval.Rule(t, "E-HAR-08")
 	// A run with a stand-in tells which agent mint would start.
 	run := loadCases(t)[0].review(t, standIn(t)).Agent
-	for _, p := range r.Problems(*run, hashCases(t), baseline) {
-		t.Error(p)
+	var names []string
+	for _, c := range loadCases(t) {
+		names = append(names, c.Name)
 	}
+	eval.Gate(t, folder, *run, inputs(t), names, runsPerCase, func(done []work) eval.Results { return newResults(scoreAll(t, done)) })
 }

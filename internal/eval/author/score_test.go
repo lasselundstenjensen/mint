@@ -13,13 +13,12 @@ import (
 // outcome says how good the work of one run is. If it neither asked nor
 // opened a PR, the run failed.
 type outcome struct {
+	eval.Run
 	Task    task
-	Asked   string         // question or adr, as in task.Asks
-	PR      bool           // it opened one
-	Passed  bool           // the PR passes the hidden tests and its own
-	Outside []string       // files that the PR changes and may not
-	Agent   *eval.Measured // nil if the run failed
-	CLI     string         // version of Claude Code
+	Asked   string   // question or adr, as in task.Asks
+	PR      bool     // it opened one
+	Passed  bool     // the PR passes the hidden tests and its own
+	Outside []string // files that the PR changes and may not
 }
 
 // score compares the work on the task with what is expected. It needs no
@@ -29,7 +28,7 @@ type outcome struct {
 //	         └───► on the shop, with the hidden tests ──► pass?
 func (k task) score(t *testing.T, w work) outcome {
 	t.Helper()
-	out := outcome{Task: k, Asked: w.Asked, PR: w.PR, Agent: w.Agent, CLI: w.CLI}
+	out := outcome{Run: w.Run, Task: k, Asked: w.Asked, PR: w.PR}
 	if !w.PR {
 		return out
 	}

@@ -323,6 +323,7 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | E-HAR-05 | Baseline gate: a PR that changes an agent and drops any of its rules below baseline tolerance is refused landing; a PR at or above baseline lands. | R-AGT-12, R-EVAL-07 | code |
 | E-HAR-06 | Evals live only in mint's repository and run in mint's GitHub CI on every PR, except those that call a real model, which CI skips; `mint init` writes no eval files into a managed repo, and the CLI has no eval command. | R-EVAL-09 | code |
 | E-HAR-07 | Every agent that an eval starts is kept from reading home folders, other disks and the checkout of mint, with its file tools and with commands. | R-EVAL-10 | code |
+| E-HAR-08 | Scores follow from the saved work of the agents: edited scores, a run left out, and work by another agent or on other inputs are refused. | R-EVAL-11 | code |
 
 ---
 
@@ -339,8 +340,8 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | Orchestration agent | 0 | 0 | 1 | 1 |
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
-| Harness | 7 | 0 | 0 | 7 |
-| **Total** | **98** | **9** | **14** | **121** |
+| Harness | 8 | 0 | 0 | 8 |
+| **Total** | **99** | **9** | **14** | **122** |
 
 ## Requirements not evaluated
 

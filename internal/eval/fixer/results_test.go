@@ -8,8 +8,6 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-var resultsFile = filepath.Join(folder, "results.json")
-
 const runsPerCase = 5 // the fixer does not do the same each time (R-EVAL-05)
 
 // verdict sums an outcome up in a word for the results file, empty if the
@@ -28,58 +26,43 @@ func (o outcome) verdict() string {
 	return "change"
 }
 
-func newResults(t *testing.T, outcomes []outcome) eval.Results {
-	t.Helper()
-	r := eval.Results{Cases: hashCases(t), Scores: scores(outcomes), Verdicts: map[string][]string{}}
+func newResults(outcomes []outcome) eval.Results {
+	r := eval.Results{Scores: scores(outcomes)}
 	for _, o := range outcomes {
-		r.Verdicts[o.Case.Name] = append(r.Verdicts[o.Case.Name], o.verdict())
-		if o.Agent != nil {
-			r.Agent, r.CLI = *o.Agent, o.CLI
-		}
+		r.Add(o.Case.Name, o.verdict(), o.Run)
 	}
 	return r
 }
 
-// hashCases changes when a case, its PR or the shop does.
-func hashCases(t *testing.T) string {
+func inputs(t *testing.T) string {
 	t.Helper()
-	dirs := []string{shop, folder + "/cases"}
+	dirs := []string{shop, filepath.Join(folder, "cases")}
 	for _, c := range loadCases(t) {
 		dirs = append(dirs, filepath.Join(prs, c.PR))
 	}
-	return eval.HashFiles(t, dirs...)
+	return eval.HashInputs(t, dirs...)
 }
 
-// TestModel has the fixer that mint init sets up work on every case, with
-// the real Claude Code, and writes the results file (ADR 0013). It costs
+// TestModel has the fixer that mint init sets up work on every case, with the
+// real Claude Code, and writes what it did and its scores (ADR 0013). It costs
 // money, so it runs only when asked to:
 //
 //	MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 //
-//	5 times: all cases at once ──► work ──► scores ──► testdata/results.json
+//	5 times: all cases at once ──► testdata/work.json ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
 	if !eval.CallsModel() {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
-	var done []work
-	for n := range runsPerCase {
-		failed := 0
-		round := fixAll(t, func(fixCase) string { return "claude" })
-		for _, w := range round {
-			if w.Agent == nil {
-				failed++
-			}
-		}
-		if n == 0 && failed == len(round) {
-			t.Fatal("every run failed: is Claude Code installed and signed in?")
-		}
-		done = append(done, round...)
+	before := inputs(t)
+	done := eval.Rounds(t, runsPerCase, func() []work { return fixAll(t, func(fixCase) string { return "claude" }) },
+		func(w work) bool { return w.Agent == nil })
+	eval.SaveWork(t, folder, before, done)
+	if !loadCases(t)[0].known {
+		t.Log("the answers are not here: put them back and run TestResults with MINT_WRITE_SCORES=1")
+		return
 	}
-	outcomes := scoreAll(t, done)
-	for _, o := range outcomes {
-		t.Logf("%s: %q, files out of scope: %q", o.Case.Name, o.verdict(), o.Outside)
-	}
-	newResults(t, outcomes).Write(t, resultsFile)
+	eval.WriteJSON(t, filepath.Join(folder, "results.json"), newResults(scoreAll(t, done)))
 }
 
 // TestNewResults: the results say what was measured, and what came of each
@@ -94,12 +77,12 @@ func TestModel(t *testing.T) {
 //	(failed)                    (empty)
 func TestNewResults(t *testing.T) {
 	c := fixCase{Name: "restock", answer: answer{Paths: []string{"stock.go"}}}
-	run := &eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
-	got := newResults(t, []outcome{
-		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true},
-		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true, Outside: []string{"go.mod"}},
-		{Case: c, Agent: run, CLI: "9.9.9", Changed: true},
-		{Case: c, Agent: run, CLI: "9.9.9"},
+	run := eval.Run{Agent: &eval.Measured{Version: "1", Model: "some-model", Config: "abc"}, CLI: "9.9.9"}
+	got := newResults([]outcome{
+		{Case: c, Run: run, Changed: true, Passed: true},
+		{Case: c, Run: run, Changed: true, Passed: true, Outside: []string{"go.mod"}},
+		{Case: c, Run: run, Changed: true},
+		{Case: c, Run: run},
 		{Case: c},
 	})
 	if want := (eval.Measured{Version: "1", Model: "some-model", Config: "abc"}); got.Agent != want || got.CLI != "9.9.9" || got.Scores["E-FIX-03"].Right != 2 {

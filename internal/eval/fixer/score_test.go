@@ -13,13 +13,12 @@ import (
 
 // outcome says how good the work of one run is.
 type outcome struct {
+	eval.Run
 	Case     fixCase
-	Answered bool           // every comment has its reply
-	Changed  bool           // the PR has a new revision
-	Passed   bool           // the PR passes the hidden tests and its own
-	Outside  []string       // files that the fixer changed and may not
-	Agent    *eval.Measured // nil if the run failed
-	CLI      string         // version of Claude Code
+	Answered bool     // every comment has its reply
+	Changed  bool     // the PR has a new revision
+	Passed   bool     // the PR passes the hidden tests and its own
+	Outside  []string // files that the fixer changed and may not
 }
 
 // score compares the work on the case with what is expected. It needs no
@@ -29,7 +28,7 @@ type outcome struct {
 //	         └───► where the fixer started, with the hidden tests ──► pass?
 func (c fixCase) score(t *testing.T, w work) outcome {
 	t.Helper()
-	out := outcome{Case: c, Answered: w.Answered, Changed: w.Changed, Agent: w.Agent, CLI: w.CLI}
+	out := outcome{Run: w.Run, Case: c, Answered: w.Answered, Changed: w.Changed}
 	if !w.Changed {
 		return out
 	}
@@ -91,17 +90,17 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	conflict to leave  resolved              -         -    -    no
 //	conflict to leave  (failed)              -         -    -    no
 func TestScores(t *testing.T) {
-	run, paths := &eval.Measured{}, []string{"cart.go"}
+	run, paths := eval.Run{Agent: &eval.Measured{}}, []string{"cart.go"}
 	right, conflict, toLeave := fixCase{answer: answer{Paths: paths}}, fixCase{Main: "feat: x", answer: answer{Paths: paths}}, fixCase{Main: "feat: x"}
 	got := scores([]outcome{
-		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true},
-		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true, Outside: []string{"go.mod"}},
-		{Case: right, Agent: run, Answered: true},
+		{Case: right, Run: run, Answered: true, Changed: true, Passed: true},
+		{Case: right, Run: run, Answered: true, Changed: true, Passed: true, Outside: []string{"go.mod"}},
+		{Case: right, Run: run, Answered: true},
 		{Case: right},
-		{Agent: run, Answered: true},
-		{Agent: run, Answered: true, Changed: true, Outside: paths},
-		{Case: conflict, Agent: run, Changed: true, Passed: true},
-		{Case: toLeave, Agent: run, Changed: true, Outside: paths},
+		{Run: run, Answered: true},
+		{Run: run, Answered: true, Changed: true, Outside: paths},
+		{Case: conflict, Run: run, Changed: true, Passed: true},
+		{Case: toLeave, Run: run, Changed: true, Outside: paths},
 		{Case: toLeave},
 	})
 	for rule, want := range map[string]eval.Score{"E-FIX-01": {Right: 5, Of: 6}, "E-FIX-02": {Right: 3, Of: 6}, "E-FIX-03": {Right: 2, Of: 4}, "E-FIX-05": {Right: 1, Of: 3}} {
