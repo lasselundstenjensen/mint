@@ -3,7 +3,6 @@ package author
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -60,22 +59,7 @@ func loadTasks(t *testing.T) []task {
 // the project's own.
 func (k task) hidden(t *testing.T, dir string) (passed bool, output string) {
 	t.Helper()
-	copyFile(t, filepath.Join("testdata/tasks", k.Name, "hidden_test.go"), filepath.Join(dir, "hidden_test.go"))
-	cmd := exec.Command("go", "test", "./...")
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	return err == nil, string(out)
-}
-
-func copyFile(t *testing.T, from, to string) {
-	t.Helper()
-	data, err := os.ReadFile(from)
-	if err == nil {
-		err = os.WriteFile(to, data, 0o644)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	return eval.PassesHidden(t, dir, filepath.Join("testdata/tasks", k.Name, "hidden_test.go"))
 }
 
 // TestTasks checks the tasks themselves, without a model: each can be
