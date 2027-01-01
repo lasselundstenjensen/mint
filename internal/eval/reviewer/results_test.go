@@ -1,12 +1,7 @@
 package reviewer
 
 import (
-	"crypto/sha256"
-	"encoding/json"
-	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
@@ -18,53 +13,23 @@ const (
 	runsPerCase = 5 // the reviewer does not say the same each time (R-EVAL-05)
 )
 
-// results is what a run of the evals leaves behind, to be committed with
-// the agent it measured (ADR 0013).
-type results struct {
-	Agent    measured            `json:"agent"`
-	Cases    string              `json:"cases"` // hash of testdata/shop and testdata/cases
-	CLI      string              `json:"cli"`   // version of Claude Code
-	Scores   map[string]*score   `json:"scores"`
-	Verdicts map[string][]string `json:"verdicts"` // of each run, by case; empty if it gave no review
-}
-
-type measured struct {
-	Version string `json:"version"`
-	Model   string `json:"model"`
-	Config  string `json:"config"` // hash of its config and prompt
-}
-
-func newResults(t *testing.T, outcomes []outcome) results {
+func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	t.Helper()
-	r := results{Cases: hashCases(t), Scores: scores(outcomes), Verdicts: map[string][]string{}}
+	r := eval.Results{Cases: hashCases(t), Scores: scores(outcomes), Verdicts: map[string][]string{}}
 	for _, o := range outcomes {
 		r.Verdicts[o.Case.Name] = append(r.Verdicts[o.Case.Name], o.Verdict)
 		if o.Agent != nil {
-			r.Agent = measured{o.Agent.Version, o.Agent.Model, o.Agent.Config}
+			r.Agent = measured(o.Agent)
 			r.CLI = o.CLI
 		}
 	}
 	return r
 }
 
-// hashCases changes when any file of the cases or their project does.
-func hashCases(t *testing.T) string {
-	t.Helper()
-	sum := sha256.New()
-	for _, dir := range []string{"testdata/shop", "testdata/cases"} {
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			data, err := os.ReadFile(path)
-			fmt.Fprintf(sum, "%s %d\n%s", filepath.ToSlash(path), len(data), data)
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	return fmt.Sprintf("%x", sum.Sum(nil))
+func hashCases(t *testing.T) string { return eval.HashFiles(t, "testdata/shop", "testdata/cases") }
+
+func measured(run *api.AgentRun) eval.Measured {
+	return eval.Measured{Version: run.Version, Model: run.Model, Config: run.Config}
 }
 
 // TestModel runs the reviewer that mint init sets up, with the real Claude
@@ -92,14 +57,7 @@ func TestModel(t *testing.T) {
 			outcomes = append(outcomes, o)
 		}
 	}
-	data, err := json.MarshalIndent(newResults(t, outcomes), "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(resultsFile, append(data, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("wrote %s", filepath.Join(eval.Root(t), "internal/eval/reviewer", resultsFile))
+	newResults(t, outcomes).Write(t, resultsFile)
 }
 
 // TestNewResults: the results say what was measured, and a run without a
@@ -108,10 +66,10 @@ func TestNewResults(t *testing.T) {
 	c := evalCase{Name: "clean", Verdict: "approve"}
 	run := api.AgentRun{Version: "1", Model: "some-model", Config: "abc"}
 	got := newResults(t, []outcome{{Case: c, Verdict: "approve", Agent: &run, CLI: "9.9.9"}, {Case: c}})
-	if got.Agent != (measured{"1", "some-model", "abc"}) || got.CLI != "9.9.9" || len(got.Cases) != 64 {
+	if got.Agent != measured(&run) || got.CLI != "9.9.9" || len(got.Cases) != 64 {
 		t.Errorf("measured %+v with %s on cases %s", got.Agent, got.CLI, got.Cases)
 	}
-	if v := got.Verdicts["clean"]; len(v) != 2 || v[0] != "approve" || v[1] != "" || *got.Scores["E-REVA-03"] != (score{1, 2}) {
+	if v := got.Verdicts["clean"]; len(v) != 2 || v[0] != "approve" || v[1] != "" || *got.Scores["E-REVA-03"] != (eval.Score{Right: 1, Of: 2}) {
 		t.Errorf("verdicts %q, scores %+v", v, got.Scores)
 	}
 }

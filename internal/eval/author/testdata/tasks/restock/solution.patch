@@ -1,0 +1,17 @@
+diff --git a/stock.go b/stock.go
+--- a/stock.go
++++ b/stock.go
+@@ -30,3 +30,13 @@ func (s *Stock) Take(name string, n int) bool {
+ 	s.left[name] -= n
+ 	return true
+ }
++
++// Restock adds n pieces of an item.
++func (s *Stock) Restock(name string, n int) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	if s.left == nil {
++		s.left = map[string]int{}
++	}
++	s.left[name] += n
++}

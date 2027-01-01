@@ -1,0 +1,11 @@
+issue:
+  title: Add new pieces to the stock
+  body: |
+    When a delivery arrives, the web server must be able to add its pieces to
+    the stock while customers go on buying. Add this method:
+
+        func (s *Stock) Restock(name string, n int)
+
+    It also has to work for items we never had before, and for a shop that
+    opened with nothing at all, NewStock(nil).
+paths: [stock.go, stock_test.go]

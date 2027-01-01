@@ -102,6 +102,10 @@ func (c claudeCode) Fix(ctx context.Context, task AgentTask) ([]ThreadInput, err
 	if err != nil {
 		return nil, err
 	}
+	if task.Conflict != "" {
+		_, err := c.run(ctx, task, conflictInput(task.Issue, task.PR, task.Conflict, diff), "fixer", writing...)
+		return nil, err
+	}
 	open := openComments(task.PR)
 	answer, err := c.run(ctx, task, fixerInput(task.Issue, task.PR, open, diff), "fixer", writing...)
 	if err != nil {
