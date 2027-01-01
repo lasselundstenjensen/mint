@@ -40,7 +40,7 @@ func inputs(t *testing.T) string {
 	for _, c := range loadCases(t) {
 		dirs = append(dirs, filepath.Join(prs, c.PR))
 	}
-	return eval.HashInputs(t, dirs...)
+	return eval.HashInputs(t, "fixer", []string{"internal/api/fixer.go", "internal/api/reviewerinput.go"}, dirs...)
 }
 
 // TestModel has the fixer that mint init sets up work on every case, with the

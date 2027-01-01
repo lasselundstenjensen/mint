@@ -19,7 +19,7 @@ func newResults(outcomes []outcome) eval.Results {
 
 func inputs(t *testing.T) string {
 	t.Helper()
-	return eval.HashInputs(t, shop, cases)
+	return eval.HashInputs(t, "reviewer", []string{"internal/api/reviewerinput.go"}, shop, cases)
 }
 
 // TestModel has the reviewer that mint init sets up look at every PR, with the

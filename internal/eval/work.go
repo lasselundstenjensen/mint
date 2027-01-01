@@ -1,10 +1,14 @@
 package eval
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -82,11 +86,26 @@ func SaveWork[W any](t testing.TB, folder, inputs string, runs []W) {
 }
 
 // HashInputs changes when something does that decides what an agent is given
-// in its evals: a file about the cases or their project. It leaves out the
-// expected results.
-func HashInputs(t testing.TB, dirs ...string) string {
+// in its evals: a file about the cases or their project, the form of its
+// answer, or mint's code that starts it and writes its input. It leaves out
+// the expected results, and comments in the code.
+func HashInputs(t testing.TB, agent string, code []string, dirs ...string) string {
 	t.Helper()
+	mod, err := exec.Command("go", "env", "GOMOD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Dir(string(mod))
 	sum := sha256.New()
+	add := func(name string, data []byte) { fmt.Fprintf(sum, "%s %d\n%s", filepath.ToSlash(name), len(data), data) }
+	for _, name := range append([]string{"internal/runner/claude.go"}, code...) {
+		add(name, withoutComments(t, filepath.Join(root, name)))
+	}
+	form, err := os.ReadFile(filepath.Join(root, "schema", agent+".schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	add("schema", form)
 	for _, dir := range dirs {
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -100,7 +119,7 @@ func HashInputs(t testing.TB, dirs ...string) string {
 				return err
 			}
 			data, err := os.ReadFile(path)
-			fmt.Fprintf(sum, "%s %d\n%s", filepath.ToSlash(name), len(data), data)
+			add(name, data)
 			return err
 		})
 		if err != nil {
@@ -108,6 +127,28 @@ func HashInputs(t testing.TB, dirs ...string) string {
 		}
 	}
 	return fmt.Sprintf("%x", sum.Sum(nil))
+}
+
+func withoutComments(t testing.TB, file string) []byte {
+	t.Helper()
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scan scanner.Scanner
+	fset := token.NewFileSet()
+	scan.Init(fset.AddFile(file, -1, len(src)), src, nil, 0) // 0: skip comments
+	var code bytes.Buffer
+	for {
+		_, tok, text := scan.Scan()
+		if tok == token.EOF {
+			return code.Bytes()
+		}
+		if text == "\n" {
+			text = ";" // the end of a line, or its last semicolon
+		}
+		fmt.Fprintln(&code, tok, text)
+	}
 }
 
 // Rounds has an agent work on all cases again and again, and returns the

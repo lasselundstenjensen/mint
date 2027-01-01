@@ -359,7 +359,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-EVAL-08 | Eval suites MUST NOT call live GitHub; the GitHub backend is evaluated against recorded or faked `gh` responses. | yes |
 | R-EVAL-09 | Evals prove that mint itself works. They live in and run only in mint's own repository: as part of its GitHub CI, or on the maintainer's machine when they call a real model, with the results committed (ADR 0013). They are never installed in or run against a managed project's repository, and are not a `mint` CLI command. | yes |
 | R-EVAL-10 | An agent in an eval MUST NOT be able to read the expected results: not in this checkout of mint, and not in the maintainer's other folders. | yes |
-| R-EVAL-11 | What agents did in their evals MUST be committed, and its scores MUST be computed again from it in CI. A change to what an agent is given needs a new run. | yes |
+| R-EVAL-11 | What agents did in their evals MUST be committed, and its scores MUST be computed again from it in CI. A change to what an agent is given, or to mint's code that starts it, needs a new run. | yes |
 
 ## 17. Interface (CLI)
 

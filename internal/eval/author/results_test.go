@@ -34,7 +34,7 @@ func newResults(outcomes []outcome) eval.Results {
 
 func inputs(t *testing.T) string {
 	t.Helper()
-	return eval.HashInputs(t, shop, tasks)
+	return eval.HashInputs(t, "author", []string{"internal/api/author.go"}, shop, tasks)
 }
 
 // TestModel has the author that mint init sets up solve every task, with the
