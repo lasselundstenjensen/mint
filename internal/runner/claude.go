@@ -109,6 +109,10 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 		"--permission-mode", "dontAsk", "--permission-prompts", "none",
 		// The repository's settings, hooks and MCP servers are not loaded.
 		"--setting-sources", "user", "--strict-mcp-config",
+		// Nor are the user's own instructions, plugins, hooks and tools: an
+		// agent works the same for everyone. Sign-in, endpoint and model names
+		// still come from the user's settings.
+		"--safe-mode", "--disallowedTools", "mcp__*",
 		"--settings", settings,
 		"--no-session-persistence",
 	)

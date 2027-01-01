@@ -110,6 +110,10 @@ them in `~/.claude/settings.json`, so that the file works for everyone:
 { "modelOverrides": { "claude-opus-5-6": "anthropic/claude-opus-5.6" } }
 ```
 
+Agents don't get your personal Claude Code setup: your `CLAUDE.md`, rules,
+plugins, hooks and MCP servers are left out, so that they work the same for
+everyone.
+
 mint itself never reads, stores or logs a key (ADR 0012), and the commands
 that an agent runs cannot see it.
 
