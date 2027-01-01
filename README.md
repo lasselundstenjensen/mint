@@ -59,6 +59,9 @@ MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 ```
 
+The agents in these evals cannot read your home folder or this checkout,
+which holds the expected results.
+
 ## Commands
 
 ```sh

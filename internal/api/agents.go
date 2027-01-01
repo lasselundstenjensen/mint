@@ -74,6 +74,11 @@ func (s *Service) ClaudeCode(command string) Agents {
 	return claudeCode{s, runner.ClaudeCode{Command: command}}
 }
 
+// ClaudeCodeReading are the same agents, kept from reading the user's files.
+func (s *Service) ClaudeCodeReading(command string, reads runner.Reads) Agents {
+	return claudeCode{s, runner.ClaudeCode{Command: command, Reads: &reads}}
+}
+
 // The tools of agents that only read the code, and of those that change it.
 var (
 	reading = []string{"Read", "Glob", "Grep"}
