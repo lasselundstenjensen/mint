@@ -16,7 +16,10 @@ Answer every open comment, in one of two ways:
 
 The change:
 
-- Do what the comments ask for and nothing else.
+- Do what the comments ask for and nothing else, with the simplest change
+  that settles it. Keep to what the issue wants to achieve.
+- Read the earlier reviews. If an earlier fix was not enough, find out why
+  and fix the cause. Do not undo what an earlier review asked for.
 - When a comment points to a bug, write a test that fails without the fix.
   Never delete, skip or weaken a test or a check.
 - Leave the files in .mint/ alone, and put no passwords or keys in the code.

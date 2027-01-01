@@ -62,11 +62,11 @@ func (a *scripted) Review(_ context.Context, task api.AgentTask) (api.ReviewInpu
 	return api.ReviewInput{Verdict: "approve"}, nil
 }
 
-func (a *scripted) Fix(_ context.Context, task api.AgentTask) error {
+func (a *scripted) Fix(_ context.Context, task api.AgentTask) ([]api.ThreadInput, error) {
 	if title := a.called("fixer", task); !strings.Contains(title, "stubborn") {
 		a.commit(task, fmt.Sprintf("%s-fix%d.txt", task.Issue.ID, task.PR.Revision))
 	}
-	return nil
+	return nil, nil
 }
 
 // runFixture sets mint up with one issue per title, all labelled factory.
@@ -113,7 +113,7 @@ func TestRun(t *testing.T) {
 				{"feat: hard", "author reviewer", "waiting", "human"},
 				{"feat: rough", "author reviewer fixer reviewer", "done", ""},
 				{"feat: stubborn", "author reviewer fixer", "waiting", "no commits"},
-				{"feat: endless", "author reviewer fixer reviewer fixer reviewer fixer reviewer", "waiting", "after 3 fixes"},
+				{"feat: endless", "author reviewer" + strings.Repeat(" fixer reviewer", 10), "waiting", "after 10 fixes"},
 				{"feat: last", "author reviewer", "done", ""},
 			}
 			var titles []string
