@@ -38,7 +38,7 @@ func TestResults(t *testing.T) {
 	eval.ReadJSON(t, baselineFile, &baseline)
 	// A run with a stand-in tells which agent mint would start.
 	run := loadCases(t)[0].review(t, standIn(t)).Agent
-	for _, p := range r.Problems(measured(run), hashCases(t), baseline) {
+	for _, p := range r.Problems(*run, hashCases(t), baseline) {
 		t.Error(p)
 	}
 }
