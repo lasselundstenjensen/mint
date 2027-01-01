@@ -54,6 +54,7 @@ func TestModel(t *testing.T) {
 	if !eval.CallsModel() {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
+	eval.CheckBlind(t, "claude", "claude-opus-5-6")
 	before := inputs(t)
 	done := eval.Rounds(t, runsPerCase, func() []work { return fixAll(t, func(fixCase) string { return "claude" }) },
 		func(w work) bool { return w.Agent == nil })
