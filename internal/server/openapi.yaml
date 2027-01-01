@@ -831,6 +831,7 @@ components:
         links: {$ref: "#/components/schemas/Strings", description: IDs of linked PRs.}
         created: {$ref: "#/components/schemas/Time"}
         updated: {$ref: "#/components/schemas/Time"}
+        question: {$ref: "#/components/schemas/Reply", description: What an agent asked and no human has answered yet.}
     Issue:
       type: object
       required: [id, title, state, author, labels, assignees, links, created, updated, body, comments, timeline]
@@ -845,6 +846,7 @@ components:
         links: {$ref: "#/components/schemas/Strings", description: IDs of linked PRs.}
         created: {$ref: "#/components/schemas/Time"}
         updated: {$ref: "#/components/schemas/Time"}
+        question: {$ref: "#/components/schemas/Reply", description: What an agent asked and no human has answered yet.}
         body: {type: string}
         comments: {type: array, items: {$ref: "#/components/schemas/Reply"}}
         timeline: {type: array, items: {$ref: "#/components/schemas/TimelineEvent"}}

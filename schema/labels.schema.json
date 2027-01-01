@@ -125,6 +125,34 @@
         "updated": {
           "type": "string",
           "format": "date-time"
+        },
+        "question": {
+          "$ref": "#/$defs/comment"
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "required": [
+        "id",
+        "author",
+        "at",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ulid"
+        },
+        "author": {
+          "$ref": "#/$defs/actor"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "body": {
+          "type": "string"
         }
       }
     }
