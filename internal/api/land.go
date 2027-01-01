@@ -216,25 +216,35 @@ func (s *Service) reviseRebased(ctx context.Context, p *core.PR, tip string, who
 	if err != nil {
 		return err
 	}
-	head := commits[len(commits)-1]
-	ref, err := s.repo.KeepRebased(ctx, p.ID, cur.Number+1, head)
+	ref, err := s.keepRebased(ctx, p, tip, commits[len(commits)-1], who)
 	if err != nil {
 		return err
+	}
+	return fmt.Errorf("%w: rebasing PR %s onto %s changed its patch, so the rebased result is now revision %d (%s); review it again, then land",
+		core.ErrRule, p.ID, p.TargetBranch, cur.Number+1, ref)
+}
+
+// keepRebased records the PR's commits, rebased onto tip and ending at head,
+// as its next revision, and returns the mint ref that keeps them.
+func (s *Service) keepRebased(ctx context.Context, p *core.PR, tip, head string, who core.Actor) (string, error) {
+	next := p.Current().Number + 1
+	ref, err := s.repo.KeepRebased(ctx, p.ID, next, head)
+	if err != nil {
+		return "", err
 	}
 	id, err := core.NewID(s.now())
 	if err != nil {
-		return err
+		return "", err
 	}
 	rec, err := p.ReviseRebased(id, s.now(), who, tip, head, ref)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := s.append(ctx, core.KindPR, p.ID, rec); err != nil {
-		return err
+		return "", err
 	}
-	zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("ref", ref).Int("revision", cur.Number+1).Msg("rebase changed the patch; new revision")
-	return fmt.Errorf("%w: rebasing PR %s onto %s changed its patch, so the rebased result is now revision %d (%s); review it again, then land",
-		core.ErrRule, p.ID, p.TargetBranch, cur.Number+1, ref)
+	zerolog.Ctx(ctx).Info().Str("pr", p.ID).Str("ref", ref).Int("revision", next).Msg("rebase changed the patch; new revision")
+	return ref, nil
 }
 
 // closeIssues closes the open issues the PR's description closes

@@ -67,7 +67,7 @@ func (s *Store) mergeTree(ctx context.Context, parent, tip, commit string) (stri
 	var ge *git.GitError
 	if errors.As(err, &ge) && len(lines) > 1 { // exit 1: tree, then conflicted files
 		return "", fmt.Errorf("%w: commit %s does not apply to %s; resolve it on the source branch: %s",
-			core.ErrConflict, commit, tip, strings.Join(lines[1:], ", "))
+			core.ErrNotApplicable, commit, tip, strings.Join(lines[1:], ", "))
 	}
 	if err != nil {
 		return "", err
