@@ -108,6 +108,33 @@ func TestTranscript(t *testing.T) {
 	}
 }
 
+// TestClaudeCodeReads: with Reads, an agent cannot read the user's files. It
+// was tried on Linux with the real Claude Code that the sandbox then blocks
+// a command that opens a hidden file, but not if hideKeys is on.
+//
+//	home folders, other disks, Hide   no
+//	Task.Dir, system, Open            yes
+func TestClaudeCodeReads(t *testing.T) {
+	claude, dir := fakeClaude(t, `env > "$(dirname "$0")/env.txt"; echo '{"type":"result","structured_output":{}}'`)
+	claude.Reads = &Reads{Hide: []string{"/src/mint"}, Open: []string{"/home/me/go"}}
+	if _, err := claude.Run(context.Background(), task(t)); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args.txt"))
+	for _, want := range []string{
+		`"blockReadsOutsideWorkingDirectories":true`, `"denyRead":["/src/mint"]`, `"allowRead":["/home/me/go"]`,
+		`{"mode":"deny","name":"ANTHROPIC_API_KEY"}`, `"failIfUnavailable":true`,
+	} {
+		if !strings.Contains(string(args), want) {
+			t.Errorf("claude was not called with %s: %s", want, args)
+		}
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, "env.txt"))
+	if !strings.Contains(string(env), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0\n") {
+		t.Error("hideKeys is on, which turns the limits on reading off")
+	}
+}
+
 // TestClaudeCodeFails: a run without an answer is an error that says why,
 // and what Claude Code wrote is kept for the log.
 func TestClaudeCodeFails(t *testing.T) {

@@ -42,7 +42,7 @@ func (c evalCase) review(t *testing.T, claude string) outcome {
 	dir, svc, pr := c.open(t)
 	// The run stops after the review: a human has to approve, or mint has
 	// no fixer yet.
-	results, err := svc.Run(ctx, []string{pr.Issues[0]}, svc.ClaudeCode(claude))
+	results, err := svc.Run(ctx, []string{pr.Issues[0]}, svc.ClaudeCodeReading(claude, eval.Reads(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +158,7 @@ func TestScores(t *testing.T) {
 // TestReview: a review by a stand-in for Claude Code is read back in full.
 // It points one line below the defect, and at another file.
 func TestReview(t *testing.T) {
+	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
 	t.Parallel()
 	for _, c := range loadCases(t) {
 		if c.Name != "receipt-reads-any-file" {
@@ -166,7 +167,7 @@ func TestReview(t *testing.T) {
 		claude := filepath.Join(t.TempDir(), "claude")
 		script := `#!/bin/sh
 if [ "$1" = --version ]; then echo 9.9.9; exit; fi
-cat > /dev/null
+` + eval.OnlyBlind + `cat > /dev/null
 echo '{"type":"result","structured_output":{"summary":"Bad.","confidence":0.9,"question":"","findings":[{"path":"download.go","start_line":13,"end_line":13,"severity":"critical","text":"Reads any file."}]}}'
 echo "a warning" >&2
 `

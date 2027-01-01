@@ -57,7 +57,7 @@ func (k task) solve(t *testing.T, claude string) outcome {
 	issue, err := svc.AddIssue(ctx, api.AddIssueInput{Title: k.Issue.Title, Body: k.Issue.Body})
 	check(err)
 
-	results, err := svc.Run(ctx, []string{issue.ID}, onlyAuthor{svc.ClaudeCode(claude)})
+	results, err := svc.Run(ctx, []string{issue.ID}, onlyAuthor{svc.ClaudeCodeReading(claude, eval.Reads(t))})
 	check(err)
 	out := outcome{Task: k}
 	issue, err = svc.GetIssue(ctx, issue.ID)
@@ -169,7 +169,7 @@ func (k task) goodAuthor(t *testing.T) string {
 		answer = strings.Replace(answer, `"`+k.Asks+`":""`, `"`+k.Asks+`":"Which one?"`, 1)
 	}
 	claude := filepath.Join(t.TempDir(), "claude")
-	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\ncat > /dev/null\n" +
+	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\n" + eval.OnlyBlind + "cat > /dev/null\n" +
 		work + "\necho '{\"type\":\"result\",\"structured_output\":{" + answer + "}}'\n"
 	if err := os.WriteFile(claude, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -195,6 +195,7 @@ func solveAll(t *testing.T, claude func(task) string) []outcome {
 
 // TestSolve: an author that does everything right gets every point.
 func TestSolve(t *testing.T) {
+	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
 	outcomes := solveAll(t, func(k task) string { return k.goodAuthor(t) })
 	for _, o := range outcomes {
 		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {

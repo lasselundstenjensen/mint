@@ -85,7 +85,7 @@ func (c fixCase) fix(t *testing.T, claude string) outcome {
 	if c.Main != "" {
 		from = "main"
 	}
-	results, err := svc.Run(ctx, []string{pr.Issues[0]}, onlyFixer{svc.ClaudeCode(claude)})
+	results, err := svc.Run(ctx, []string{pr.Issues[0]}, onlyFixer{svc.ClaudeCodeReading(claude, eval.Reads(t))})
 	check(t, err)
 	pr, err = svc.GetPR(ctx, pr.ID)
 	check(t, err)
@@ -217,7 +217,7 @@ func (c fixCase) goodFixer(t *testing.T) string {
 	answer, err := json.Marshal(map[string]any{"type": "result", "structured_output": map[string]any{"replies": replies}})
 	check(t, err)
 	claude := filepath.Join(t.TempDir(), "claude")
-	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 9.9.9; exit; fi\ncat > /dev/null\n%s\necho '%s'\n", work, answer)
+	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 9.9.9; exit; fi\n%scat > /dev/null\n%s\necho '%s'\n", eval.OnlyBlind, work, answer)
 	check(t, os.WriteFile(claude, []byte(script), 0o755))
 	return claude
 }
@@ -240,6 +240,7 @@ func fixAll(t *testing.T, claude func(fixCase) string) []outcome {
 
 // TestFix: a fixer that does everything right gets every point.
 func TestFix(t *testing.T) {
+	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
 	outcomes := fixAll(t, func(c fixCase) string { return c.goodFixer(t) })
 	for _, o := range outcomes {
 		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
