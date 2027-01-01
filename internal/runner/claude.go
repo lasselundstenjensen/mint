@@ -31,7 +31,7 @@ type Task struct {
 type Result struct {
 	Answer  json.RawMessage // follows Task.Schema
 	Version string          // of the CLI
-	Output  string          // everything the CLI wrote, for the run's log
+	Output  string          // all the agent said and did, for the run's log: see transcript
 }
 
 // ClaudeCode runs agents with Claude Code, which the user has installed and
@@ -71,7 +71,7 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	cmd := exec.CommandContext(limited, c.Command, "-p",
 		"--model", task.Model,
 		"--append-system-prompt", task.Role,
-		"--output-format", "json", "--json-schema", task.Schema,
+		"--output-format", "stream-json", "--verbose", "--json-schema", task.Schema,
 		"--tools", strings.Join(task.Tools, ","),
 		"--allowedTools", allowed,
 		// Nobody is there to ask: what is not allowed is denied.
@@ -92,14 +92,15 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	failed := cmd.Run()
 
-	res := Result{Version: strings.TrimSpace(string(version)), Output: stdout.String() + stderr.String()}
+	kept, last := transcript(stdout.Bytes())
+	res := Result{Version: strings.TrimSpace(string(version)), Output: kept + stderr.String()}
 	var out struct {
 		Subtype string          `json:"subtype"`
 		IsError bool            `json:"is_error"`
 		Result  string          `json:"result"`
 		Answer  json.RawMessage `json:"structured_output"`
 	}
-	readable := json.Unmarshal(stdout.Bytes(), &out) == nil
+	readable := json.Unmarshal(last, &out) == nil
 	switch {
 	case ctx.Err() != nil:
 		return res, ctx.Err()
@@ -114,4 +115,31 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	}
 	res.Answer = out.Answer
 	return res, nil
+}
+
+// transcript takes from what the CLI wrote, one JSON object per line, what
+// tells how the run went, and the result it ended with.
+//
+//	assistant   what the agent said and which tools it used
+//	user        what came back from the tools
+//	result      the answer, or why there is none
+//	(no JSON)   an error
+//
+// The other lines are progress, or repeat these piece by piece.
+func transcript(stdout []byte) (kept string, result []byte) {
+	var b strings.Builder
+	for line := range bytes.Lines(stdout) {
+		var event struct{ Type string }
+		if json.Unmarshal(line, &event) == nil {
+			switch event.Type {
+			case "assistant", "user", "":
+			case "result":
+				result = line
+			default:
+				continue
+			}
+		}
+		b.Write(line)
+	}
+	return b.String(), result
 }

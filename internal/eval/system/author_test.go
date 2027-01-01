@@ -16,7 +16,7 @@ import (
 func writerStandIn(t *testing.T, work, answer string) (command, bin string) {
 	t.Helper()
 	bin = t.TempDir()
-	write(t, bin, "answer.json", `{"is_error":false,"structured_output":`+answer+`}`)
+	write(t, bin, "answer.json", `{"type":"result","is_error":false,"structured_output":`+answer+`}`)
 	write(t, bin, "reviewer.json", answered(""))
 	write(t, bin, "claude", "#!/bin/sh\n"+
 		`if [ "$1" = --version ]; then echo 9.9.9; exit; fi`+"\n"+

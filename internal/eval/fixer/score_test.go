@@ -214,7 +214,7 @@ func (c fixCase) goodFixer(t *testing.T) string {
 	for i := range c.Comments {
 		replies = append(replies, reply{i + 1, "Done, or not."})
 	}
-	answer, err := json.Marshal(map[string]any{"structured_output": map[string]any{"replies": replies}})
+	answer, err := json.Marshal(map[string]any{"type": "result", "structured_output": map[string]any{"replies": replies}})
 	check(t, err)
 	claude := filepath.Join(t.TempDir(), "claude")
 	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 9.9.9; exit; fi\ncat > /dev/null\n%s\necho '%s'\n", work, answer)

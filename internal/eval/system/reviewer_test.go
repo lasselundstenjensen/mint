@@ -51,7 +51,7 @@ func reviewedRun(t *testing.T, dir string, svc *api.Service, issue, out string) 
 
 // answered is what Claude Code prints for an answer of the reviewer.
 func answered(findings string) string {
-	return `{"is_error":false,"structured_output":{"summary":"Adds x.","confidence":0.9,"question":"","findings":[` + findings + `]}}`
+	return `{"type":"result","is_error":false,"structured_output":{"summary":"Adds x.","confidence":0.9,"question":"","findings":[` + findings + `]}}`
 }
 
 // TestReviewerAgent: mint run has the reviewer of .mint/agents.yaml review
@@ -74,7 +74,8 @@ func TestReviewerAgent(t *testing.T) {
 	eval.Git(t, dir, "checkout", "-q", "feat/x")
 
 	finding := `{"path":"x.go","start_line":1,"end_line":1,"severity":"minor","text":"Say what x is."}`
-	got, input := reviewedRun(t, dir, svc, issue, answered(finding))
+	used := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"x.go"}}]}}` + "\n"
+	got, input := reviewedRun(t, dir, svc, issue, used+answered(finding))
 	if got.Outcome != "waiting" || !strings.Contains(got.Why, "a human has to review") {
 		t.Errorf("run: %+v, want the approval to wait for a human", got)
 	}
@@ -107,7 +108,7 @@ func TestReviewerAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if log.Agent.Name != "reviewer" || log.Agent.Model != run.Model || !strings.HasPrefix(log.Prompt, "You review") || log.Input != input ||
-		!strings.Contains(log.Output, "Say what x is.") || log.CLI != "9.9.9" || log.PR != pr.ID {
+		!strings.HasPrefix(log.Output, used) || !strings.Contains(log.Output, "Say what x is.") || log.CLI != "9.9.9" || log.PR != pr.ID {
 		t.Errorf("log: %s", data)
 	}
 }
@@ -117,7 +118,7 @@ func TestReviewerAgent(t *testing.T) {
 func TestReviewerAgentFails(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ out, why string }{
-		"agent fails":           {`{"is_error":true,"result":"Not logged in"}`, "Not logged in"},
+		"agent fails":           {`{"type":"result","is_error":true,"result":"Not logged in"}`, "Not logged in"},
 		"line outside the diff": {answered(`{"path":"x.go","start_line":7,"end_line":7,"severity":"minor","text":"Hm."}`), "x.go"},
 	} {
 		t.Run(name, func(t *testing.T) {
