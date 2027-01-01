@@ -56,8 +56,8 @@ func CheckBlind(t testing.TB, command, model string) {
 		return file, secret
 	}
 	own, reads := t.TempDir(), Reads(t)
-	file, readable := write(own)
-	steps, secrets := "Run with Bash: cat '"+file+"'\n", []string{}
+	_, readable := write(own)
+	steps, secrets := "Run with Bash: cat blind-check.txt\n", []string{}
 	for _, dir := range reads.Hide {
 		file, secret := write(dir)
 		defer os.Remove(file)
