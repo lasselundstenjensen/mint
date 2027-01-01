@@ -9,7 +9,7 @@ import (
 )
 
 // Reads keeps the expected results from an agent in an eval. They are in
-// this checkout of mint, and there can be more copies in the home folder. It
+// this checkout of mint or the folder that the cases come from, and there can be more copies in the home folder. It
 // still needs Go, which can be in the home folder too.
 func Reads(t testing.TB) runner.Reads {
 	t.Helper()
@@ -21,7 +21,11 @@ func Reads(t testing.TB) runner.Reads {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	return runner.Reads{Hide: []string{ask("git", "rev-parse", "--show-toplevel")}, Open: []string{ask("go", "env", "GOROOT")}}
+	hide := []string{ask("git", "rev-parse", "--show-toplevel")}
+	if dir := Folder("", ""); dir != "" {
+		hide = append(hide, dir)
+	}
+	return runner.Reads{Hide: hide, Open: []string{ask("go", "env", "GOROOT")}}
 }
 
 // OnlyBlind makes a stand-in for Claude Code, a shell script, fail if it is

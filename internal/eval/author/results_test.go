@@ -1,16 +1,16 @@
 package author
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-const (
-	resultsFile = "testdata/results.json"
-	runsPerTask = 5 // the author does not do the same each time (R-EVAL-05)
-)
+var resultsFile = filepath.Join(folder, "results.json")
+
+const runsPerTask = 5 // the author does not do the same each time (R-EVAL-05)
 
 // verdict sums an outcome up in a word for the results file, empty if the
 // run failed.
@@ -28,7 +28,7 @@ func (o outcome) verdict() string {
 
 func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	t.Helper()
-	r := eval.Results{Cases: eval.HashFiles(t, shop, "testdata/tasks"), Scores: scores(outcomes), Verdicts: map[string][]string{}}
+	r := eval.Results{Cases: eval.HashFiles(t, shop, tasks), Scores: scores(outcomes), Verdicts: map[string][]string{}}
 	for _, o := range outcomes {
 		r.Verdicts[o.Task.Name] = append(r.Verdicts[o.Task.Name], o.verdict())
 		if o.Agent != nil {

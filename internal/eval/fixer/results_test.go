@@ -8,10 +8,9 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-const (
-	resultsFile = "testdata/results.json"
-	runsPerCase = 5 // the fixer does not do the same each time (R-EVAL-05)
-)
+var resultsFile = filepath.Join(folder, "results.json")
+
+const runsPerCase = 5 // the fixer does not do the same each time (R-EVAL-05)
 
 // verdict sums an outcome up in a word for the results file, empty if the
 // run failed.
@@ -44,7 +43,7 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 // hashCases changes when a case, its PR or the shop does.
 func hashCases(t *testing.T) string {
 	t.Helper()
-	dirs := []string{shop, "testdata/cases"}
+	dirs := []string{shop, folder + "/cases"}
 	for _, c := range loadCases(t) {
 		dirs = append(dirs, filepath.Join(prs, c.PR))
 	}

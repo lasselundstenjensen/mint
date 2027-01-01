@@ -1,6 +1,7 @@
 package fixer
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -8,7 +9,7 @@ import (
 
 // baselineFile holds the share that must go right, by rule ID. It changes
 // only through a PR (R-EVAL-04).
-const baselineFile = "testdata/baseline.json"
+var baselineFile = filepath.Join(folder, "baseline.json")
 
 // TestResults is the gate for changes to the fixer agent (ADR 0013). It
 // calls no model: it compares the committed results with the repository.

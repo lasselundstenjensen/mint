@@ -20,8 +20,12 @@ func TestMain(m *testing.M) {
 }
 
 // shop is the project that all tasks are about, the one of the reviewer's
-// evals too.
-const shop = "../reviewer/testdata/shop"
+// evals too, unless the cases are from elsewhere.
+var (
+	shop   = eval.Folder("project", "../reviewer/testdata/shop")
+	folder = eval.Folder("author", "testdata")
+	tasks  = filepath.Join(folder, "tasks")
+)
 
 // task is an issue and what a good author does with it: open a PR that
 // changes only some files, or ask.
@@ -34,11 +38,11 @@ type task struct {
 
 func loadTasks(t *testing.T) []task {
 	t.Helper()
-	files, err := filepath.Glob("testdata/tasks/*/task.yaml")
+	files, err := filepath.Glob(filepath.Join(tasks, "*/task.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no tasks: %v", err)
 	}
-	var tasks []task
+	var all []task
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
@@ -50,16 +54,16 @@ func loadTasks(t *testing.T) []task {
 		if err := dec.Decode(&k); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		tasks = append(tasks, k)
+		all = append(all, k)
 	}
-	return tasks
+	return all
 }
 
 // hidden runs the task's hidden tests on the project in dir, together with
 // the project's own.
 func (k task) hidden(t *testing.T, dir string) (passed bool, output string) {
 	t.Helper()
-	return eval.PassesHidden(t, dir, filepath.Join("testdata/tasks", k.Name, "hidden_test.go"))
+	return eval.PassesHidden(t, dir, filepath.Join(tasks, k.Name, "hidden_test.go"))
 }
 
 // TestTasks checks the tasks themselves, without a model: each can be
@@ -85,7 +89,7 @@ func TestTasks(t *testing.T) {
 			if passed, _ := k.hidden(t, dir); passed {
 				t.Error("the hidden tests pass before the issue is solved")
 			}
-			patch, err := filepath.Abs(filepath.Join("testdata/tasks", k.Name, "solution.patch"))
+			patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "solution.patch"))
 			if err != nil {
 				t.Fatal(err)
 			}

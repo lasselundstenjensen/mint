@@ -10,7 +10,7 @@ import (
 
 // baselineFile holds the share that must go right, by rule ID. It changes
 // only through a PR (R-EVAL-04).
-const baselineFile = "testdata/baseline.json"
+var baselineFile = filepath.Join(folder, "baseline.json")
 
 // standIn is a stand-in for Claude Code that finds nothing wrong.
 func standIn(t *testing.T) string {

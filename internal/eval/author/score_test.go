@@ -108,7 +108,7 @@ func TestScores(t *testing.T) {
 // or asks if a human must decide.
 func (k task) goodAuthor(t *testing.T) string {
 	t.Helper()
-	patch, err := filepath.Abs(filepath.Join("testdata/tasks", k.Name, "solution.patch"))
+	patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "solution.patch"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,10 +131,10 @@ func (k task) goodAuthor(t *testing.T) string {
 // solveAll has the author solve every task once, all at the same time.
 func solveAll(t *testing.T, claude func(task) string) []work {
 	t.Helper()
-	tasks := loadTasks(t)
-	done := make([]work, len(tasks))
+	all := loadTasks(t)
+	done := make([]work, len(all))
 	t.Run("tasks", func(t *testing.T) { // ends when all its parallel tests have
-		for i, k := range tasks {
+		for i, k := range all {
 			t.Run(k.Name, func(t *testing.T) {
 				t.Parallel()
 				done[i] = k.solve(t, claude(k))
@@ -147,16 +147,16 @@ func solveAll(t *testing.T, claude func(task) string) []work {
 // scoreAll scores the work on every task, which can be that of many rounds.
 func scoreAll(t *testing.T, done []work) []outcome {
 	t.Helper()
-	tasks := map[string]task{}
+	byName := map[string]task{}
 	for _, k := range loadTasks(t) {
-		tasks[k.Name] = k
+		byName[k.Name] = k
 	}
 	outcomes := make([]outcome, len(done))
 	t.Run("scores", func(t *testing.T) {
 		for i, w := range done {
 			t.Run(w.Task, func(t *testing.T) {
 				t.Parallel()
-				k, ok := tasks[w.Task]
+				k, ok := byName[w.Task]
 				if !ok {
 					t.Fatalf("there is no task %s", w.Task)
 				}
