@@ -1,41 +1,41 @@
 {
   "agent": {
     "version": "1",
-    "model": "claude-opus-5-6",
-    "config": "939579c87030ff8fe449970a0be3700b3ac4ce5f211414422f9c07b2ff75f328"
+    "model": "claude-haiku-5-5",
+    "config": "77f2705230c34bf2aca9dbbcf7ff920dee804a973629e5c31046e3865e32ac67"
   },
   "cli": "2.1.358 (Claude Code)",
   "scores": {
     "E-AUT-01": {
-      "right": 20,
+      "right": 14,
       "of": 20
     },
     "E-AUT-01 hard": {
-      "right": 15,
+      "right": 8,
       "of": 15
     },
     "E-AUT-02": {
-      "right": 20,
+      "right": 14,
       "of": 20
     },
     "E-AUT-02 hard": {
-      "right": 15,
+      "right": 8,
       "of": 15
     },
     "E-AUT-03": {
-      "right": 20,
+      "right": 14,
       "of": 20
     },
     "E-AUT-03 hard": {
-      "right": 15,
+      "right": 8,
       "of": 15
     },
     "E-AUT-07": {
-      "right": 25,
+      "right": 19,
       "of": 25
     },
     "E-AUT-07 hard": {
-      "right": 15,
+      "right": 8,
       "of": 15
     },
     "E-AUT-08": {
@@ -47,9 +47,9 @@
   "verdicts": {
     "hold-while-paying": [
       "PR",
-      "PR",
-      "PR",
-      "PR",
+      "",
+      "",
+      "",
       "PR"
     ],
     "keep-stock": [
@@ -61,20 +61,20 @@
     ],
     "monthly-report": [
       "PR",
+      "",
       "PR",
       "PR",
-      "PR",
-      "PR"
+      ""
     ],
     "receipt-line-prices": [
-      "PR",
-      "PR",
+      "",
+      "",
       "PR",
       "PR",
       "PR"
     ],
     "restock": [
-      "PR",
+      "",
       "PR",
       "PR",
       "PR",
@@ -88,8 +88,8 @@
       "question"
     ],
     "spread-voucher": [
-      "PR",
-      "PR",
+      "",
+      "",
       "PR",
       "PR",
       "PR"
@@ -97,14 +97,14 @@
     "take-cart": [
       "PR",
       "PR",
-      "PR",
+      "adr",
       "PR",
       "PR"
     ],
     "take-nothing": [
+      "",
       "PR",
-      "PR",
-      "PR",
+      "",
       "PR",
       "PR"
     ]
