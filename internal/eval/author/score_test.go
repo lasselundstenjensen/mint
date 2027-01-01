@@ -111,7 +111,7 @@ func (k task) goodAuthor(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	work := "git apply '" + patch + "' && git commit -qam 'feat: solve it'"
+	work := "git apply '" + patch + "' && git add -A && git commit -qm 'feat: solve it'"
 	said := `"title":"feat: solve it","what":"All.","why":"Asked.","tested":"Yes.","question":"","adr":""`
 	if k.Asks != "" {
 		work = ":"

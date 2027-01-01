@@ -1,0 +1,2 @@
+hard: true
+paths: [holds.go, holds_test.go, stock.go, stock_test.go]

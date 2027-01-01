@@ -1,0 +1,122 @@
+diff --git a/report.go b/report.go
+new file mode 100644
+index 0000000..ee789c7
+--- /dev/null
++++ b/report.go
+@@ -0,0 +1,75 @@
++package shop
++
++import (
++	"cmp"
++	"maps"
++	"slices"
++	"time"
++	_ "time/tzdata" // the server has no time zones
++)
++
++// Order is a cart that a customer paid for.
++type Order struct {
++	Cart      Cart
++	PaidAt    time.Time // in UTC
++	Cancelled bool
++}
++
++// Line is what one item brought in.
++type Line struct {
++	Name    string
++	Pieces  int
++	Revenue int // in cents
++	Share   int // of all revenue, in percent
++}
++
++// Report lists what was sold in a month of the shop, by revenue.
++func Report(orders []Order, year int, month time.Month) ([]Line, error) {
++	shop, err := time.LoadLocation("Europe/Copenhagen")
++	if err != nil {
++		return nil, err
++	}
++	start := time.Date(year, month, 1, 0, 0, 0, 0, shop)
++	end := start.AddDate(0, 1, 0)
++
++	lines, total := map[string]Line{}, 0
++	for _, order := range orders {
++		if order.Cancelled || order.PaidAt.Before(start) || !order.PaidAt.Before(end) {
++			continue
++		}
++		for _, item := range order.Cart {
++			line := lines[item.Name]
++			line.Name = item.Name
++			line.Pieces += item.Count
++			line.Revenue += item.Price * item.Count
++			lines[item.Name] = line
++		}
++		total += order.Cart.Total()
++	}
++
++	report := slices.SortedFunc(maps.Values(lines), func(a, b Line) int {
++		return cmp.Or(cmp.Compare(b.Revenue, a.Revenue), cmp.Compare(a.Name, b.Name))
++	})
++	share(report, total)
++	return report, nil
++}
++
++// share sets the share of each line. What rounding down leaves of the 100
++// goes to the lines that lost most by it.
++func share(report []Line, total int) {
++	if total == 0 {
++		return
++	}
++	left, lost := 100, make([]int, len(report))
++	for i := range report {
++		report[i].Share = report[i].Revenue * 100 / total
++		left -= report[i].Share
++		lost[i] = i
++	}
++	slices.SortStableFunc(lost, func(a, b int) int {
++		return cmp.Compare(report[b].Revenue*100%total, report[a].Revenue*100%total)
++	})
++	for _, i := range lost[:left] {
++		report[i].Share++
++	}
++}
+diff --git a/report_test.go b/report_test.go
+new file mode 100644
+index 0000000..bc5c1eb
+--- /dev/null
++++ b/report_test.go
+@@ -0,0 +1,35 @@
++package shop
++
++import (
++	"slices"
++	"testing"
++	"time"
++)
++
++func TestReport(t *testing.T) {
++	at := func(text string) time.Time {
++		t.Helper()
++		got, err := time.Parse(time.RFC3339, text)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return got
++	}
++	orders := []Order{
++		{Cart{{"pen", 150, 2}, {"book", 1900, 1}}, at("2026-07-10T09:00:00Z"), false},
++		{Cart{{"ink", 300, 1}}, at("2026-06-30T22:30:00Z"), false},  // 00:30 on July 1
++		{Cart{{"pad", 500, 1}}, at("2026-07-31T22:30:00Z"), false},  // 00:30 on August 1
++		{Cart{{"book", 1900, 3}}, at("2026-07-12T09:00:00Z"), true}, // cancelled
++	}
++	got, err := Report(orders, 2026, time.July)
++	want := []Line{{"book", 1, 1900, 76}, {"ink", 1, 300, 12}, {"pen", 2, 300, 12}}
++	if err != nil || !slices.Equal(got, want) {
++		t.Errorf("report %v (%v), want %v", got, err, want)
++	}
++}
++
++func TestReportOfNothing(t *testing.T) {
++	if got, err := Report(nil, 2026, time.July); err != nil || len(got) != 0 {
++		t.Errorf("report %v (%v), want none", got, err)
++	}
++}

@@ -1,0 +1,160 @@
+diff --git a/holds.go b/holds.go
+new file mode 100644
+index 0000000..92391f6
+--- /dev/null
++++ b/holds.go
+@@ -0,0 +1,87 @@
++package shop
++
++import (
++	"sync"
++	"time"
++)
++
++// holdFor is how long a customer has to pay.
++const holdFor = 15 * time.Minute
++
++// hold is pieces that are taken from the stock but not sold yet.
++type hold struct {
++	name  string
++	count int
++	until time.Time
++}
++
++// Holds keeps pieces for customers who are paying.
++type Holds struct {
++	stock *Stock
++
++	mu   sync.Mutex
++	last int
++	open map[int]hold // by number
++}
++
++// NewHolds holds pieces of this stock.
++func NewHolds(stock *Stock) *Holds {
++	return &Holds{stock: stock, open: map[int]hold{}}
++}
++
++// Hold takes n pieces from the stock until they are paid, and returns the
++// number of the hold. It returns false if fewer are left.
++func (h *Holds) Hold(name string, n int, now time.Time) (number int, ok bool) {
++	h.sweep(now)
++	if !h.stock.Take(name, n) {
++		return 0, false
++	}
++	h.mu.Lock()
++	defer h.mu.Unlock()
++	h.last++
++	h.open[h.last] = hold{name, n, now.Add(holdFor)}
++	return h.last, true
++}
++
++// Available is how many pieces of an item a customer can hold.
++func (h *Holds) Available(name string, now time.Time) int {
++	h.sweep(now)
++	return h.stock.Left(name)
++}
++
++// Confirm turns a hold into a sale. It returns false if the hold is gone.
++func (h *Holds) Confirm(number int, now time.Time) bool {
++	h.sweep(now)
++	h.mu.Lock()
++	defer h.mu.Unlock()
++	if _, ok := h.open[number]; !ok {
++		return false
++	}
++	delete(h.open, number)
++	return true
++}
++
++// Cancel gives the pieces of a hold back. It does nothing if the hold is gone.
++func (h *Holds) Cancel(number int) {
++	h.mu.Lock()
++	defer h.mu.Unlock()
++	held, ok := h.open[number]
++	if !ok {
++		return
++	}
++	delete(h.open, number)
++	h.stock.PutBack(held.name, held.count)
++}
++
++// sweep gives the pieces of all holds that ran out back to the stock.
++func (h *Holds) sweep(now time.Time) {
++	h.mu.Lock()
++	defer h.mu.Unlock()
++	for number, held := range h.open {
++		if now.Before(held.until) {
++			continue
++		}
++		delete(h.open, number)
++		h.stock.PutBack(held.name, held.count)
++	}
++}
+diff --git a/holds_test.go b/holds_test.go
+new file mode 100644
+index 0000000..40dcdf8
+--- /dev/null
++++ b/holds_test.go
+@@ -0,0 +1,46 @@
++package shop
++
++import (
++	"testing"
++	"time"
++)
++
++var noon = time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
++
++func TestConfirm(t *testing.T) {
++	holds := NewHolds(NewStock(map[string]int{"pen": 3}))
++	number, ok := holds.Hold("pen", 2, noon)
++	if !ok || !holds.Confirm(number, noon.Add(time.Minute)) {
++		t.Fatal("the pens were not sold")
++	}
++	if holds.Confirm(number, noon.Add(time.Minute)) {
++		t.Error("the pens were sold twice")
++	}
++	if got := holds.Available("pen", noon.Add(time.Hour)); got != 1 {
++		t.Errorf("%d pens left, want 1", got)
++	}
++}
++
++func TestCancel(t *testing.T) {
++	holds := NewHolds(NewStock(map[string]int{"pen": 3}))
++	number, _ := holds.Hold("pen", 2, noon)
++	holds.Cancel(number)
++	holds.Cancel(number)
++	if got := holds.Available("pen", noon); got != 3 {
++		t.Errorf("%d pens left, want 3", got)
++	}
++}
++
++func TestHoldRunsOut(t *testing.T) {
++	holds := NewHolds(NewStock(map[string]int{"pen": 3}))
++	number, _ := holds.Hold("pen", 3, noon)
++	if _, ok := holds.Hold("pen", 1, noon.Add(14*time.Minute)); ok {
++		t.Error("held a pen that somebody else is paying for")
++	}
++	if got := holds.Available("pen", noon.Add(15*time.Minute)); got != 3 {
++		t.Errorf("%d pens left, want 3", got)
++	}
++	if holds.Confirm(number, noon.Add(16*time.Minute)) {
++		t.Error("sold pens of a hold that ran out")
++	}
++}
+diff --git a/stock.go b/stock.go
+index cf727fb..94935b9 100644
+--- a/stock.go
++++ b/stock.go
+@@ -30,3 +30,10 @@ func (s *Stock) Take(name string, n int) bool {
+ 	s.left[name] -= n
+ 	return true
+ }
++
++// PutBack puts n pieces of an item back.
++func (s *Stock) PutBack(name string, n int) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	s.left[name] += n
++}

@@ -1,0 +1,31 @@
+issue:
+  title: Report what we sold in a month
+  body: |
+    We want to see at the end of each month which items bring in the money.
+    Put this in report.go:
+
+        // Order is a cart that a customer paid for.
+        type Order struct {
+            Cart      Cart
+            PaidAt    time.Time // in UTC
+            Cancelled bool
+        }
+
+        // Line is what one item brought in.
+        type Line struct {
+            Name    string
+            Pieces  int
+            Revenue int // in cents
+            Share   int // of all revenue, in percent
+        }
+
+        func Report(orders []Order, year int, month time.Month) ([]Line, error)
+
+    - Count the orders paid in that month. Times are saved in UTC, but a month
+      begins and ends at midnight in Copenhagen, where the shop is. The server
+      has no time zones installed.
+    - One line per item: pieces, revenue, and its share of all revenue.
+    - The item with the most revenue comes first. Items with the same revenue
+      are in order of name, so that two reports can be compared.
+    - Shares are whole percents, and together they are always 100.
+    - Cancelled orders do not count.
