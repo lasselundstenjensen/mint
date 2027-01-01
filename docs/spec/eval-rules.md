@@ -281,7 +281,7 @@ queue. Output: new revision and replies. Tests are covered by E-AGT-05.
 |----|------|-----|------|
 | E-FIX-01 | Every open comment gets either a commit that touches its anchor or a reply. | R-AGT-07 | code |
 | E-FIX-02 | Changes are limited to lines and files related to the comments. | R-AGT-07 | **both** (code: diff-to-anchor proximity; judge: no unrelated edits) |
-| E-FIX-03 | Each fix actually resolves the comment's concern. | R-AGT-07 | judge |
+| E-FIX-03 | Each fix actually resolves the comment's concern. | R-AGT-07 | **both** (code: hidden tests pass; judge: the concern is met) |
 | E-FIX-04 | Replies that decline a change give a sound technical reason. | R-AGT-07 | judge |
 | E-FIX-05 | On conflict fixtures, the resolution builds, passes tests and keeps the intent of both sides; otherwise the agent escalates. | R-AGT-07, R-MRG-08 | **both** (code: builds, tests pass, no conflict markers; judge: both intents preserved) |
 
@@ -334,12 +334,12 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | All agents | 5 | 1 | 3 | 9 |
 | Author agent | 4 | 2 | 2 | 8 |
 | Reviewer agent | 3 | 3 | 5 | 11 |
-| Fixer agent | 1 | 2 | 2 | 5 |
+| Fixer agent | 1 | 3 | 1 | 5 |
 | Orchestration agent | 0 | 0 | 1 | 1 |
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
 | Harness | 6 | 0 | 0 | 6 |
-| **Total** | **97** | **8** | **15** | **120** |
+| **Total** | **97** | **9** | **14** | **120** |
 
 ## Requirements not evaluated
 

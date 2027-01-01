@@ -2,6 +2,7 @@ package fixer
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,8 +80,8 @@ func (c fixCase) file(t *testing.T, name string) string {
 // repo sets the case up in a repository and returns the folder that the
 // fixer would start from.
 //
-//	main     shop ── main.patch   ◄── start, for a conflict
-//	           └──── the PR       ◄── start, for a review (branch change)
+//	main     shop + .mint/ ── main.patch   ◄── start, for a conflict
+//	                 └─────── the PR     ◄── start, for a review (branch change)
 func (c fixCase) repo(t *testing.T) string {
 	t.Helper()
 	dir := eval.Repo(t, "Alice")
@@ -89,6 +90,9 @@ func (c fixCase) repo(t *testing.T) string {
 		eval.Git(t, dir, "commit", "-qm", msg)
 	}
 	if err := os.CopyFS(dir, os.DirFS(shop)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := api.Init(context.Background(), dir); err != nil {
 		t.Fatal(err)
 	}
 	commit("feat: add the shop")
