@@ -12,18 +12,17 @@ such as *land*, *revision* and *escalation*.
 
 ## Status
 
-Milestones M1 to M5 of [`docs/plan.md`](docs/plan.md), and part of M6. `mint init` sets up
+Milestones M1 to M5 of [`docs/plan.md`](docs/plan.md) are built, and most of M6 to M9. `mint init` sets up
 `.mint/` and the record refspecs. Issues work end to end (`mint add`,
 `mint label`, `mint status`, M2). The service API (local backend) opens,
 revises, reviews (with line comments), closes and reopens PRs, shows
 diffs and interdiffs, and syncs records between clones (M3). It applies
 the merge policy and escalations (M4), and lands approved PRs with
-pre-land checks (M5). `mint review` lists the PRs in the browser; reviewing
-there is being built (M6). `mint run` takes issues through author, review, fix
-and landing (M7). Its reviewer agent runs with Claude Code, which you install
-and sign in to yourself (M8); the agents that write code (M9) are not built
-yet, so for now it reviews and lands existing PRs. Neither is the GitHub
-backend.
+pre-land checks (M5). `mint review` lists the PRs in the browser and takes
+reviews (M6). `mint run` takes issues through author, review, fix and landing
+(M7). Its agents run with Claude Code, which you install and sign in to
+yourself: the reviewer (M8) and the author, which solves an issue and opens a
+PR (M9). The fixer agent and the GitHub backend are not built yet.
 
 ## Build and test
 

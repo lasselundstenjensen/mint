@@ -40,15 +40,15 @@ func (a *scripted) called(agent string, task api.AgentTask) string {
 	return task.Issue.Title
 }
 
-func (a *scripted) Author(_ context.Context, task api.AgentTask) (string, string, error) {
+func (a *scripted) Author(_ context.Context, task api.AgentTask) (api.Authored, error) {
 	switch title := a.called("author", task); {
 	case strings.Contains(title, "broken"):
-		return "", "", errors.New("the model is down")
+		return api.Authored{}, errors.New("the model is down")
 	case strings.Contains(title, "empty"):
-		return title, "", nil
+		return api.Authored{Title: title}, nil
 	}
 	a.commit(task, task.Issue.ID+".txt")
-	return task.Issue.Title, "Does it.", nil
+	return api.Authored{Title: task.Issue.Title, Description: "Does it."}, nil
 }
 
 func (a *scripted) Review(_ context.Context, task api.AgentTask) (api.ReviewInput, error) {
