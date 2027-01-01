@@ -122,7 +122,7 @@ func (k task) goodAuthor(t *testing.T) string {
 	}
 	claude := filepath.Join(t.TempDir(), "claude")
 	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\n" + eval.OnlyBlind + "cat > /dev/null\n" +
-		work + "\necho '{\"structured_output\":{" + answer + "}}'\n"
+		work + "\necho '{\"type\":\"result\",\"structured_output\":{" + answer + "}}'\n"
 	if err := os.WriteFile(claude, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
