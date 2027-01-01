@@ -1,0 +1,39 @@
+diff --git a/cart.go b/cart.go
+index bab68d1..02c03a3 100644
+--- a/cart.go
++++ b/cart.go
+@@ -17,7 +17,17 @@ type Cart []Item
+ func (c Cart) Total() int {
+ 	total := 0
+ 	for _, item := range c {
+-		total += (item.Price + item.Deposit) * item.Count
++		total += item.total()
+ 	}
+ 	return total
+ }
++
++// total is the price of the line, with 10 % off for a large count, but not
++// on the deposit.
++func (i Item) total() int {
++	full := i.Price * i.Count
++	if i.Count >= 5 {
++		full = full * 90 / 100
++	}
++	return full + i.Deposit*i.Count
++}
+diff --git a/cart_test.go b/cart_test.go
+index d12713c..9bd2f17 100644
+--- a/cart_test.go
++++ b/cart_test.go
+@@ -15,3 +15,11 @@ func TestTotalWithDeposit(t *testing.T) {
+ 		t.Errorf("total %d, want 270", got)
+ 	}
+ }
++
++func TestTotalWithDiscount(t *testing.T) {
++	for count, want := range map[int]int{4: 888, 5: 999} {
++		if got := (Cart{{Name: "card", Price: 222, Count: count}}).Total(); got != want {
++			t.Errorf("%d cards cost %d, want %d", count, got, want)
++		}
++	}
++}

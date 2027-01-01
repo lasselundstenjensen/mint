@@ -1,0 +1,56 @@
+diff --git a/cart.go b/cart.go
+index 646e2ef..bab68d1 100644
+--- a/cart.go
++++ b/cart.go
+@@ -6,6 +6,8 @@ type Item struct {
+ 	Name  string
+ 	Price int // of one piece, in cents
+ 	Count int
++	// Deposit on one bottle or can, in cents. The law allows no discount on it.
++	Deposit int
+ }
+ 
+ // Cart is what a customer is about to buy.
+@@ -15,7 +17,7 @@ type Cart []Item
+ func (c Cart) Total() int {
+ 	total := 0
+ 	for _, item := range c {
+-		total += item.Price * item.Count
++		total += (item.Price + item.Deposit) * item.Count
+ 	}
+ 	return total
+ }
+diff --git a/cart_test.go b/cart_test.go
+index 16a2949..d12713c 100644
+--- a/cart_test.go
++++ b/cart_test.go
+@@ -3,8 +3,15 @@ package shop
+ import "testing"
+ 
+ func TestTotal(t *testing.T) {
+-	cart := Cart{{"pen", 150, 2}, {"book", 1999, 1}}
++	cart := Cart{{Name: "pen", Price: 150, Count: 2}, {Name: "book", Price: 1999, Count: 1}}
+ 	if got := cart.Total(); got != 2299 {
+ 		t.Errorf("total %d, want 2299", got)
+ 	}
+ }
++
++func TestTotalWithDeposit(t *testing.T) {
++	cart := Cart{{Name: "cola", Price: 120, Count: 2, Deposit: 15}}
++	if got := cart.Total(); got != 270 {
++		t.Errorf("total %d, want 270", got)
++	}
++}
+diff --git a/receipt_test.go b/receipt_test.go
+index 27172c2..3f508a9 100644
+--- a/receipt_test.go
++++ b/receipt_test.go
+@@ -8,7 +8,7 @@ import (
+ 
+ func TestSaveReceipt(t *testing.T) {
+ 	dir := t.TempDir()
+-	if err := SaveReceipt(dir, 7, Cart{{"pen", 150, 2}}); err != nil {
++	if err := SaveReceipt(dir, 7, Cart{{Name: "pen", Price: 150, Count: 2}}); err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	got, err := os.ReadFile(filepath.Join(dir, "7.txt"))

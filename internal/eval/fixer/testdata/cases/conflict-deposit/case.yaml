@@ -1,0 +1,3 @@
+pr: discount
+main: "feat: add the deposit on bottles"
+paths: [cart.go, cart_test.go]
