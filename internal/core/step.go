@@ -42,7 +42,7 @@ func NextStep(issue *Issue, prs []*PR) Step {
 			return Step{Kind: StepDone, PR: p.ID}
 		}
 	}
-	if q := issue.openQuestion(); q != nil {
+	if q := issue.OpenQuestion(); q != nil {
 		return Step{Kind: StepWait, Why: fmt.Sprintf("%s asks: %s", q.Actor.Name, q.Comment)}
 	}
 	return Step{Kind: StepAuthor}
@@ -89,10 +89,10 @@ func (i *Issue) reopenedAfter(p *PR) bool {
 	return false
 }
 
-// openQuestion is the agent's comment that nobody has answered yet, nil if
+// OpenQuestion is the agent's comment that nobody has answered yet, nil if
 // there is none. An agent comments on an issue only to ask for what it needs
 // to go on; a person answers with a comment or by editing the issue.
-func (i *Issue) openQuestion() *Record {
+func (i *Issue) OpenQuestion() *Record {
 	for n := len(i.Records) - 1; n >= 0; n-- {
 		switch r := &i.Records[n]; {
 		case r.Type != RecordIssueCommented && r.Type != RecordIssueEdited:

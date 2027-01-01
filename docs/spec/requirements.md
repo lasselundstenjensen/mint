@@ -341,7 +341,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-UI-02 | In v2, the UI MUST offer GitHub-like views and management of issues, PRs (with diff and review), and the board, in both modes. | no |
 | R-UI-03 | The UI MUST use only the service API (R-ARCH-03, R-ARCH-04); it holds no domain logic and no backend-specific code. | yes |
 | R-UI-04 | The UI server MUST bind to localhost only by default. | yes |
-| R-UI-05 | **v1 review UI.** `mint review` starts the local UI server and opens it in the browser. It lists PRs with a filter: needs human review (the default), does not need human review, and closed or merged. | yes |
+| R-UI-05 | **v1 review UI.** `mint review` starts the local UI server and opens it in the browser. It lists PRs with a filter: needs human review (the default), does not need human review, and closed or merged. With the PRs that need a human it shows the questions agents asked on issues, and takes the answers. | yes |
 | R-UI-06 | The v1 review UI MUST let a human review a PR the GitHub way: description, diff per revision and interdiff, review threads with anchored comments, and a verdict (approve, request changes, comment). Escalations show the agent's question and assessment (R-REV-09). | yes |
 | R-UI-07 | In GitHub mode, `mint review` MAY open the PR on GitHub instead **(guess)**. | yes |
 

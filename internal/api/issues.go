@@ -259,9 +259,13 @@ func (s *Service) linkedIssues(ctx context.Context, pr string) ([]string, error)
 }
 
 func issueSummary(is *core.Issue) IssueSummary {
-	return IssueSummary{ID: is.ID, Title: is.Title, State: string(is.State), Author: actor(is.Author),
+	out := IssueSummary{ID: is.ID, Title: is.Title, State: string(is.State), Author: actor(is.Author),
 		Labels: append([]string{}, is.Labels...), Assignees: append([]string{}, is.Assignees...),
 		Links: append([]string{}, is.Links...), Created: is.Created, Updated: is.Updated}
+	if q := is.OpenQuestion(); q != nil && is.State == core.IssueOpen {
+		out.Question = &Comment{ID: q.ID, Author: actor(q.Actor), At: q.At, Body: q.Comment}
+	}
+	return out
 }
 
 func issueDetail(is *core.Issue) *Issue {
