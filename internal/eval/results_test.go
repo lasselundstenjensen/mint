@@ -1,6 +1,7 @@
 package eval
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -65,5 +66,29 @@ func TestGate(t *testing.T) {
 	}
 	if got := (Results{}).lowScores(map[string]float64{"E-REVA-03": 0.8}); len(got) != 1 || got[0] != "E-REVA-03 has no score" {
 		t.Errorf("without the rule: problems %q", got)
+	}
+}
+
+// TestTiers: two runs on easy cases, both right, and two on hard ones.
+//
+//	case   right   counts for
+//	----   -----   -------------------
+//	easy   yes     E-AUT-01
+//	easy   yes     E-AUT-01
+//	hard   yes     E-AUT-01 hard
+//	hard   no      E-AUT-01 hard
+func TestTiers(t *testing.T) {
+	type run struct{ hard, right bool }
+	got := Tiers([]run{{false, true}, {true, true}, {false, true}, {true, false}}, func(r run) bool { return r.hard },
+		func(runs []run) map[string]*Score {
+			rules := map[string]*Score{"E-AUT-01": {}, "E-AUT-02": {}} // nothing counts for 02
+			for _, r := range runs {
+				rules["E-AUT-01"].Count(r.right)
+			}
+			return rules
+		})
+	want := map[string]*Score{"E-AUT-01": {2, 2}, "E-AUT-02": {}, "E-AUT-01 hard": {1, 2}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("scores %v, want %v", got, want)
 	}
 }

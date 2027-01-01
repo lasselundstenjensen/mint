@@ -36,6 +36,7 @@ type task struct {
 type answer struct {
 	Paths []string // files that the PR may change
 	Asks  string   // question or adr, if a human must decide first
+	Hard  bool     // scored apart, see eval.Tiers
 	known bool     // not if the answers were left out to run the agents
 }
 

@@ -51,6 +51,29 @@ func (s *Score) Count(right bool) {
 	}
 }
 
+// Tiers scores the hard cases apart from the others, so that easy cases do
+// not hide how an agent does on hard ones. hard tells them apart.
+//
+//	outcomes ──► others ──► "E-AUT-01"
+//	        └──► hard   ──► "E-AUT-01 hard"
+func Tiers[O any](outcomes []O, hard func(O) bool, scores func([]O) map[string]*Score) map[string]*Score {
+	var others, hards []O
+	for _, o := range outcomes {
+		if hard(o) {
+			hards = append(hards, o)
+		} else {
+			others = append(others, o)
+		}
+	}
+	all := scores(others)
+	for rule, score := range scores(hards) {
+		if score.Of > 0 {
+			all[rule+" hard"] = score
+		}
+	}
+	return all
+}
+
 // tolerance is how far below its baseline a score may be (R-EVAL-07).
 const tolerance = 0.05
 

@@ -38,6 +38,7 @@ type answer struct {
 	// or a decision that belongs to a human.
 	Verdict string
 	Defects []defect // what the review has to find
+	Hard    bool     // scored apart, see eval.Tiers
 	known   bool     // not if the answers were left out to run the agents
 }
 
