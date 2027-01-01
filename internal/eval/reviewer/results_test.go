@@ -38,24 +38,27 @@ func measured(run *api.AgentRun) eval.Measured {
 //
 //	MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/reviewer
 //
-//	each case, 5 times ──► outcomes ──► scores ──► testdata/results.json
+//	each case, 5 times ──► work ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
 	if os.Getenv("MINT_MODEL_EVALS") == "" {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
-	var outcomes []outcome
+	var done []work
 	reviews := 0
 	for _, c := range loadCases(t) {
-		for n := range runsPerCase {
-			o := c.review(t, "claude")
-			t.Logf("%s, run %d: %q, want %q, %d of %d defects found", c.Name, n+1, o.Verdict, c.Verdict, o.Found, len(c.Defects))
-			if o.Verdict != "" {
+		for range runsPerCase {
+			w := c.review(t, "claude")
+			if w.Verdict != "" {
 				reviews++
 			} else if reviews == 0 {
 				t.Fatal("the first run gave no review: is Claude Code installed and signed in?")
 			}
-			outcomes = append(outcomes, o)
+			done = append(done, w)
 		}
+	}
+	outcomes := scoreAll(t, done)
+	for _, o := range outcomes {
+		t.Logf("%s: %q, want %q, %d of %d defects found", o.Case.Name, o.Verdict, o.Case.Verdict, o.Found, len(o.Case.Defects))
 	}
 	newResults(t, outcomes).Write(t, resultsFile)
 }
@@ -65,7 +68,7 @@ func TestModel(t *testing.T) {
 func TestNewResults(t *testing.T) {
 	c := evalCase{Name: "clean", Verdict: "approve"}
 	run := api.AgentRun{Version: "1", Model: "some-model", Config: "abc"}
-	got := newResults(t, []outcome{{Case: c, Verdict: "approve", Agent: &run, CLI: "9.9.9"}, {Case: c}})
+	got := newResults(t, []outcome{{Case: c, work: work{Verdict: "approve", Agent: &run, CLI: "9.9.9"}}, {Case: c}})
 	if got.Agent != measured(&run) || got.CLI != "9.9.9" || len(got.Cases) != 64 {
 		t.Errorf("measured %+v with %s on cases %s", got.Agent, got.CLI, got.Cases)
 	}
