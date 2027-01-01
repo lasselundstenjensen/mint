@@ -1,0 +1,26 @@
+diff --git a/cart.go b/cart.go
+index 6bcbc06..ba53862 100644
+--- a/cart.go
++++ b/cart.go
+@@ -23,7 +23,7 @@ func (c Cart) Total() int {
+ // total is the price of the line, with 10 % off for a large count.
+ func (i Item) total() int {
+ 	full := i.Price * i.Count
+-	if i.Count > 5 {
++	if i.Count >= 5 {
+ 		return full * 90 / 100
+ 	}
+ 	return full
+diff --git a/cart_test.go b/cart_test.go
+index 8ec9c0a..0edf99f 100644
+--- a/cart_test.go
++++ b/cart_test.go
+@@ -10,7 +10,7 @@ func TestTotal(t *testing.T) {
+ }
+ 
+ func TestTotalWithDiscount(t *testing.T) {
+-	for count, want := range map[int]int{4: 888, 6: 1198} {
++	for count, want := range map[int]int{4: 888, 5: 999, 6: 1198} {
+ 		if got := (Cart{{"card", 222, count}}).Total(); got != want {
+ 			t.Errorf("%d cards cost %d, want %d", count, got, want)
+ 		}
