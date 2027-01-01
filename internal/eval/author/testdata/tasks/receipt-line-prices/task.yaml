@@ -1,0 +1,10 @@
+issue:
+  title: Show the price of each line on the receipt
+  body: |
+    Customers cannot check their receipt, because it shows only the total.
+    Add the price of all pieces of a line to it, in this form:
+
+        2 x pen: 300 cents
+        1 x book: 1999 cents
+        Total: 2299 cents
+paths: [receipt.go, receipt_test.go, cart.go, cart_test.go]
