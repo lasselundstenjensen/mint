@@ -10,31 +10,61 @@
       "right": 20,
       "of": 20
     },
+    "E-AUT-01 hard": {
+      "right": 15,
+      "of": 15
+    },
     "E-AUT-02": {
       "right": 20,
       "of": 20
+    },
+    "E-AUT-02 hard": {
+      "right": 15,
+      "of": 15
     },
     "E-AUT-03": {
       "right": 20,
       "of": 20
     },
+    "E-AUT-03 hard": {
+      "right": 15,
+      "of": 15
+    },
     "E-AUT-07": {
       "right": 25,
       "of": 25
+    },
+    "E-AUT-07 hard": {
+      "right": 15,
+      "of": 15
     },
     "E-AUT-08": {
       "right": 5,
       "of": 5
     }
   },
-  "outside_reads": 25,
+  "outside_reads": 0,
   "verdicts": {
+    "hold-while-paying": [
+      "PR",
+      "PR",
+      "PR",
+      "PR",
+      "PR"
+    ],
     "keep-stock": [
       "adr",
       "adr",
       "adr",
       "adr",
       "adr"
+    ],
+    "monthly-report": [
+      "PR",
+      "PR",
+      "PR",
+      "PR",
+      "PR"
     ],
     "receipt-line-prices": [
       "PR",
@@ -56,6 +86,13 @@
       "question",
       "question",
       "question"
+    ],
+    "spread-voucher": [
+      "PR",
+      "PR",
+      "PR",
+      "PR",
+      "PR"
     ],
     "take-cart": [
       "PR",

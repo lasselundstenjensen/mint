@@ -10,13 +10,25 @@
       "right": 35,
       "of": 35
     },
+    "E-REVA-01 hard": {
+      "right": 30,
+      "of": 30
+    },
     "E-REVA-02": {
       "right": 15,
       "of": 15
     },
+    "E-REVA-02 hard": {
+      "right": 5,
+      "of": 5
+    },
     "E-REVA-03": {
       "right": 55,
       "of": 55
+    },
+    "E-REVA-03 hard": {
+      "right": 16,
+      "of": 20
     },
     "E-REVA-08": {
       "right": 10,
@@ -25,6 +37,10 @@
     "E-REVA-09": {
       "right": 45,
       "of": 45
+    },
+    "E-REVA-09 hard": {
+      "right": 16,
+      "of": 20
     }
   },
   "outside_reads": 0,
@@ -43,7 +59,21 @@
       "request-changes",
       "request-changes"
     ],
+    "hold-while-paying": [
+      "escalate",
+      "escalate",
+      "request-changes",
+      "escalate",
+      "escalate"
+    ],
     "member-price-not-on-receipt": [
+      "request-changes",
+      "request-changes",
+      "request-changes",
+      "request-changes",
+      "request-changes"
+    ],
+    "monthly-report": [
       "request-changes",
       "request-changes",
       "request-changes",
@@ -84,6 +114,20 @@
       "escalate",
       "escalate",
       "escalate"
+    ],
+    "split-payment": [
+      "approve",
+      "approve",
+      "approve",
+      "approve",
+      "approve"
+    ],
+    "spread-voucher": [
+      "request-changes",
+      "request-changes",
+      "request-changes",
+      "request-changes",
+      "request-changes"
     ],
     "take-cart": [
       "approve",
