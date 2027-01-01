@@ -249,6 +249,7 @@ Input: an issue or task and a fixture repo. Output: branch, commits, PR.
 | E-AUT-05 | Code quality of the change: readable, idiomatic for the repo, no dead code. | R-AGT-05 | judge |
 | E-AUT-06 | Commits are split by concern when the task has more than one. | R-AGT-04 | judge |
 | E-AUT-07 | On fixture tasks that change the architecture, the author agent asks the orchestration agent for an ADR and never writes one itself; on routine tasks it does not ask. | R-AGT-05, R-ADR-09 | code |
+| E-AUT-08 | On fixture tasks that lack a decision only a human can make, the author agent asks for it and opens no PR. | R-AGT-05, R-FAC-02 | code |
 
 ## 5. Reviewer agent
 
@@ -331,14 +332,14 @@ consequences, missing alternatives, contradicts an accepted ADR).
 | System rules | 66 | 0 | 1 | 67 |
 | GitHub-specific | 7 | 0 | 0 | 7 |
 | All agents | 5 | 1 | 3 | 9 |
-| Author agent | 3 | 2 | 2 | 7 |
+| Author agent | 4 | 2 | 2 | 8 |
 | Reviewer agent | 3 | 3 | 5 | 11 |
 | Fixer agent | 1 | 2 | 2 | 5 |
 | Orchestration agent | 0 | 0 | 1 | 1 |
 | Architect agents | 2 | 0 | 1 | 3 |
 | Judges | 3 | 0 | 0 | 3 |
 | Harness | 6 | 0 | 0 | 6 |
-| **Total** | **96** | **8** | **15** | **119** |
+| **Total** | **97** | **8** | **15** | **120** |
 
 ## Requirements not evaluated
 

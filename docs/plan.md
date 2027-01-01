@@ -155,7 +155,7 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 
 ### M9. Author and fixer agents
 - **Delivers:** real author and fixer agents plugged into `mint run`.
-- **Closes:** R-AGT-04/05/07 · E-AUT-01..07, E-FIX-01..05.
+- **Closes:** R-AGT-04/05/07 · E-AUT-01..08, E-FIX-01..05.
 - **Needs:** task fixtures with hidden acceptance tests. Rules that only a
   judge can score wait for the judges (see M8).
 
