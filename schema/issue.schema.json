@@ -76,6 +76,9 @@
       "items": {
         "$ref": "#/$defs/event"
       }
+    },
+    "question": {
+      "$ref": "#/$defs/comment"
     }
   },
   "$defs": {
@@ -162,6 +165,9 @@
         "updated": {
           "type": "string",
           "format": "date-time"
+        },
+        "question": {
+          "$ref": "#/$defs/comment"
         }
       }
     },

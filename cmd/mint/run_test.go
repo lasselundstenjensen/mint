@@ -13,16 +13,23 @@ import (
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-// TestRunCommand runs the factory from the command line. No agent is built
-// yet, so what a run can do depends on what an issue still needs:
+// TestRunCommand runs the factory from the command line. Claude Code is
+// a stand-in that is not signed in, so what a run can do depends on what an
+// issue still needs:
 //
 //	issues                          exit  stdout
 //	none labelled factory           0     how to label one
 //	unknown ID                      1     (nothing)
-//	one without a PR                1     failed: no author agent yet
+//	one without a PR                1     failed: Claude Code is not signed in
 //	one with a PR a human approved  0     done, and the PR is on main
 func TestRunCommand(t *testing.T) {
 	eval.Backends(t, "E-CLI-01", "E-FAC-01")
+	bin := t.TempDir()
+	signedOut := "#!/bin/sh\necho '{\"is_error\":true,\"result\":\"Not logged in\"}'\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(signedOut), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dir := eval.Repo(t, "Alice")
 	mint(t, dir, "init")
 	var ready, bare struct{ ID string }
@@ -45,7 +52,7 @@ func TestRunCommand(t *testing.T) {
 	var got struct{ Results []api.RunResult }
 	json.Unmarshal([]byte(out), &got)
 	if code != 1 || len(got.Results) != 2 || got.Results[0].Outcome != "done" || got.Results[1].Outcome != "failed" ||
-		!strings.Contains(got.Results[1].Why, "no author agent yet") {
+		!strings.Contains(got.Results[1].Why, "Not logged in") {
 		t.Fatalf("exit %d: %+v\n%s", code, got.Results, errOut)
 	}
 	if subject := eval.Git(t, dir, "log", "-1", "--format=%s", "main"); subject != "feat: ready" {

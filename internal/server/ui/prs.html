@@ -1,12 +1,19 @@
 {{template "head" .Current.Label}}
 <header><h1>Pull requests</h1></header>
-<live-part hx-get="/?show={{.Current.Name}}" hx-trigger="sse:pr.changed, htmx:sseOpen from:body" hx-select="live-part > *">
+<live-part hx-get="/?show={{.Current.Name}}" hx-trigger="sse:pr.changed, sse:issue.changed, htmx:sseOpen from:body" hx-select="live-part > *">
 <nav aria-label="Filter">
 {{- range .Tabs}}
 <a href="/?show={{.Name}}"{{if eq .Name $.Current.Name}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>
 {{- end}}
 </nav>
 <main>
+{{- range .Asked}}
+<section class="question">
+<h2><a href="/issues/{{.ID}}">{{.Title}}</a></h2>
+<p class="muted">{{template "actor" .Question.Author}} needs an answer before it can go on with this issue:</p>
+<p class="text">{{.Question.Body}}</p>
+</section>
+{{- end}}
 {{- if .PRs}}
 <ul class="prs">
 {{- range .PRs}}
@@ -17,7 +24,7 @@
 </li>
 {{- end}}
 </ul>
-{{- else}}
+{{- else if not .Asked}}
 <p class="empty">{{.Current.Empty}}</p>
 {{- end}}
 </main>

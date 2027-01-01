@@ -74,19 +74,48 @@ func (s *Service) ClaudeCode(command string) Agents {
 	return claudeCode{s, runner.ClaudeCode{Command: command}}
 }
 
+// The tools of agents that only read the code, and of those that change it.
+var (
+	reading = []string{"Read", "Glob", "Grep"}
+	writing = []string{"Read", "Glob", "Grep", "Edit", "Write", "Bash"}
+)
+
 type claudeCode struct {
 	svc    *Service
 	runner runner.ClaudeCode
 }
 
-func (claudeCode) Author(context.Context, AgentTask) (string, string, error) {
-	return "", "", noAgent("author")
+// Author gives the agent the issue as text, and lets it change the code and
+// run commands in its own copy.
+func (c claudeCode) Author(ctx context.Context, task AgentTask) (Authored, error) {
+	answer, err := c.run(ctx, task, authorInput(task.Issue), "author", writing...)
+	if err != nil {
+		return Authored{}, err
+	}
+	return authorFrom(answer)
 }
 
-func (claudeCode) Fix(context.Context, AgentTask) error { return noAgent("fixer") }
-
-func noAgent(role string) error {
-	return fmt.Errorf("mint has no %s agent yet: it is planned for milestone M9 (see docs/plan.md)", role)
+// Fix gives the agent the PR, its reviews and its diff as text, and lets it
+// change the code and run commands in its own copy.
+func (c claudeCode) Fix(ctx context.Context, task AgentTask) ([]ThreadInput, error) {
+	diff, err := c.svc.Diff(ctx, task.PR.ID, task.PR.Revision)
+	if err != nil {
+		return nil, err
+	}
+	open := openComments(task.PR)
+	answer, err := c.run(ctx, task, fixerInput(task.Issue, task.PR, open, diff), "fixer", writing...)
+	if err != nil {
+		return nil, err
+	}
+	texts, err := fixerReplies(answer, open)
+	if err != nil {
+		return nil, err
+	}
+	var replies []ThreadInput
+	for i, text := range texts {
+		replies = append(replies, ThreadInput{Review: open[i].review, Comment: open[i].Number, Body: text})
+	}
+	return replies, nil
 }
 
 // Review gives the agent the issue, the PR and its diff as text, and lets it
@@ -100,7 +129,7 @@ func (c claudeCode) Review(ctx context.Context, task AgentTask) (ReviewInput, er
 	if err != nil {
 		return ReviewInput{}, err
 	}
-	answer, err := c.run(ctx, task, reviewerInput(task.Issue, task.PR, diff), "reviewer", "Read", "Glob", "Grep")
+	answer, err := c.run(ctx, task, reviewerInput(task.Issue, task.PR, diff), "reviewer", reading...)
 	if err != nil {
 		return ReviewInput{}, err
 	}

@@ -201,7 +201,7 @@ Tested over HTTP against the local server. Full-UI rules are added with v2.
 
 | ID | Rule | Req | Runs on |
 |----|------|-----|---------|
-| E-UI-01 | `mint review` starts the server on localhost and opens it; the default list shows exactly the fixture PRs that need human review, and the other two filters show exactly the PRs that don't and the closed or merged ones. | R-UI-05, R-CLI-09, R-UI-04 | all |
+| E-UI-01 | `mint review` starts the server on localhost and opens it; the default list shows exactly the fixture PRs that need human review, and the other two filters show exactly the PRs that don't and the closed or merged ones. A question an agent asked on an issue is shown until a human answers it there. | R-UI-05, R-CLI-09, R-UI-04 | all |
 | E-UI-02 | For a fixture PR the UI shows description, diff per revision, interdiff, threads and any escalation question; each verdict submitted in the UI produces the same review record as through the API. | R-UI-06 | all |
 | E-UI-03 | The UI package imports only the service API (no core or backend imports). | R-UI-03 | static |
 
