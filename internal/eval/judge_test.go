@@ -28,7 +28,7 @@ echo run >> runs
 n=$(grep -c run runs)
 printf '%s\n' "$@" > args.$n
 cat > stdin.$n
-echo "{\"structured_output\":{\"reason\":\"Because.\",\"score\":$(sed -n ${n}p scores)}}"
+echo "{\"type\":\"result\",\"structured_output\":{\"reason\":\"Because.\",\"score\":$(sed -n ${n}p scores)}}"
 `,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o755); err != nil {
