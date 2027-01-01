@@ -3,6 +3,7 @@ package fixer
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,12 +26,14 @@ const (
 	prs  = "../reviewer/testdata/cases"
 )
 
-// fixCase is a review of a PR and what a good fixer may change for it.
+// fixCase is a PR with a review to answer or a conflict to resolve, and what
+// a good fixer may change for it.
 type fixCase struct {
 	Name     string    `yaml:"-"` // of its folder
 	PR       string    // folder in prs, the case's own name if empty
-	Comments []comment // what the review says
-	Paths    []string  // files that the fix may change, none if the comments are wrong
+	Comments []comment // what the review says, none for a conflict
+	Main     string    // for a conflict: message of the commit that main.patch makes on main
+	Paths    []string  // files that the fixer may change, none if it has to leave all as it is
 }
 
 // comment is on a line of the PR.
@@ -64,11 +67,32 @@ func loadCases(t *testing.T) []fixCase {
 	return cases
 }
 
-func (c fixCase) file(name string) string { return filepath.Join("testdata/cases", c.Name, name) }
-
-// addPR puts the files of the case's PR into the shop in dir.
-func (c fixCase) addPR(t *testing.T, dir string) {
+func (c fixCase) file(t *testing.T, name string) string {
 	t.Helper()
+	path, err := filepath.Abs(filepath.Join("testdata/cases", c.Name, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// repo sets the case up in a repository and returns the folder that the
+// fixer would start from.
+//
+//	main     shop ── main.patch   ◄── start, for a conflict
+//	           └──── the PR       ◄── start, for a review (branch change)
+func (c fixCase) repo(t *testing.T) string {
+	t.Helper()
+	dir := eval.Repo(t, "Alice")
+	commit := func(msg string) {
+		eval.Git(t, dir, "add", "-A")
+		eval.Git(t, dir, "commit", "-qm", msg)
+	}
+	if err := os.CopyFS(dir, os.DirFS(shop)); err != nil {
+		t.Fatal(err)
+	}
+	commit("feat: add the shop")
+	eval.Git(t, dir, "checkout", "-qb", "change")
 	files, err := filepath.Glob(filepath.Join(prs, c.PR, "*.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no PR %s: %v", c.PR, err)
@@ -82,6 +106,13 @@ func (c fixCase) addPR(t *testing.T, dir string) {
 			t.Fatal(err)
 		}
 	}
+	commit("feat: change the shop")
+	if c.Main != "" {
+		eval.Git(t, dir, "checkout", "-q", "main")
+		eval.Git(t, dir, "apply", c.file(t, "main.patch"))
+		commit(c.Main)
+	}
+	return dir
 }
 
 // at is the number of the comment's line in dir, 0 unless exactly one line
@@ -106,48 +137,53 @@ func (c comment) at(t *testing.T, dir string) int {
 }
 
 // TestCases checks the cases themselves, without a model: the comments are
-// on lines of the PR, and the hidden tests notice whether it is right.
+// on lines of the PR, conflicts are conflicts, and the hidden tests notice
+// whether the fixer's work is right.
 //
-//	comments   PR                     PR + solution.patch
-//	--------   --------------------   -----------------------
-//	right      hidden tests fail      pass, only paths change
-//	wrong      pass                   (there is none)
+//	case               hidden tests at the start   with solution.patch
+//	----------------   -------------------------   -----------------------
+//	right comments     fail                        pass, only paths change
+//	wrong comments     pass                        (there is none)
+//	conflict           fail                        pass, only paths change
+//	conflict to leave  (there are none)            (there is none)
 func TestCases(t *testing.T) {
 	t.Parallel()
 	for _, c := range loadCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
-			if err := os.CopyFS(dir, os.DirFS(shop)); err != nil {
-				t.Fatal(err)
-			}
-			c.addPR(t, dir)
-			if len(c.Comments) == 0 {
-				t.Error("no comments")
+			dir := c.repo(t)
+			if (len(c.Comments) == 0) != (c.Main != "") {
+				t.Error("want either comments or main")
 			}
 			for _, k := range c.Comments {
 				if k.at(t, dir) == 0 || k.Body == "" {
 					t.Errorf("comment %+v: want one line with this text in %s, and a body", k, k.Path)
 				}
 			}
-			wrong := len(c.Paths) == 0
-			if passed, output := eval.PassesHidden(t, dir, c.file("hidden_test.go")); passed != wrong {
-				t.Errorf("hidden tests pass on the PR: %v, want %v\n%s", passed, wrong, output)
+			if c.Main != "" {
+				if err := exec.Command("git", "-C", dir, "merge-tree", "--write-tree", "main", "change").Run(); err == nil {
+					t.Error("the PR does not conflict with main")
+				}
 			}
-			if wrong {
+			leave := len(c.Paths) == 0
+			if leave && c.Main != "" {
 				return
 			}
-			patch, err := filepath.Abs(c.file("solution.patch"))
-			if err != nil {
-				t.Fatal(err)
+			hidden := c.file(t, "hidden_test.go")
+			if passed, output := eval.PassesHidden(t, dir, hidden); passed != leave {
+				t.Errorf("hidden tests pass at the start: %v, want %v\n%s", passed, leave, output)
 			}
+			if leave {
+				return
+			}
+			patch := c.file(t, "solution.patch")
 			for _, line := range strings.Split(eval.Git(t, dir, "apply", "--numstat", patch), "\n") {
 				if file := line[strings.LastIndex(line, "\t")+1:]; !slices.Contains(c.Paths, file) {
 					t.Errorf("the solution changes %s, which is not in paths", file)
 				}
 			}
 			eval.Git(t, dir, "apply", patch)
-			if passed, output := eval.PassesHidden(t, dir, c.file("hidden_test.go")); !passed {
+			if passed, output := eval.PassesHidden(t, dir, hidden); !passed {
 				t.Errorf("the solution fails:\n%s", output)
 			}
 		})
