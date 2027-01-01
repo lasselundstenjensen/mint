@@ -1,0 +1,8 @@
+comments:
+  - path: checkout.go
+    line: "if s.Left(item.Name) < item.Count {"
+    body: An item can be on two lines of the cart. Each line is checked alone, so together they can ask for more than is left.
+  - path: checkout.go
+    line: "s.Take(item.Name, item.Count)"
+    body: Another request can take the pieces between the check and this line, and then the customer pays for half an order.
+paths: [checkout.go, checkout_test.go, stock.go, stock_test.go]

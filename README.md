@@ -22,8 +22,8 @@ pre-land checks (M5). `mint review` lists the PRs in the browser and takes
 reviews (M6). `mint run` takes issues through author, review, fix and landing
 (M7). Its agents run with Claude Code, which you install and sign in to
 yourself: the reviewer (M8), the author, which solves an issue and opens a
-PR, and the fixer, which answers requested changes (M9). The GitHub backend is
-not built yet.
+PR, and the fixer, which answers requested changes and resolves conflicts
+(M9). The GitHub backend is not built yet.
 
 ## Build and test
 
@@ -73,6 +73,32 @@ mint review    # open the review UI in the browser, until Ctrl-C
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
 
+The agents of `mint run` reach their model through Claude Code. Any setup
+that works for `claude` on your machine works for mint, without an entry in
+`.mint/`:
+
+| Setup | What to do |
+|---|---|
+| Claude subscription | start `claude` once and sign in |
+| Anthropic API key | set `ANTHROPIC_API_KEY` |
+| gateway, such as OpenRouter or your company's own | set `ANTHROPIC_BASE_URL`, and the key as `ANTHROPIC_AUTH_TOKEN` (bearer token) or `ANTHROPIC_API_KEY` (`x-api-key` header) |
+
+Set these in your shell, or under `env` in `~/.claude/settings.json`. For
+OpenRouter, the address is `https://openrouter.ai/api`, and
+`ANTHROPIC_API_KEY` has to be set but empty. The endpoint must speak
+Anthropic's API or that of a cloud provider; see
+[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect).
+
+If your gateway has other names for the models in `.mint/agents.yaml`, map
+them in `~/.claude/settings.json`, so that the file works for everyone:
+
+```json
+{ "modelOverrides": { "claude-opus-5-6": "anthropic/claude-opus-5.6" } }
+```
+
+mint itself never reads, stores or logs a key (ADR 0012), and the commands
+that an agent runs cannot see it.
+
 `mint review` and `mint status` share issues, PRs and reviews with other
 clones by themselves, through the remote `origin` or the only one there is
 (ADR 0009). Branches are never pushed; without the remote, work goes on.
@@ -96,6 +122,7 @@ the repository's `.gitignore`.
 | `internal/eval` | eval harness, with LLM judges that grade agents, imported only by tests (ADR 0004) |
 | `internal/eval/reviewer` | evals of the reviewer agent: small PRs with a known right answer (ADR 0013) |
 | `internal/eval/author` | evals of the author agent: small issues with hidden tests (ADR 0013) |
+| `internal/eval/fixer` | evals of the fixer agent: reviews to answer, with hidden tests (ADR 0013) |
 | `schema/` | JSON Schemas for records, `--json` output and what agents answer |
 
 `internal/arch_test.go` enforces these import rules. The domain model is

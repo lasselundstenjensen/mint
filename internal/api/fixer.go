@@ -56,6 +56,21 @@ func fixerInput(is *Issue, pr *PR, open []openComment, diff *Diff) string {
 	return b.String()
 }
 
+// conflictInput is what the fixer agent gets to read when it has to move the
+// PR onto its target, whose code is then in its folder.
+func conflictInput(is *Issue, pr *PR, conflict string, diff *Diff) string {
+	var b strings.Builder
+	rev := pr.Revisions[len(pr.Revisions)-1]
+	writePR(&b, is, pr)
+	fmt.Fprintf(&b, "# Conflict\n\nThe pull request is approved, but %s has changed and git cannot add its commits there:\n\n%s\n\n", pr.TargetBranch, conflict)
+	fmt.Fprintf(&b, "Your folder has the code of %s, without the pull request. Add its commits, one for one, and resolve what conflicts:\n\ngit cherry-pick %s..%s\n\n", pr.TargetBranch, rev.Base, rev.Head)
+	fmt.Fprintf(&b, "# Diff of revision %d\n", pr.Revision)
+	for _, f := range diff.Files {
+		writeDiff(&b, f)
+	}
+	return b.String()
+}
+
 // fixerReplies checks the fixer agent's answer and returns its replies in
 // the order of the open comments. It must answer each of them once
 // (R-AGT-07).

@@ -53,6 +53,7 @@ type Agents interface {
 	Review(ctx context.Context, task AgentTask) (ReviewInput, error)
 	// Fix answers the requested changes with commits in task.Dir, and with
 	// replies to line comments. The factory fills in the PR and the agent.
+	// With task.Conflict it moves the PR's commits onto the target instead.
 	Fix(ctx context.Context, task AgentTask) ([]ThreadInput, error)
 }
 
@@ -61,7 +62,10 @@ type AgentTask struct {
 	Issue *Issue
 	PR    *PR    // nil for the author
 	Dir   string // a temporary checkout: the target branch for the author, else the PR's current revision
-	setup agentSetup
+	// Conflict, if set, says why the PR cannot land. Dir is then the target
+	// branch, and Fix has to add the PR's commits to it, one for one.
+	Conflict string
+	setup    agentSetup
 }
 
 // How an issue came out of a run.
@@ -265,6 +269,9 @@ func (s *Service) unlinkedPR(ctx context.Context, is *core.Issue) (*core.PR, err
 func (s *Service) takeStep(ctx context.Context, issue string, step core.Step, agents Agents) error {
 	if step.Kind == core.StepLand {
 		_, err := s.Land(ctx, LandInput{PR: step.PR, AgentName: "mint"})
+		if errors.Is(err, core.ErrNotApplicable) {
+			return s.resolveConflict(ctx, issue, step.PR, err, agents)
+		}
 		return err
 	}
 	is, err := s.GetIssue(ctx, issue)
@@ -420,6 +427,75 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 		if _, err := s.ChangeThread(ctx, r); err != nil {
 			return seeLog(ctx, setup, err)
 		}
+	}
+	return nil
+}
+
+// resolveConflict has the fixer agent move an approved PR onto its target,
+// where git could not (R-MRG-08). The result is the PR's next revision, to
+// review again. A person's PR waits for its author instead.
+//
+//	before   revision n:   base ── c1 ── c2     target: base ── ... ── tip
+//	after    revision n+1: tip ── c1' ── c2'    refs/mint/rebased/<PR>/<n+1>
+func (s *Service) resolveConflict(ctx context.Context, issue, id string, conflict error, agents Agents) error {
+	is, err := s.GetIssue(ctx, issue)
+	if err != nil {
+		return err
+	}
+	pr, err := s.GetPR(ctx, id)
+	if err != nil {
+		return err
+	}
+	if pr.Author.Kind != string(core.Agent) {
+		return conflict
+	}
+	p, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	setup, err := s.agentWithRole(ctx, pr.TargetBranch, "fixer")
+	if err != nil {
+		return err
+	}
+	tip, err := s.repo.Resolve(ctx, pr.TargetBranch)
+	if err != nil {
+		return err
+	}
+	if ctx, err = s.startAgent(ctx, setup, is.ID); err != nil {
+		return err
+	}
+	zerolog.Ctx(ctx).Info().Str("pr", id).Str("target_tip", tip).Str("conflict", conflict.Error()).Msg("fixer resolves a conflict")
+	head, err := s.inClone(ctx, setup.Name, tip, func(dir string) error {
+		_, err := agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, Conflict: conflict.Error(), setup: setup})
+		return err
+	})
+	if err != nil {
+		return seeLog(ctx, setup, err)
+	}
+	if err := s.sameCount(ctx, p.Current(), tip, head); err != nil {
+		return fmt.Errorf("%w: %w", err, conflict)
+	}
+	who, err := s.actor(ctx, setup.Name)
+	if err != nil {
+		return err
+	}
+	_, err = s.keepRebased(ctx, p, tip, head, who)
+	return err
+}
+
+// sameCount refuses a resolved conflict that has more or fewer commits than
+// the PR: the agent stopped halfway, or left something out.
+func (s *Service) sameCount(ctx context.Context, rev core.Revision, tip, head string) error {
+	want, err := s.repo.Log(ctx, rev.Base, rev.Head)
+	if err != nil {
+		return err
+	}
+	got, err := s.repo.Log(ctx, tip, head)
+	if err != nil {
+		return err
+	}
+	if len(got) != len(want) {
+		return fmt.Errorf("%w: the fixer agent moved %d of the PR's %d commits", ErrRule, len(got), len(want))
 	}
 	return nil
 }

@@ -1,0 +1,26 @@
+diff --git a/cart.go b/cart.go
+index 646e2ef..6d89a82 100644
+--- a/cart.go
++++ b/cart.go
+@@ -15,6 +15,7 @@ type Cart []Item
+ func (c Cart) Total() int {
+ 	total := 0
+ 	for _, item := range c {
++		// Never less for many pieces: our supplier forbids it since 2027.
+ 		total += item.Price * item.Count
+ 	}
+ 	return total
+diff --git a/cart_test.go b/cart_test.go
+index 16a2949..3859a54 100644
+--- a/cart_test.go
++++ b/cart_test.go
+@@ -8,3 +8,9 @@ func TestTotal(t *testing.T) {
+ 		t.Errorf("total %d, want 2299", got)
+ 	}
+ }
++
++func TestNoDiscountForManyPieces(t *testing.T) {
++	if got := (Cart{{"card", 222, 50}}).Total(); got != 11100 {
++		t.Errorf("50 cards cost %d, want 11100", got)
++	}
++}
