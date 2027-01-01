@@ -3,7 +3,7 @@
   "$id": "https://mint.local/schema/fixer.schema.json",
   "title": "What the fixer agent answers. mint posts the replies",
   "type": "object",
-  "required": ["replies"],
+  "required": ["replies", "question"],
   "additionalProperties": false,
   "properties": {
     "replies": {
@@ -26,6 +26,10 @@
           }
         }
       }
+    },
+    "question": {
+      "description": "Only if a conflict needs a decision that is not yours: what a human has to decide, and what each side wants. Empty otherwise",
+      "type": "string"
     }
   }
 }

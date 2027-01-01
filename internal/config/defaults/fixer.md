@@ -32,7 +32,9 @@ that part says instead, and:
 - Change nothing that does not conflict, unless it no longer builds or works.
 - Keep every commit with its message, and leave no conflict markers.
 - If the two sides want things that cannot both be true, undo everything
-  with git cherry-pick --abort, so that a human decides.
+  with git cherry-pick --abort, and ask in your answer's question what a
+  human has to decide. Say what each side wants, and why.
+- If an earlier review already answers that question, do what it says.
 
 Commit your work with git. mint takes only what you committed:
 

@@ -54,7 +54,13 @@ type Agents interface {
 	// Fix answers the requested changes with commits in task.Dir, and with
 	// replies to line comments. The factory fills in the PR and the agent.
 	// With task.Conflict it moves the PR's commits onto the target instead.
-	Fix(ctx context.Context, task AgentTask) ([]ThreadInput, error)
+	Fix(ctx context.Context, task AgentTask) (Fixed, error)
+}
+
+// Fixed is what the fixer answers besides its commits.
+type Fixed struct {
+	Replies  []ThreadInput
+	Question string // what a human has to decide before the conflict can be resolved
 }
 
 // AgentTask is what an agent gets to work with.
@@ -403,15 +409,15 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 	if ctx, err = s.startAgent(ctx, setup, is.ID); err != nil {
 		return err
 	}
-	var replies []ThreadInput
+	var fixed Fixed
 	head, err := s.inClone(ctx, setup.Name, from, func(dir string) (err error) {
-		replies, err = agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, setup: setup})
+		fixed, err = agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, setup: setup})
 		return err
 	})
 	if err != nil {
 		return seeLog(ctx, setup, err)
 	}
-	if head == from && len(replies) == 0 {
+	if head == from && len(fixed.Replies) == 0 {
 		return fmt.Errorf("%w: the fixer agent made no commits", ErrRule)
 	}
 	if head != from {
@@ -422,7 +428,7 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 			return err
 		}
 	}
-	for _, r := range replies {
+	for _, r := range fixed.Replies {
 		r.PR, r.Action, r.AgentName = pr.ID, "reply", setup.Name
 		if _, err := s.ChangeThread(ctx, r); err != nil {
 			return seeLog(ctx, setup, err)
@@ -433,7 +439,9 @@ func (s *Service) fix(ctx context.Context, is *Issue, pr *PR, agents Agents) err
 
 // resolveConflict has the fixer agent move an approved PR onto its target,
 // where git could not (R-MRG-08). The result is the PR's next revision, to
-// review again. A person's PR waits for its author instead.
+// review again. If a human has to decide something first, the fixer asks, and
+// gets to read the answer in the next run. A person's PR waits for its author
+// instead.
 //
 //	before   revision n:   base ── c1 ── c2     target: base ── ... ── tip
 //	after    revision n+1: tip ── c1' ── c2'    refs/mint/rebased/<PR>/<n+1>
@@ -465,12 +473,19 @@ func (s *Service) resolveConflict(ctx context.Context, issue, id string, conflic
 		return err
 	}
 	zerolog.Ctx(ctx).Info().Str("pr", id).Str("target_tip", tip).Str("conflict", conflict.Error()).Msg("fixer resolves a conflict")
-	head, err := s.inClone(ctx, setup.Name, tip, func(dir string) error {
-		_, err := agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, Conflict: conflict.Error(), setup: setup})
+	var fixed Fixed
+	head, err := s.inClone(ctx, setup.Name, tip, func(dir string) (err error) {
+		fixed, err = agents.Fix(ctx, AgentTask{Issue: is, PR: pr, Dir: dir, Conflict: conflict.Error(), setup: setup})
 		return err
 	})
 	if err != nil {
 		return seeLog(ctx, setup, err)
+	}
+	if fixed.Question != "" {
+		_, err := s.SubmitReview(ctx, ReviewInput{PR: id, Revision: pr.Revision, AgentName: setup.Name, Verdict: string(core.Escalate), Escalation: &EscalationInput{
+			Trigger: string(core.TriggerJudgement), Question: fixed.Question, Assessment: conflict.Error(),
+		}})
+		return err
 	}
 	if err := s.sameCount(ctx, p.Current(), tip, head); err != nil {
 		return fmt.Errorf("%w: %w", err, conflict)

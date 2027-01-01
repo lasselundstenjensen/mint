@@ -97,29 +97,30 @@ func (c claudeCode) Author(ctx context.Context, task AgentTask) (Authored, error
 
 // Fix gives the agent the PR, its reviews and its diff as text, and lets it
 // change the code and run commands in its own copy.
-func (c claudeCode) Fix(ctx context.Context, task AgentTask) ([]ThreadInput, error) {
+func (c claudeCode) Fix(ctx context.Context, task AgentTask) (Fixed, error) {
 	diff, err := c.svc.Diff(ctx, task.PR.ID, task.PR.Revision)
 	if err != nil {
-		return nil, err
-	}
-	if task.Conflict != "" {
-		_, err := c.run(ctx, task, conflictInput(task.Issue, task.PR, task.Conflict, diff), "fixer", writing...)
-		return nil, err
+		return Fixed{}, err
 	}
 	open := openComments(task.PR)
-	answer, err := c.run(ctx, task, fixerInput(task.Issue, task.PR, open, diff), "fixer", writing...)
-	if err != nil {
-		return nil, err
+	input := fixerInput(task.Issue, task.PR, open, diff)
+	if task.Conflict != "" {
+		open = nil // it answers the conflict, not the comments
+		input = conflictInput(task.Issue, task.PR, task.Conflict, diff)
 	}
-	texts, err := fixerReplies(answer, open)
+	answer, err := c.run(ctx, task, input, "fixer", writing...)
 	if err != nil {
-		return nil, err
+		return Fixed{}, err
 	}
-	var replies []ThreadInput
+	texts, question, err := fixerAnswer(answer, open)
+	if err != nil {
+		return Fixed{}, err
+	}
+	fixed := Fixed{Question: question}
 	for i, text := range texts {
-		replies = append(replies, ThreadInput{Review: open[i].review, Comment: open[i].Number, Body: text})
+		fixed.Replies = append(fixed.Replies, ThreadInput{Review: open[i].review, Comment: open[i].Number, Body: text})
 	}
-	return replies, nil
+	return fixed, nil
 }
 
 // Review gives the agent the issue, the PR and its diff as text, and lets it

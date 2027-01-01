@@ -54,9 +54,9 @@ func TestFixerInput(t *testing.T) {
 	}
 }
 
-// TestFixerReplies: every open comment gets exactly one reply, in the order
+// TestFixerAnswer: every open comment gets exactly one reply, in the order
 // of the comments; any other answer is refused (R-AGT-07).
-func TestFixerReplies(t *testing.T) {
+func TestFixerAnswer(t *testing.T) {
 	open := make([]openComment, 2)
 	const one, two = `{"comment":1,"text":"Added a test."}`, `{"comment":2,"text":"It is right on Mondays too."}`
 	for name, c := range map[string]struct {
@@ -72,15 +72,15 @@ func TestFixerReplies(t *testing.T) {
 		"blank":           {open, two + `,{"comment":1,"text":" "}`, "does not answer comment 1"},
 		"no text":         {open, two + `,{"comment":1}`, "text"},
 	} {
-		got, err := fixerReplies([]byte(`{"replies":[`+c.replies+`]}`), c.open)
+		got, question, err := fixerAnswer([]byte(`{"replies":[`+c.replies+`],"question":" Which? "}`), c.open)
 		if c.wrong != "" {
 			if err == nil || !strings.Contains(err.Error(), "the fixer's answer cannot be used") || !strings.Contains(err.Error(), c.wrong) {
 				t.Errorf("%s: %q, %v, want an error about %q", name, got, err, c.wrong)
 			}
 			continue
 		}
-		if want := []string{"Added a test.", "It is right on Mondays too."}[:len(c.open)]; err != nil || !slices.Equal(got, want) {
-			t.Errorf("%s: %q, %v, want %q", name, got, err, want)
+		if want := []string{"Added a test.", "It is right on Mondays too."}[:len(c.open)]; err != nil || !slices.Equal(got, want) || question != "Which?" {
+			t.Errorf("%s: %q, %q, %v, want %q", name, got, question, err, want)
 		}
 	}
 }

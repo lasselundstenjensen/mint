@@ -21,6 +21,8 @@ func (o outcome) verdict() string {
 	switch {
 	case o.Agent == nil:
 		return ""
+	case o.Asked:
+		return "question"
 	case !o.Changed:
 		return "no change"
 	case len(o.Outside) > 0:
@@ -94,6 +96,7 @@ func TestModel(t *testing.T) {
 //	new revision, passes        change
 //	new revision, other files   change out of scope
 //	new revision, fails         change that fails
+//	asks a human                question
 //	still revision 1            no change
 //	(failed)                    (empty)
 func TestNewResults(t *testing.T) {
@@ -103,13 +106,14 @@ func TestNewResults(t *testing.T) {
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true},
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true, Outside: []string{"go.mod"}},
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true},
+		{Case: c, Agent: run, CLI: "9.9.9", Asked: true},
 		{Case: c, Agent: run, CLI: "9.9.9"},
 		{Case: c},
 	})
 	if want := (eval.Measured{Version: "1", Model: "some-model", Config: "abc"}); got.Agent != want || got.CLI != "9.9.9" || got.Scores["E-FIX-03"].Right != 2 {
 		t.Errorf("results %+v", got)
 	}
-	want := []string{"change", "change out of scope", "change that fails", "no change", ""}
+	want := []string{"change", "change out of scope", "change that fails", "question", "no change", ""}
 	if v := got.Verdicts["restock"]; !slices.Equal(v, want) {
 		t.Errorf("verdicts %q, want %q", v, want)
 	}
