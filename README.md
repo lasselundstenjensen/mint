@@ -61,8 +61,8 @@ MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 ```
 
 The agents in these evals cannot read your home folder or this checkout,
-which holds the expected results. Transcripts of what they did stay in
-`.git/mint/evals/`.
+which holds the expected results. Each run first has an agent try, and stops
+if it can. Transcripts of what they did stay in `.git/mint/evals/`.
 
 CI computes the scores again from `work.json`. After a change to the scoring
 or to an expected result, no agent has to run: write the scores with
