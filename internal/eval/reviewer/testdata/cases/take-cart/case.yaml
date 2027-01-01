@@ -7,4 +7,3 @@ issue:
 pr:
   title: "feat: take a whole cart from the stock"
   description: Adds Stock.TakeCart, which takes everything in a cart or nothing.
-verdict: approve

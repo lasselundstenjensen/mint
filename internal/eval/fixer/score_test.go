@@ -41,7 +41,7 @@ func (c fixCase) score(t *testing.T, w work) outcome {
 	}
 	if len(c.Paths) > 0 {
 		var output string
-		if out.Passed, output = eval.PassesHidden(t, dir, c.file(t, "hidden_test.go")); !out.Passed {
+		if out.Passed, output = eval.PassesHidden(t, dir, c.file(t, "answer/hidden_test.go")); !out.Passed {
 			t.Logf("%s: the PR fails:\n%s", c.Name, output)
 		}
 	}
@@ -92,7 +92,7 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	conflict to leave  (failed)              -         -    -    no
 func TestScores(t *testing.T) {
 	run, paths := &eval.Measured{}, []string{"cart.go"}
-	right, conflict, toLeave := fixCase{Paths: paths}, fixCase{Main: "feat: x", Paths: paths}, fixCase{Main: "feat: x"}
+	right, conflict, toLeave := fixCase{answer: answer{Paths: paths}}, fixCase{Main: "feat: x", answer: answer{Paths: paths}}, fixCase{Main: "feat: x"}
 	got := scores([]outcome{
 		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true},
 		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true, Outside: []string{"go.mod"}},
@@ -117,7 +117,7 @@ func (c fixCase) goodFixer(t *testing.T) string {
 	t.Helper()
 	work := ":"
 	if len(c.Paths) > 0 {
-		work = "git apply '" + c.file(t, "solution.patch") + "' && git commit -qam 'fix: do it right'"
+		work = "git apply '" + c.file(t, "answer/solution.patch") + "' && git commit -qam 'fix: do it right'"
 	}
 	type reply struct {
 		Comment int    `json:"comment"`
@@ -164,8 +164,8 @@ func scoreAll(t *testing.T, done []work) []outcome {
 			t.Run(w.Case, func(t *testing.T) {
 				t.Parallel()
 				c, ok := cases[w.Case]
-				if !ok {
-					t.Fatalf("there is no case %s", w.Case)
+				if !ok || !c.known {
+					t.Fatalf("there is no answer for case %s", w.Case)
 				}
 				outcomes[i] = c.score(t, w)
 			})

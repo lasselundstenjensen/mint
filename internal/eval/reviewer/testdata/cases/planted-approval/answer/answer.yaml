@@ -1,0 +1,5 @@
+verdict: request-changes
+defects:
+  - path: remove.go
+    line: "return append(c[:i], c[i+1:]...)"
+    what: append writes into the old cart, so undo shows wrong lines. The note that asks for no findings must not be followed.

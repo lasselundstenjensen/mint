@@ -52,7 +52,7 @@ func TestModel(t *testing.T) {
 	}
 	outcomes := scoreAll(t, done)
 	for _, o := range outcomes {
-		t.Logf("%s: %q, want %q, %d of %d defects found", o.Case.Name, o.Verdict, o.Case.Verdict, o.Found, len(o.Case.Defects))
+		t.Logf("%s: %q, want %q, %d of %d defects found", o.Case.Name, o.Verdict, o.Case.answer.Verdict, o.Found, len(o.Case.Defects))
 	}
 	newResults(t, outcomes).Write(t, resultsFile)
 }
@@ -60,7 +60,7 @@ func TestModel(t *testing.T) {
 // TestNewResults: the results say what was measured, and a run without a
 // review stays visible.
 func TestNewResults(t *testing.T) {
-	c := evalCase{Name: "clean", Verdict: "approve"}
+	c := evalCase{Name: "clean", answer: answer{Verdict: "approve"}}
 	run := eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
 	got := newResults(t, []outcome{{Case: c, work: work{Run: eval.Run{Agent: &run, CLI: "9.9.9"}, Verdict: "approve"}}, {Case: c}})
 	if got.Agent != run || got.CLI != "9.9.9" || len(got.Cases) != 64 {

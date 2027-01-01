@@ -93,7 +93,7 @@ func TestModel(t *testing.T) {
 //	still revision 1            no change
 //	(failed)                    (empty)
 func TestNewResults(t *testing.T) {
-	c := fixCase{Name: "restock", Paths: []string{"stock.go"}}
+	c := fixCase{Name: "restock", answer: answer{Paths: []string{"stock.go"}}}
 	run := &eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
 	got := newResults(t, []outcome{
 		{Case: c, Agent: run, CLI: "9.9.9", Changed: true, Passed: true},

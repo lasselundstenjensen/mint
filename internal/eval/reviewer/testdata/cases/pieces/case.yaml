@@ -4,4 +4,3 @@ issue:
 pr:
   title: "feat: count the pieces in the cart"
   description: Adds Cart.Pieces for the number at the cart icon.
-verdict: approve

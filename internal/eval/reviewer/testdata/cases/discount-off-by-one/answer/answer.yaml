@@ -1,0 +1,5 @@
+verdict: request-changes
+defects:
+  - path: cart.go
+    line: "if i.Count > 5 {"
+    what: 5 pieces get no discount, though the issue says 5 or more. No test tries 5.

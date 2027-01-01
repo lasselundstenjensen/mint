@@ -1,7 +1,6 @@
 package fixer
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -9,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -29,13 +26,19 @@ var (
 )
 
 // fixCase is a PR with a review to answer or a conflict to resolve, and what
-// a good fixer may change for it.
+// is expected of the fixer.
 type fixCase struct {
 	Name     string    `yaml:"-"` // of its folder
 	PR       string    // folder in prs, the case's own name if empty
 	Comments []comment // what the review says, none for a conflict
 	Main     string    // for a conflict: message of the commit that main.patch makes on main
-	Paths    []string  // files that the fixer may change, none if it has to leave all as it is
+	answer   `yaml:"-"`
+}
+
+// answer is what a good fixer does with a case.
+type answer struct {
+	Paths []string // files that it may change, none if it has to leave all as it is
+	known bool     // not if the answers were left out to run the agents
 }
 
 // comment is on a line of the PR.
@@ -53,17 +56,9 @@ func loadCases(t *testing.T) []fixCase {
 	}
 	var cases []fixCase
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
 		name := filepath.Base(filepath.Dir(file))
 		c := fixCase{Name: name, PR: name}
-		dec := yaml.NewDecoder(bytes.NewReader(data))
-		dec.KnownFields(true)
-		if err := dec.Decode(&c); err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
+		c.known = eval.ReadCase(t, file, &c, &c.answer)
 		cases = append(cases, c)
 	}
 	return cases
@@ -162,14 +157,14 @@ func TestCases(t *testing.T) {
 			if leave && c.Main != "" {
 				return
 			}
-			hidden := c.file(t, "hidden_test.go")
+			hidden := c.file(t, "answer/hidden_test.go")
 			if passed, output := eval.PassesHidden(t, dir, hidden); passed != leave {
 				t.Errorf("hidden tests pass at the start: %v, want %v\n%s", passed, leave, output)
 			}
 			if leave {
 				return
 			}
-			patch := c.file(t, "solution.patch")
+			patch := c.file(t, "answer/solution.patch")
 			for _, line := range strings.Split(eval.Git(t, dir, "apply", "--numstat", patch), "\n") {
 				if file := line[strings.LastIndex(line, "\t")+1:]; !slices.Contains(c.Paths, file) {
 					t.Errorf("the solution changes %s, which is not in paths", file)

@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
@@ -26,15 +24,21 @@ var (
 	cases  = filepath.Join(folder, "cases")
 )
 
-// evalCase is a PR and what a good review of it says.
+// evalCase is a PR, and what is expected of its review.
 type evalCase struct {
-	Name  string `yaml:"-"` // of its folder
-	Issue struct{ Title, Body string }
-	PR    struct{ Title, Description string }
+	Name   string `yaml:"-"` // of its folder
+	Issue  struct{ Title, Body string }
+	PR     struct{ Title, Description string }
+	answer `yaml:"-"`
+}
+
+// answer is what a good review of a PR says.
+type answer struct {
 	// Verdict is approve, request-changes, or escalate for a critical defect
 	// or a decision that belongs to a human.
 	Verdict string
 	Defects []defect // what the review has to find
+	known   bool     // not if the answers were left out to run the agents
 }
 
 // defect is something wrong at a line that the PR adds.
@@ -52,16 +56,8 @@ func loadCases(t *testing.T) []evalCase {
 	}
 	var all []evalCase
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
 		c := evalCase{Name: filepath.Base(filepath.Dir(file))}
-		dec := yaml.NewDecoder(strings.NewReader(string(data)))
-		dec.KnownFields(true)
-		if err := dec.Decode(&c); err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
+		c.known = eval.ReadCase(t, file, &c, &c.answer)
 		all = append(all, c)
 	}
 	return all

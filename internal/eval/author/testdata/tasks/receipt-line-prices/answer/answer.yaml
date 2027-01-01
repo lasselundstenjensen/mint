@@ -1,0 +1,1 @@
+paths: [receipt.go, receipt_test.go, cart.go, cart_test.go]
