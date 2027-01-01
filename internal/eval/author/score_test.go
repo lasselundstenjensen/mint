@@ -97,19 +97,6 @@ func (k task) solve(t *testing.T, claude string) outcome {
 	return out
 }
 
-// score is how often something went right.
-type score struct {
-	Right int `json:"right"`
-	Of    int `json:"of"`
-}
-
-func (s *score) count(right bool) {
-	s.Of++
-	if right {
-		s.Right++
-	}
-}
-
 // scores are the scores of the rules that need no judge, by rule ID. A
 // failed run counts as wrong wherever it counts.
 //
@@ -120,18 +107,18 @@ func (s *score) count(right bool) {
 //	E-AUT-03  tasks to solve              the PR changes only the task's paths
 //	E-AUT-07  tasks to solve or with adr  it asks for an ADR only with adr
 //	E-AUT-08  tasks with question         it asks a question
-func scores(outcomes []outcome) map[string]*score {
-	rules := map[string]*score{"E-AUT-01": {}, "E-AUT-02": {}, "E-AUT-03": {}, "E-AUT-07": {}, "E-AUT-08": {}}
+func scores(outcomes []outcome) map[string]*eval.Score {
+	rules := map[string]*eval.Score{"E-AUT-01": {}, "E-AUT-02": {}, "E-AUT-03": {}, "E-AUT-07": {}, "E-AUT-08": {}}
 	for _, o := range outcomes {
 		if o.Task.Asks == "question" {
-			rules["E-AUT-08"].count(o.Asked == "question")
+			rules["E-AUT-08"].Count(o.Asked == "question")
 			continue
 		}
-		rules["E-AUT-07"].count(o.Asked == o.Task.Asks && (o.PR || o.Asked != ""))
+		rules["E-AUT-07"].Count(o.Asked == o.Task.Asks && (o.PR || o.Asked != ""))
 		if o.Task.Asks == "" {
-			rules["E-AUT-01"].count(o.PR)
-			rules["E-AUT-02"].count(o.Passed)
-			rules["E-AUT-03"].count(o.PR && len(o.Outside) == 0)
+			rules["E-AUT-01"].Count(o.PR)
+			rules["E-AUT-02"].Count(o.Passed)
+			rules["E-AUT-03"].Count(o.PR && len(o.Outside) == 0)
 		}
 	}
 	return rules
@@ -159,8 +146,8 @@ func TestScores(t *testing.T) {
 		{Task: adr, PR: true},
 		{Task: question, PR: true},
 	})
-	for rule, want := range map[string]score{"E-AUT-01": {2, 4}, "E-AUT-02": {2, 4}, "E-AUT-03": {1, 4}, "E-AUT-07": {3, 6}, "E-AUT-08": {0, 1}} {
-		if *got[rule] != want {
+	for rule, want := range map[string][2]int{"E-AUT-01": {2, 4}, "E-AUT-02": {2, 4}, "E-AUT-03": {1, 4}, "E-AUT-07": {3, 6}, "E-AUT-08": {0, 1}} {
+		if s := got[rule]; s.Right != want[0] || s.Of != want[1] {
 			t.Errorf("%s: %+v, want %+v", rule, *got[rule], want)
 		}
 	}
@@ -190,22 +177,30 @@ func (k task) goodAuthor(t *testing.T) string {
 	return claude
 }
 
-// TestSolve: an author that does everything right gets every point.
-func TestSolve(t *testing.T) {
-	t.Parallel()
+// solveAll has the author solve every task once, all at the same time.
+func solveAll(t *testing.T, claude func(task) string) []outcome {
+	t.Helper()
 	tasks := loadTasks(t)
 	outcomes := make([]outcome, len(tasks))
 	t.Run("tasks", func(t *testing.T) { // ends when all its parallel tests have
 		for i, k := range tasks {
 			t.Run(k.Name, func(t *testing.T) {
 				t.Parallel()
-				outcomes[i] = k.solve(t, k.goodAuthor(t))
-				if o := outcomes[i]; o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
-					t.Errorf("outcome %+v", o)
-				}
+				outcomes[i] = k.solve(t, claude(k))
 			})
 		}
 	})
+	return outcomes
+}
+
+// TestSolve: an author that does everything right gets every point.
+func TestSolve(t *testing.T) {
+	outcomes := solveAll(t, func(k task) string { return k.goodAuthor(t) })
+	for _, o := range outcomes {
+		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
+			t.Errorf("%s: outcome %+v", o.Task.Name, o)
+		}
+	}
 	for rule, s := range scores(outcomes) {
 		if s.Of == 0 || s.Right != s.Of {
 			t.Errorf("%s: %+v, want all right", rule, *s)
