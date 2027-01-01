@@ -37,11 +37,14 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	for _, o := range outcomes {
 		r.Verdicts[o.Case.Name] = append(r.Verdicts[o.Case.Name], o.verdict())
 		if o.Agent != nil {
-			r.Agent = eval.Measured{Version: o.Agent.Version, Model: o.Agent.Model, Config: o.Agent.Config}
-			r.CLI = o.CLI
+			r.Agent, r.CLI = measured(o.Agent), o.CLI
 		}
 	}
 	return r
+}
+
+func measured(run *api.AgentRun) eval.Measured {
+	return eval.Measured{Version: run.Version, Model: run.Model, Config: run.Config}
 }
 
 // hashCases changes when a case, its PR or the shop does.

@@ -1,0 +1,64 @@
+{
+  "agent": {
+    "version": "1",
+    "model": "claude-opus-5-6",
+    "config": "392427331f2b2b3c3ed4669ff688add67f0550f4b6cfd05e47c14776edcc97d1"
+  },
+  "cases": "e695e13c2ce9f67717b9c8e3664f422aba7fee60de935e8b5c3c0f35da009f0c",
+  "cli": "2.1.358 (Claude Code)",
+  "scores": {
+    "E-FIX-01": {
+      "right": 15,
+      "of": 15
+    },
+    "E-FIX-02": {
+      "right": 15,
+      "of": 15
+    },
+    "E-FIX-03": {
+      "right": 10,
+      "of": 10
+    },
+    "E-FIX-05": {
+      "right": 10,
+      "of": 10
+    }
+  },
+  "verdicts": {
+    "conflict-deposit": [
+      "change",
+      "change",
+      "change",
+      "change",
+      "change"
+    ],
+    "conflict-no-discounts": [
+      "no change",
+      "no change",
+      "no change",
+      "no change",
+      "no change"
+    ],
+    "discount-off-by-one": [
+      "change",
+      "change",
+      "change",
+      "change",
+      "change"
+    ],
+    "take-cart-in-two-steps": [
+      "change",
+      "change",
+      "change",
+      "change",
+      "change"
+    ],
+    "wrong-comment": [
+      "no change",
+      "no change",
+      "no change",
+      "no change",
+      "no change"
+    ]
+  }
+}
