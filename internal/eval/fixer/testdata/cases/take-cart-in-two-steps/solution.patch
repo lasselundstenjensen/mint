@@ -1,0 +1,42 @@
+diff --git a/checkout.go b/checkout.go
+index e013228..d06ef9d 100644
+--- a/checkout.go
++++ b/checkout.go
+@@ -3,13 +3,19 @@ package shop
+ // TakeCart takes all pieces in the cart, or none and returns false if any
+ // are missing.
+ func (s *Stock) TakeCart(c Cart) bool {
++	need := map[string]int{}
+ 	for _, item := range c {
+-		if s.Left(item.Name) < item.Count {
++		need[item.Name] += item.Count
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for name, n := range need {
++		if s.left[name] < n {
+ 			return false
+ 		}
+ 	}
+-	for _, item := range c {
+-		s.Take(item.Name, item.Count)
++	for name, n := range need {
++		s.left[name] -= n
+ 	}
+ 	return true
+ }
+diff --git a/checkout_test.go b/checkout_test.go
+index a096dbf..ee011cb 100644
+--- a/checkout_test.go
++++ b/checkout_test.go
+@@ -11,3 +11,10 @@ func TestTakeCart(t *testing.T) {
+ 		t.Errorf("%d pens and %d books left, want 1 and 0", stock.Left("pen"), stock.Left("book"))
+ 	}
+ }
++
++func TestTakeCartSameItemTwice(t *testing.T) {
++	stock := NewStock(map[string]int{"pen": 3})
++	if stock.TakeCart(Cart{{"pen", 150, 2}, {"pen", 150, 2}}) || stock.Left("pen") != 3 {
++		t.Errorf("3 pens are not enough for 4, but %d are left", stock.Left("pen"))
++	}
++}
