@@ -475,6 +475,9 @@ func (s *Service) resolveConflict(ctx context.Context, issue, id string, conflic
 	if err := s.sameCount(ctx, p.Current(), tip, head); err != nil {
 		return fmt.Errorf("%w: %w", err, conflict)
 	}
+	if err := s.noMarkers(ctx, tip, head); err != nil {
+		return fmt.Errorf("%w: %w", err, conflict)
+	}
 	who, err := s.actor(ctx, setup.Name)
 	if err != nil {
 		return err
@@ -496,6 +499,29 @@ func (s *Service) sameCount(ctx context.Context, rev core.Revision, tip, head st
 	}
 	if len(got) != len(want) {
 		return fmt.Errorf("%w: the fixer agent moved %d of the PR's %d commits", ErrRule, len(got), len(want))
+	}
+	return nil
+}
+
+// noMarkers refuses a resolved conflict that still has the markers git puts
+// around the two sides.
+func (s *Service) noMarkers(ctx context.Context, tip, head string) error {
+	patch, err := s.repo.Diff(ctx, tip, head, 0)
+	if err != nil {
+		return err
+	}
+	files, err := core.ParseDiff(patch)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		for _, h := range f.Hunks {
+			for _, l := range h.Lines {
+				if l.Kind == core.LineAdded && (strings.HasPrefix(l.Text, "<<<<<<< ") || strings.HasPrefix(l.Text, ">>>>>>> ")) {
+					return fmt.Errorf("%w: the fixer agent left conflict markers in %s", ErrRule, f.NewPath)
+				}
+			}
+		}
 	}
 	return nil
 }
