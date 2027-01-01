@@ -17,7 +17,7 @@ type curious struct {
 	look func(issue string)
 }
 
-func (c curious) Author(ctx context.Context, task api.AgentTask) (string, string, error) {
+func (c curious) Author(ctx context.Context, task api.AgentTask) (api.Authored, error) {
 	c.look(task.Issue.ID)
 	return c.scripted.Author(ctx, task)
 }

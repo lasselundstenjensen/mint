@@ -17,6 +17,21 @@ type Authored struct {
 	Question    string // if set, there is no PR yet
 }
 
+// authorInput is what the author agent gets to read, as text: the issue and
+// what was said on it, such as answers to its own questions. The code is in
+// the agent's folder.
+func authorInput(is *Issue) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# Issue: %s\n\n%s\n", is.Title, is.Body)
+	for i, c := range is.Comments {
+		if i == 0 {
+			fmt.Fprint(&b, "\n# Comments\n")
+		}
+		fmt.Fprintf(&b, "\n%s: %s\n", c.Author.Name, c.Body)
+	}
+	return b.String()
+}
+
 // authorAnswer is what the author agent answers; see
 // schema/author.schema.json.
 type authorAnswer struct {

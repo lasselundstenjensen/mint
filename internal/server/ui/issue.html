@@ -1,0 +1,46 @@
+{{template "head" .Issue.Title}}
+<nav aria-label="Back"><a href="/">All pull requests</a></nav>
+<main>
+<live-part hx-get="/issues/{{.Issue.ID}}" hx-trigger="sse:issue.changed, htmx:sseOpen from:body" hx-select="live-part > *">
+<header class="pr">
+<h1>{{.Issue.Title}}</h1>
+<span class="state {{.Issue.State}}">{{.Issue.State}}</span>
+<p>Issue <code>{{short .Issue.ID}}</code> by {{template "actor" .Issue.Author}}, updated {{template "time" .Issue.Updated}}</p>
+</header>
+<section>
+<h2>Description</h2>
+{{- if .Issue.Body}}
+<p class="text">{{.Issue.Body}}</p>
+{{- else}}
+<p class="muted">No description.</p>
+{{- end}}
+</section>
+<section>
+<h2>Comments</h2>
+{{- range .Issue.Comments}}
+<article>
+<h3>{{template "actor" .Author}}</h3>
+<p class="muted">{{template "time" .At}}</p>
+<p class="text">{{.Body}}</p>
+</article>
+{{- else}}
+<p class="muted">No comments yet.</p>
+{{- end}}
+</section>
+</live-part>
+{{- with .Issue.Question}}
+<form class="review" method="post" action="/issues/{{$.Issue.ID}}/answer">
+<section>
+<h2>Your answer to {{template "actor" .Author}}</h2>
+{{- with $.Refused}}
+<p class="refused" role="alert">{{.}}</p>
+{{- end}}
+<label for="answer">The next <code>mint run</code> goes on with this issue and reads your answer.</label>
+<textarea id="answer" name="answer" rows="5" required>
+{{$.Answer}}</textarea>
+<button>Send answer</button>
+</section>
+</form>
+{{- end}}
+</main>
+{{template "foot"}}
