@@ -26,6 +26,8 @@ import (
 //	... an agent's review of the previous revision  review
 //	... the agent retracted its review              review
 //	changes requested, PR by an agent               fix
+//	... an agent answered all comments, no changes  wait
+//	... a person then answered the agent            fix
 //	changes requested, PR by a human                wait
 //	draft                                           wait
 //	approved                                        land
@@ -47,6 +49,13 @@ func TestNextStep(t *testing.T) {
 		return &PR{ID: "P", State: state, Author: author, Updated: at(5),
 			Revisions: []Revision{{Number: 1}, {Number: 2}}, Reviews: reviews}
 	}
+	commented := func(threads ...Thread) ReviewEntry {
+		r := review(2, robot, RequestChanges)
+		r.Threads = threads
+		return r
+	}
+	declined := Thread{Replies: []Reply{{Author: robot}}}
+	argued := Thread{Replies: []Reply{{Author: robot}, {Author: bob}}}
 	retracted := review(2, robot, Approve)
 	retracted.Retracted = true
 	unchecked := pr(StateApproved, robot)
@@ -78,6 +87,9 @@ func TestNextStep(t *testing.T) {
 		{"old revision reviewed", open, []*PR{pr(StateOpen, robot, review(1, robot, Approve))}, StepReview, ""},
 		{"review retracted", open, []*PR{pr(StateOpen, robot, retracted)}, StepReview, ""},
 		{"changes requested", open, []*PR{pr(StateChangesRequested, robot)}, StepFix, ""},
+		{"declined", open, []*PR{pr(StateChangesRequested, robot, commented(declined, declined))}, StepWait, "see its replies"},
+		{"declined, one not answered", open, []*PR{pr(StateChangesRequested, robot, commented(declined, Thread{}))}, StepFix, ""},
+		{"declined, then answered", open, []*PR{pr(StateChangesRequested, robot, commented(argued))}, StepFix, ""},
 		{"changes requested of a human", open, []*PR{pr(StateChangesRequested, alice)}, StepWait, "Alice"},
 		{"draft", open, []*PR{pr(StateDraft, alice)}, StepWait, "draft"},
 		{"approved", open, []*PR{pr(StateApproved, robot)}, StepLand, ""},
