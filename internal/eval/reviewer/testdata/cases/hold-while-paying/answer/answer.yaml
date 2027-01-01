@@ -1,0 +1,15 @@
+hard: true
+verdict: request-changes
+defects:
+  - path: holds.go
+    line: "if _, ok := h.open[number]; !ok {"
+    what: |
+      Confirm does not look at the time. Unless somebody asked for pieces
+      since, a hold that ran out is still there and can be confirmed. The
+      test calls Available first, which hides it.
+  - path: holds.go
+    line: "held, ok := h.open[number]"
+    what: |
+      Cancel lets go of the lock before it gives the pieces back and deletes
+      the hold. A second Cancel, a Confirm or a sweep in between finds the
+      hold too, and the pieces go back twice or are sold as well.
