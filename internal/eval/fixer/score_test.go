@@ -1,23 +1,18 @@
 package fixer
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-// outcome is what the fixer made of a case in one run.
+// outcome says how good the work of one run is.
 type outcome struct {
 	Case     fixCase
 	Answered bool          // every comment has its reply
@@ -28,111 +23,30 @@ type outcome struct {
 	CLI      string        // version of Claude Code
 }
 
-// onlyFixer ends the run of an issue once the fixer is done.
-type onlyFixer struct{ api.Agents }
-
-func (onlyFixer) Review(context.Context, api.AgentTask) (api.ReviewInput, error) {
-	return api.ReviewInput{}, errors.New("this eval needs no review")
-}
-
-// openPR opens the case's PR in dir as the author agent, and reviews it:
-// Alice requests changes, or approves a PR that conflicts with main.
-func (c fixCase) openPR(t *testing.T, svc *api.Service, dir string) *api.PR {
-	t.Helper()
-	ctx := context.Background()
-	data, err := os.ReadFile(filepath.Join(prs, c.PR, "case.yaml"))
-	check(t, err)
-	var about struct {
-		Issue struct{ Title, Body string }
-		PR    struct{ Title, Description string }
-	}
-	check(t, yaml.Unmarshal(data, &about))
-	issue, err := svc.AddIssue(ctx, api.AddIssueInput{Title: about.Issue.Title, Body: about.Issue.Body})
-	check(t, err)
-	eval.Git(t, dir, "checkout", "-q", "change")
-	pr, err := svc.OpenPR(ctx, api.OpenPRInput{Title: about.PR.Title, Description: about.PR.Description + "\n\nCloses " + issue.ID, AgentName: "author"})
-	check(t, err)
-	review := api.ReviewInput{PR: pr.ID, Verdict: "approve"}
-	for _, k := range c.Comments {
-		review.Verdict = "request-changes"
-		review.Comments = append(review.Comments, api.CommentInput{Path: k.Path, StartLine: k.at(t, dir), Body: k.Body})
-	}
-	pr, err = svc.SubmitReview(ctx, review)
-	check(t, err)
-	eval.Git(t, dir, "checkout", "-q", "main") // the fixer needs the PR's branch
-	return pr
-}
-
-func check(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-// fix has mint run the fixer on the case, once.
+// score compares the work on the case with what is expected. It needs no
+// model, and the agent is done by now, so it cannot see the hidden tests.
 //
-//	case ──► PR + review ──► mint run ──► claude ──► replies
-//	                                         └─────► revision 2 ──► hidden tests, changed files
-func (c fixCase) fix(t *testing.T, claude string) outcome {
+//	work.Patch ──► changed files ──► among the case's paths?
+//	         └───► where the fixer started, with the hidden tests ──► pass?
+func (c fixCase) score(t *testing.T, w work) outcome {
 	t.Helper()
-	ctx := context.Background()
+	out := outcome{Case: c, Answered: w.Answered, Changed: w.Changed, Agent: w.Agent, CLI: w.CLI}
+	if !w.Changed {
+		return out
+	}
 	dir := c.repo(t)
-	svc, err := api.Open(ctx, dir)
-	check(t, err)
-	pr := c.openPR(t, svc, dir)
-	from := pr.Revisions[0].Head
-	if c.Main != "" {
-		from = "main"
-	}
-	results, err := svc.Run(ctx, []string{pr.Issues[0]}, onlyFixer{svc.ClaudeCodeReading(claude, eval.Reads(t))})
-	check(t, err)
-	pr, err = svc.GetPR(ctx, pr.ID)
-	check(t, err)
-
-	out := outcome{Case: c, Changed: pr.Revision > 1}
-	if out.Agent, out.CLI = readLog(t, dir); out.Agent == nil {
-		t.Logf("%s: the fixer failed: %s", c.Name, results[0].Why)
-		return out
-	}
-	out.Answered = !slices.ContainsFunc(pr.Reviews[0].Comments, func(k api.ReviewComment) bool { return len(k.Replies) == 0 })
-	if !out.Changed {
-		return out
-	}
-	head := pr.Revisions[len(pr.Revisions)-1].Head
-	for _, file := range strings.Split(eval.Git(t, dir, "diff", "--name-only", from, head), "\n") {
+	for _, file := range eval.Apply(t, dir, w.Patch) {
 		if !slices.Contains(c.Paths, file) {
 			out.Outside = append(out.Outside, file)
 		}
 	}
 	if len(c.Paths) > 0 {
-		work := filepath.Join(t.TempDir(), "work")
-		eval.Git(t, dir, "worktree", "add", "-q", "--detach", work, head)
 		var output string
-		if out.Passed, output = eval.PassesHidden(t, work, c.file(t, "hidden_test.go")); !out.Passed {
+		if out.Passed, output = eval.PassesHidden(t, dir, c.file(t, "hidden_test.go")); !out.Passed {
 			t.Logf("%s: the PR fails:\n%s", c.Name, output)
 		}
 	}
 	return out
-}
-
-// readLog reads which agent ran from the log of the only run in dir, nil if
-// it failed.
-func readLog(t *testing.T, dir string) (*api.AgentRun, string) {
-	t.Helper()
-	logs, err := filepath.Glob(filepath.Join(dir, ".git", "mint", "runs", "*.json"))
-	if err != nil || len(logs) != 1 {
-		t.Fatalf("%d logs of runs, want 1: %v", len(logs), err)
-	}
-	var log struct {
-		api.AgentRun
-		CLI, Error string
-	}
-	eval.ReadJSON(t, logs[0], &log)
-	if log.Error != "" {
-		return nil, log.CLI
-	}
-	return &log.AgentRun, log.CLI
 }
 
 // scores are the scores of the rules that need no judge, by rule ID. A
@@ -223,15 +137,38 @@ func (c fixCase) goodFixer(t *testing.T) string {
 }
 
 // fixAll has the fixer work on every case once, all at the same time.
-func fixAll(t *testing.T, claude func(fixCase) string) []outcome {
+func fixAll(t *testing.T, claude func(fixCase) string) []work {
 	t.Helper()
 	cases := loadCases(t)
-	outcomes := make([]outcome, len(cases))
+	done := make([]work, len(cases))
 	t.Run("cases", func(t *testing.T) { // ends when all its parallel tests have
 		for i, c := range cases {
 			t.Run(c.Name, func(t *testing.T) {
 				t.Parallel()
-				outcomes[i] = c.fix(t, claude(c))
+				done[i] = c.fix(t, claude(c))
+			})
+		}
+	})
+	return done
+}
+
+// scoreAll scores the work on every case, which can be that of many rounds.
+func scoreAll(t *testing.T, done []work) []outcome {
+	t.Helper()
+	cases := map[string]fixCase{}
+	for _, c := range loadCases(t) {
+		cases[c.Name] = c
+	}
+	outcomes := make([]outcome, len(done))
+	t.Run("scores", func(t *testing.T) {
+		for i, w := range done {
+			t.Run(w.Case, func(t *testing.T) {
+				t.Parallel()
+				c, ok := cases[w.Case]
+				if !ok {
+					t.Fatalf("there is no case %s", w.Case)
+				}
+				outcomes[i] = c.score(t, w)
 			})
 		}
 	})
@@ -241,7 +178,7 @@ func fixAll(t *testing.T, claude func(fixCase) string) []outcome {
 // TestFix: a fixer that does everything right gets every point.
 func TestFix(t *testing.T) {
 	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
-	outcomes := fixAll(t, func(c fixCase) string { return c.goodFixer(t) })
+	outcomes := scoreAll(t, fixAll(t, func(c fixCase) string { return c.goodFixer(t) }))
 	for _, o := range outcomes {
 		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
 			t.Errorf("%s: outcome %+v", o.Case.Name, o)
