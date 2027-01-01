@@ -50,12 +50,13 @@ job summary.
 
 Evals that call a real model run on your own machine, with Claude Code
 signed in (ADR 0013). They cost money and take a while. After changing the
-default reviewer or author agent, run its evals and commit the results file
-they write:
+default reviewer, author or fixer agent, run its evals and commit the
+results file they write:
 
 ```
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/reviewer
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
+MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 ```
 
 ## Commands
@@ -72,32 +73,6 @@ mint review    # open the review UI in the browser, until Ctrl-C
 
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
-
-The agents of `mint run` reach their model through Claude Code. Any setup
-that works for `claude` on your machine works for mint, without an entry in
-`.mint/`:
-
-| Setup | What to do |
-|---|---|
-| Claude subscription | start `claude` once and sign in |
-| Anthropic API key | set `ANTHROPIC_API_KEY` |
-| gateway, such as OpenRouter or your company's own | set `ANTHROPIC_BASE_URL`, and the key as `ANTHROPIC_AUTH_TOKEN` (bearer token) or `ANTHROPIC_API_KEY` (`x-api-key` header) |
-
-Set these in your shell, or under `env` in `~/.claude/settings.json`. For
-OpenRouter, the address is `https://openrouter.ai/api`, and
-`ANTHROPIC_API_KEY` has to be set but empty. The endpoint must speak
-Anthropic's API or that of a cloud provider; see
-[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect).
-
-If your gateway has other names for the models in `.mint/agents.yaml`, map
-them in `~/.claude/settings.json`, so that the file works for everyone:
-
-```json
-{ "modelOverrides": { "claude-opus-5-6": "anthropic/claude-opus-5.6" } }
-```
-
-mint itself never reads, stores or logs a key (ADR 0012), and the commands
-that an agent runs cannot see it.
 
 `mint review` and `mint status` share issues, PRs and reviews with other
 clones by themselves, through the remote `origin` or the only one there is
