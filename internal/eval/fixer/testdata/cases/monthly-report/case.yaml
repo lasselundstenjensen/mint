@@ -1,0 +1,10 @@
+comments:
+  - path: report.go
+    line: "if order.Cancelled || !order.PaidAt.After(start) || !order.PaidAt.Before(end) {"
+    body: In which month is an order that is paid at midnight exactly?
+  - path: report.go
+    line: "line.Share = (line.Revenue*100 + total/2) / total // rounded"
+    body: I sold three items for the same price and got 33, 33 and 33 %.
+  - path: report.go
+    line: "sort.Slice(report, func(i, j int) bool { return report[i].Revenue > report[j].Revenue })"
+    body: With our real data, items with the same revenue are not in order of name.

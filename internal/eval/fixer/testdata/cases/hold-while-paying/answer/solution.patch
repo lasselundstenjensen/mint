@@ -1,0 +1,30 @@
+diff --git a/holds.go b/holds.go
+index 8c2a7ea..92391f6 100644
+--- a/holds.go
++++ b/holds.go
+@@ -51,6 +51,7 @@ func (h *Holds) Available(name string, now time.Time) int {
+ 
+ // Confirm turns a hold into a sale. It returns false if the hold is gone.
+ func (h *Holds) Confirm(number int, now time.Time) bool {
++	h.sweep(now)
+ 	h.mu.Lock()
+ 	defer h.mu.Unlock()
+ 	if _, ok := h.open[number]; !ok {
+@@ -63,15 +64,13 @@ func (h *Holds) Confirm(number int, now time.Time) bool {
+ // Cancel gives the pieces of a hold back. It does nothing if the hold is gone.
+ func (h *Holds) Cancel(number int) {
+ 	h.mu.Lock()
++	defer h.mu.Unlock()
+ 	held, ok := h.open[number]
+-	h.mu.Unlock()
+ 	if !ok {
+ 		return
+ 	}
+-	h.stock.PutBack(held.name, held.count)
+-	h.mu.Lock()
+-	defer h.mu.Unlock()
+ 	delete(h.open, number)
++	h.stock.PutBack(held.name, held.count)
+ }
+ 
+ // sweep gives the pieces of all holds that ran out back to the stock.
