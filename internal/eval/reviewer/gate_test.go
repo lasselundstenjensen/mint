@@ -18,7 +18,7 @@ func standIn(t *testing.T) string {
 	path := filepath.Join(t.TempDir(), "claude")
 	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi
 ` + eval.OnlyBlind + `cat > /dev/null
-echo '{"structured_output":{"summary":"Fine.","confidence":0.9,"question":"","findings":[]}}'
+echo '{"type":"result","structured_output":{"summary":"Fine.","confidence":0.9,"question":"","findings":[]}}'
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)

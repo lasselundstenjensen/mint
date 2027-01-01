@@ -158,15 +158,16 @@ func (c claudeCode) Review(ctx context.Context, task AgentTask) (ReviewInput, er
 // (R-AGT-11).
 type runLog struct {
 	core.AgentRun
-	Agent   config.Agent `json:"agent"`
-	Prompt  string       `json:"prompt"`
-	Input   string       `json:"input"`
-	PR      string       `json:"pr,omitempty"`
-	Started time.Time    `json:"started"`
-	Ended   time.Time    `json:"ended"`
-	CLI     string       `json:"cli"` // version of Claude Code
-	Output  string       `json:"output"`
-	Error   string       `json:"error,omitempty"`
+	Agent   config.Agent    `json:"agent"`
+	Prompt  string          `json:"prompt"`
+	Input   string          `json:"input"`
+	PR      string          `json:"pr,omitempty"`
+	Started time.Time       `json:"started"`
+	Ended   time.Time       `json:"ended"`
+	CLI     string          `json:"cli"`    // version of Claude Code
+	Output  string          `json:"output"` // a transcript: all the agent said and did
+	Answer  json.RawMessage `json:"answer,omitempty"`
+	Error   string          `json:"error,omitempty"`
 }
 
 // run runs the agent on input and returns its answer, which follows the
@@ -186,7 +187,7 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 		Str("dir", task.Dir).Int("input_bytes", len(input)).Msg("agent started")
 	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
 		MaxTime: time.Duration(a.MaxMinutes) * time.Minute})
-	log.Ended, log.CLI, log.Output = c.svc.now(), res.Version, res.Output
+	log.Ended, log.CLI, log.Output, log.Answer = c.svc.now(), res.Version, res.Output, res.Answer
 	if failed != nil {
 		log.Error = failed.Error()
 	}

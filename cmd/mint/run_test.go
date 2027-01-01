@@ -25,7 +25,7 @@ import (
 func TestRunCommand(t *testing.T) {
 	eval.Backends(t, "E-CLI-01", "E-FAC-01")
 	bin := t.TempDir()
-	signedOut := "#!/bin/sh\necho '{\"is_error\":true,\"result\":\"Not logged in\"}'\n"
+	signedOut := "#!/bin/sh\necho '{\"type\":\"result\",\"is_error\":true,\"result\":\"Not logged in\"}'\n"
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(signedOut), 0o755); err != nil {
 		t.Fatal(err)
 	}

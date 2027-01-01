@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
@@ -76,18 +75,14 @@ func readLog(t *testing.T, path string) ([]finding, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var log struct{ CLI, Output string }
+	var log struct {
+		CLI    string
+		Answer struct{ Findings []finding }
+	}
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	var said struct {
-		Answer struct{ Findings []finding } `json:"structured_output"`
-	}
-	// Warnings of Claude Code may follow its answer.
-	if err := json.NewDecoder(strings.NewReader(log.Output)).Decode(&said); err != nil {
-		t.Fatal(err)
-	}
-	return said.Answer.Findings, log.CLI
+	return log.Answer.Findings, log.CLI
 }
 
 func (d defect) foundIn(findings []finding, line int) bool {
@@ -173,8 +168,7 @@ func TestReview(t *testing.T) {
 		script := `#!/bin/sh
 if [ "$1" = --version ]; then echo 9.9.9; exit; fi
 ` + eval.OnlyBlind + `cat > /dev/null
-echo '{"structured_output":{"summary":"Bad.","confidence":0.9,"question":"","findings":[
-{"path":"download.go","start_line":13,"end_line":13,"severity":"critical","text":"Reads any file."}]}}'
+echo '{"type":"result","structured_output":{"summary":"Bad.","confidence":0.9,"question":"","findings":[{"path":"download.go","start_line":13,"end_line":13,"severity":"critical","text":"Reads any file."}]}}'
 echo "a warning" >&2
 `
 		if err := os.WriteFile(claude, []byte(script), 0o755); err != nil {
