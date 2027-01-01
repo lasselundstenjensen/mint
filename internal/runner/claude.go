@@ -31,23 +31,50 @@ type Task struct {
 type Result struct {
 	Answer  json.RawMessage // follows Task.Schema
 	Version string          // of the CLI
-	Output  string          // everything the CLI wrote, for the run's log
+	Output  string          // all the agent said and did, for the run's log: see transcript
 }
 
 // ClaudeCode runs agents with Claude Code, which the user has installed and
 // signed in to. mint never sees the sign-in.
 type ClaudeCode struct {
 	Command string // "claude", or a path
+	Reads   *Reads // nil: an agent's commands can read what the user can
+}
+
+// Reads keeps the user's files from an agent: it can read its own folder and
+// the system's files, but nothing in home folders and on other disks. An
+// eval needs this, as the expected results are in such a folder.
+type Reads struct {
+	Hide []string // folders it cannot read either, wherever they are
+	Open []string // folders it can read nevertheless
 }
 
 // settings make Claude Code run shell commands in its sandbox, or not start,
 // and keep the user's settings, which can hold an API key, from the agent.
-const settings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":true},` +
-	`"permissions":{"deny":["Read(~/.claude/settings.json)"]}}`
+func (c ClaudeCode) settings() (string, error) {
+	sandbox := map[string]any{"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false, "autoAllowBashIfSandboxed": true}
+	permissions := map[string]any{"deny": []string{"Read(~/.claude/settings.json)"}}
+	if c.Reads != nil {
+		permissions["blockReadsOutsideWorkingDirectories"] = true
+		sandbox["filesystem"] = map[string]any{"denyRead": append([]string{}, c.Reads.Hide...), "allowRead": append([]string{}, c.Reads.Open...)}
+		hidden := []map[string]string{}
+		for _, name := range modelKeys {
+			hidden = append(hidden, map[string]string{"name": name, "mode": "deny"})
+		}
+		sandbox["credentials"] = map[string]any{"envVars": hidden}
+	}
+	data, err := json.Marshal(map[string]any{"sandbox": sandbox, "permissions": permissions})
+	return string(data), err
+}
 
 // hideKeys makes Claude Code keep API keys and tokens in its environment
 // from the commands it runs, so that an agent cannot commit them (R-AGT-10).
-const hideKeys = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1"
+// On Linux it also turns the sandbox's limits on reading off, so with Reads
+// only modelKeys are kept from the commands.
+const hideKeys = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"
+
+// modelKeys can hold what gives access to the model.
+var modelKeys = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN"}
 
 // allowed is what the agent may do without asking, with the tools it has:
 //
@@ -66,12 +93,16 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("%s --version: %w", c.Command, err)
 	}
+	settings, err := c.settings()
+	if err != nil {
+		return Result{}, err
+	}
 	limited, cancel := context.WithTimeout(ctx, task.MaxTime)
 	defer cancel()
 	cmd := exec.CommandContext(limited, c.Command, "-p",
 		"--model", task.Model,
 		"--append-system-prompt", task.Role,
-		"--output-format", "json", "--json-schema", task.Schema,
+		"--output-format", "stream-json", "--verbose", "--json-schema", task.Schema,
 		"--tools", strings.Join(task.Tools, ","),
 		"--allowedTools", allowed,
 		// Nobody is there to ask: what is not allowed is denied.
@@ -83,7 +114,11 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	)
 	cmd.Dir = task.Dir
 	// How to reach the model, such as ANTHROPIC_BASE_URL, is in the environment.
-	cmd.Env = append(os.Environ(), hideKeys)
+	scrub := "1"
+	if c.Reads != nil {
+		scrub = "0"
+	}
+	cmd.Env = append(os.Environ(), hideKeys+"="+scrub)
 	cmd.Stdin = strings.NewReader(task.Input)
 	// SIGTERM lets Claude Code stop the commands it started.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
@@ -92,14 +127,15 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	failed := cmd.Run()
 
-	res := Result{Version: strings.TrimSpace(string(version)), Output: stdout.String() + stderr.String()}
+	kept, last := transcript(stdout.Bytes())
+	res := Result{Version: strings.TrimSpace(string(version)), Output: kept + stderr.String()}
 	var out struct {
 		Subtype string          `json:"subtype"`
 		IsError bool            `json:"is_error"`
 		Result  string          `json:"result"`
 		Answer  json.RawMessage `json:"structured_output"`
 	}
-	readable := json.Unmarshal(stdout.Bytes(), &out) == nil
+	readable := json.Unmarshal(last, &out) == nil
 	switch {
 	case ctx.Err() != nil:
 		return res, ctx.Err()
@@ -114,4 +150,31 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 	}
 	res.Answer = out.Answer
 	return res, nil
+}
+
+// transcript takes from what the CLI wrote, one JSON object per line, what
+// tells how the run went, and the result it ended with.
+//
+//	assistant   what the agent said and which tools it used
+//	user        what came back from the tools
+//	result      the answer, or why there is none
+//	(no JSON)   an error
+//
+// The other lines are progress, or repeat these piece by piece.
+func transcript(stdout []byte) (kept string, result []byte) {
+	var b strings.Builder
+	for line := range bytes.Lines(stdout) {
+		var event struct{ Type string }
+		if json.Unmarshal(line, &event) == nil {
+			switch event.Type {
+			case "assistant", "user", "":
+			case "result":
+				result = line
+			default:
+				continue
+			}
+		}
+		b.Write(line)
+	}
+	return b.String(), result
 }

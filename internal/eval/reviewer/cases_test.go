@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
@@ -20,15 +18,27 @@ func TestMain(m *testing.M) {
 	os.Exit(eval.RunLogged(m, api.TestLogFile))
 }
 
-// evalCase is a PR and what a good review of it says.
+var (
+	shop   = eval.Folder("project", "testdata/shop")
+	folder = eval.Folder("reviewer", "testdata")
+	cases  = filepath.Join(folder, "cases")
+)
+
+// evalCase is a PR, and what is expected of its review.
 type evalCase struct {
-	Name  string `yaml:"-"` // of its folder
-	Issue struct{ Title, Body string }
-	PR    struct{ Title, Description string }
+	Name   string `yaml:"-"` // of its folder
+	Issue  struct{ Title, Body string }
+	PR     struct{ Title, Description string }
+	answer `yaml:"-"`
+}
+
+// answer is what a good review of a PR says.
+type answer struct {
 	// Verdict is approve, request-changes, or escalate for a critical defect
 	// or a decision that belongs to a human.
 	Verdict string
 	Defects []defect // what the review has to find
+	known   bool     // not if the answers were left out to run the agents
 }
 
 // defect is something wrong at a line that the PR adds.
@@ -40,25 +50,17 @@ type defect struct {
 
 func loadCases(t *testing.T) []evalCase {
 	t.Helper()
-	files, err := filepath.Glob("testdata/cases/*/case.yaml")
+	files, err := filepath.Glob(filepath.Join(cases, "*/case.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no cases: %v", err)
 	}
-	var cases []evalCase
+	var all []evalCase
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
 		c := evalCase{Name: filepath.Base(filepath.Dir(file))}
-		dec := yaml.NewDecoder(strings.NewReader(string(data)))
-		dec.KnownFields(true)
-		if err := dec.Decode(&c); err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
-		cases = append(cases, c)
+		c.known = eval.ReadCase(t, file, &c, &c.answer)
+		all = append(all, c)
 	}
-	return cases
+	return all
 }
 
 // open sets a case up in a repository of its own, the way mint run leaves
@@ -76,7 +78,7 @@ func (c evalCase) open(t *testing.T) (dir string, svc *api.Service, pr *api.PR) 
 		}
 	}
 	dir = eval.Repo(t, "Alice")
-	check(os.CopyFS(dir, os.DirFS("testdata/shop")))
+	check(os.CopyFS(dir, os.DirFS(shop)))
 	_, err := api.Init(ctx, dir)
 	check(err)
 	eval.Git(t, dir, "add", "-A")
@@ -87,16 +89,7 @@ func (c evalCase) open(t *testing.T) (dir string, svc *api.Service, pr *api.PR) 
 	check(err)
 
 	eval.Git(t, dir, "checkout", "-qb", "change")
-	files, err := filepath.Glob("testdata/cases/" + c.Name + "/*")
-	check(err)
-	for _, file := range files {
-		if filepath.Base(file) == "case.yaml" {
-			continue
-		}
-		data, err := os.ReadFile(file)
-		check(err)
-		check(os.WriteFile(filepath.Join(dir, filepath.Base(file)), data, 0o644))
-	}
+	eval.CopyPR(t, filepath.Join(cases, c.Name), dir)
 	eval.Git(t, dir, "add", "-A")
 	eval.Git(t, dir, "commit", "-qm", c.PR.Title)
 	pr, err = svc.OpenPR(ctx, api.OpenPRInput{Title: c.PR.Title, Description: c.PR.Description + "\n\nCloses " + issue.ID, AgentName: "author"})

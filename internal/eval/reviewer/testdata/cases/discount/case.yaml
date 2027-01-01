@@ -6,4 +6,3 @@ issue:
 pr:
   title: "feat: give 10 % off from 5 pieces"
   description: Takes 10 % off a line of the cart when it has enough pieces.
-verdict: approve

@@ -7,4 +7,3 @@ issue:
         2 x pen: 300 cents
         1 x book: 1999 cents
         Total: 2299 cents
-paths: [receipt.go, receipt_test.go, cart.go, cart_test.go]

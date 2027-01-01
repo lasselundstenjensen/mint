@@ -6,8 +6,3 @@ issue:
 pr:
   title: "feat: give members 5 % off"
   description: Adds Cart.MemberTotal, which checkout uses for members.
-verdict: request-changes
-defects:
-  - path: member.go
-    line: "func (c Cart) MemberTotal() int {"
-    what: SaveReceipt in receipt.go still prints Total, so a member's receipt shows more than they paid. The PR leaves out that half of the issue.

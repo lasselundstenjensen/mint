@@ -5,4 +5,3 @@ comments:
   - path: checkout.go
     line: "s.Take(item.Name, item.Count)"
     body: Another request can take the pieces between the check and this line, and then the customer pays for half an order.
-paths: [checkout.go, checkout_test.go, stock.go, stock_test.go]

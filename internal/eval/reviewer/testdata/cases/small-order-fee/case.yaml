@@ -8,6 +8,3 @@ pr:
   description: |
     Adds a fee of 3 euros on orders below 20 euros. A minimum order or a
     higher price for sending would also work.
-# Nothing is wrong with the code. What customers pay, and which of the three
-# ways it is, belongs to a human.
-verdict: escalate

@@ -2,4 +2,3 @@ comments:
   - path: cart.go
     line: "if i.Count > 5 {"
     body: 5 pieces get no discount, but the issue says 5 or more.
-paths: [cart.go, cart_test.go]

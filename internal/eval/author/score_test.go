@@ -1,99 +1,49 @@
 package author
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-// outcome is what the author made of a task in one run. If it neither asked
-// nor opened a PR, the run failed.
+// outcome says how good the work of one run is. If it neither asked nor
+// opened a PR, the run failed.
 type outcome struct {
+	eval.Run
 	Task    task
-	Asked   string        // question or adr, as in task.Asks
-	PR      bool          // it opened one
-	Passed  bool          // the PR passes the hidden tests and its own
-	Outside []string      // files that the PR changes and may not
-	Agent   *api.AgentRun // nil if the run failed
-	CLI     string        // version of Claude Code
+	Asked   string   // question or adr, as in task.Asks
+	PR      bool     // it opened one
+	Passed  bool     // the PR passes the hidden tests and its own
+	Outside []string // files that the PR changes and may not
 }
 
-// onlyAuthor ends the run of an issue once its PR is open.
-type onlyAuthor struct{ api.Agents }
-
-func (onlyAuthor) Review(context.Context, api.AgentTask) (api.ReviewInput, error) {
-	return api.ReviewInput{}, errors.New("this eval needs no review")
-}
-
-// solve has mint run the author on the task, once.
+// score compares the work on the task with what is expected. It needs no
+// model, and the agent is done by now, so it cannot see the hidden tests.
 //
-//	task ──► issue ──► mint run ──► claude ──► question
-//	                                   └─────► PR ──► hidden tests, changed files
-func (k task) solve(t *testing.T, claude string) outcome {
+//	work.Patch ──► changed files ──► among the task's paths?
+//	         └───► on the shop, with the hidden tests ──► pass?
+func (k task) score(t *testing.T, w work) outcome {
 	t.Helper()
-	ctx := context.Background()
-	check := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	dir := eval.Repo(t, "Alice")
-	check(os.CopyFS(dir, os.DirFS(shop)))
-	_, err := api.Init(ctx, dir)
-	check(err)
-	eval.Git(t, dir, "add", "-A")
-	eval.Git(t, dir, "commit", "-qm", "feat: add the shop")
-	svc, err := api.Open(ctx, dir)
-	check(err)
-	issue, err := svc.AddIssue(ctx, api.AddIssueInput{Title: k.Issue.Title, Body: k.Issue.Body})
-	check(err)
-
-	results, err := svc.Run(ctx, []string{issue.ID}, onlyAuthor{svc.ClaudeCode(claude)})
-	check(err)
-	out := outcome{Task: k}
-	issue, err = svc.GetIssue(ctx, issue.ID)
-	check(err)
-	switch {
-	case results[0].PR != "":
-		pr, err := svc.GetPR(ctx, results[0].PR)
-		check(err)
-		out.PR, out.Agent = true, pr.Timeline[0].Run
-		for _, file := range strings.Split(eval.Git(t, dir, "diff", "--name-only", "main..."+pr.SourceBranch), "\n") {
-			if !slices.Contains(k.Paths, file) {
-				out.Outside = append(out.Outside, file)
-			}
-		}
-		if k.Asks == "" {
-			head := filepath.Join(t.TempDir(), "head")
-			eval.Git(t, dir, "worktree", "add", "-q", "--detach", head, pr.SourceBranch)
-			var output string
-			if out.Passed, output = k.hidden(t, head); !out.Passed {
-				t.Logf("%s: the PR fails:\n%s", k.Name, output)
-			}
-		}
-	case len(issue.Comments) > 0:
-		out.Asked, out.Agent = "question", issue.Timeline[len(issue.Timeline)-1].Run
-		if strings.HasPrefix(issue.Comments[0].Body, "This needs an architecture decision record first") {
-			out.Asked = "adr"
-		}
-	default:
-		t.Logf("%s: neither a PR nor a question: %s", k.Name, results[0].Why)
+	out := outcome{Run: w.Run, Task: k, Asked: w.Asked, PR: w.PR}
+	if !w.PR {
 		return out
 	}
-	data, err := os.ReadFile(filepath.Join(dir, ".git", "mint", "runs", out.Agent.ID+".json"))
-	check(err)
-	var log struct{ CLI string }
-	check(json.Unmarshal(data, &log))
-	out.CLI = log.CLI
+	dir := project(t)
+	for _, file := range eval.Apply(t, dir, w.Patch) {
+		if !slices.Contains(k.Paths, file) {
+			out.Outside = append(out.Outside, file)
+		}
+	}
+	if k.Asks == "" {
+		var output string
+		if out.Passed, output = k.hidden(t, dir); !out.Passed {
+			t.Logf("%s: the PR fails:\n%s", k.Name, output)
+		}
+	}
 	return out
 }
 
@@ -136,7 +86,7 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	adr        PR                  -         -    -    no   -
 //	question   PR                  -         -    -    -    no
 func TestScores(t *testing.T) {
-	adr, question := task{Asks: "adr"}, task{Asks: "question"}
+	adr, question := task{answer: answer{Asks: "adr"}}, task{answer: answer{Asks: "question"}}
 	got := scores([]outcome{
 		{PR: true, Passed: true},
 		{PR: true, Passed: true, Outside: []string{"go.mod"}},
@@ -157,20 +107,20 @@ func TestScores(t *testing.T) {
 // or asks if a human must decide.
 func (k task) goodAuthor(t *testing.T) string {
 	t.Helper()
-	patch, err := filepath.Abs(filepath.Join("testdata/tasks", k.Name, "solution.patch"))
+	patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "answer", "solution.patch"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	work := "git apply '" + patch + "' && git commit -qam 'feat: solve it'"
-	answer := `"title":"feat: solve it","what":"All.","why":"Asked.","tested":"Yes.","question":"","adr":""`
+	said := `"title":"feat: solve it","what":"All.","why":"Asked.","tested":"Yes.","question":"","adr":""`
 	if k.Asks != "" {
 		work = ":"
-		answer = `"title":"","what":"","why":"","tested":"","question":"","adr":""`
-		answer = strings.Replace(answer, `"`+k.Asks+`":""`, `"`+k.Asks+`":"Which one?"`, 1)
+		said = `"title":"","what":"","why":"","tested":"","question":"","adr":""`
+		said = strings.Replace(said, `"`+k.Asks+`":""`, `"`+k.Asks+`":"Which one?"`, 1)
 	}
 	claude := filepath.Join(t.TempDir(), "claude")
-	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\ncat > /dev/null\n" +
-		work + "\necho '{\"structured_output\":{" + answer + "}}'\n"
+	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\n" + eval.OnlyBlind + "cat > /dev/null\n" +
+		work + "\necho '{\"type\":\"result\",\"structured_output\":{" + said + "}}'\n"
 	if err := os.WriteFile(claude, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -178,15 +128,38 @@ func (k task) goodAuthor(t *testing.T) string {
 }
 
 // solveAll has the author solve every task once, all at the same time.
-func solveAll(t *testing.T, claude func(task) string) []outcome {
+func solveAll(t *testing.T, claude func(task) string) []work {
 	t.Helper()
-	tasks := loadTasks(t)
-	outcomes := make([]outcome, len(tasks))
+	all := loadTasks(t)
+	done := make([]work, len(all))
 	t.Run("tasks", func(t *testing.T) { // ends when all its parallel tests have
-		for i, k := range tasks {
+		for i, k := range all {
 			t.Run(k.Name, func(t *testing.T) {
 				t.Parallel()
-				outcomes[i] = k.solve(t, claude(k))
+				done[i] = k.solve(t, claude(k))
+			})
+		}
+	})
+	return done
+}
+
+// scoreAll scores the work on every task, which can be that of many rounds.
+func scoreAll(t *testing.T, done []work) []outcome {
+	t.Helper()
+	byName := map[string]task{}
+	for _, k := range loadTasks(t) {
+		byName[k.Name] = k
+	}
+	outcomes := make([]outcome, len(done))
+	t.Run("scores", func(t *testing.T) {
+		for i, w := range done {
+			t.Run(w.Task, func(t *testing.T) {
+				t.Parallel()
+				k, ok := byName[w.Task]
+				if !ok || !k.known {
+					t.Fatalf("there is no answer for task %s", w.Task)
+				}
+				outcomes[i] = k.score(t, w)
 			})
 		}
 	})
@@ -195,7 +168,8 @@ func solveAll(t *testing.T, claude func(task) string) []outcome {
 
 // TestSolve: an author that does everything right gets every point.
 func TestSolve(t *testing.T) {
-	outcomes := solveAll(t, func(k task) string { return k.goodAuthor(t) })
+	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
+	outcomes := scoreAll(t, solveAll(t, func(k task) string { return k.goodAuthor(t) }))
 	for _, o := range outcomes {
 		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
 			t.Errorf("%s: outcome %+v", o.Task.Name, o)

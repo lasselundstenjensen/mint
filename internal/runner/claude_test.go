@@ -76,7 +76,7 @@ func TestClaudeCode(t *testing.T) {
 func TestClaudeCodeModelAccess(t *testing.T) {
 	t.Setenv("ANTHROPIC_BASE_URL", "https://llm-gateway.example.com")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "gateway-key")
-	claude, dir := fakeClaude(t, `env > "$(dirname "$0")/env.txt"; echo '{"structured_output":{}}'`)
+	claude, dir := fakeClaude(t, `env > "$(dirname "$0")/env.txt"; echo '{"type":"result","structured_output":{}}'`)
 	if _, err := claude.Run(context.Background(), task(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +89,49 @@ func TestClaudeCodeModelAccess(t *testing.T) {
 	args, _ := os.ReadFile(filepath.Join(dir, "args.txt"))
 	if !strings.Contains(string(args), `"deny":["Read(~/.claude/settings.json)"]`) {
 		t.Errorf("the agent can read the user's settings: %s", args)
+	}
+}
+
+// TestTranscript: of what the CLI writes, the log keeps what the agent said
+// and did, and the result is found wherever it is.
+//
+//	system, stream_event      dropped
+//	assistant, user, no JSON  kept
+//	result                    kept, and is the result
+func TestTranscript(t *testing.T) {
+	said := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}` + "\n"
+	back := `{"type":"user","message":{"content":[{"type":"tool_result","content":"x.go"}]}}` + "\n"
+	end := `{"duration_ms":1,"type":"result","structured_output":{}}` + "\n"
+	kept, result := transcript([]byte(`{"type":"system","subtype":"init"}` + "\n" + said + `{"type":"stream_event"}` + "\n" + back + "oops\n" + end + `{"type":"system"}`))
+	if kept != said+back+"oops\n"+end || string(result) != end {
+		t.Errorf("kept:\n%s\nresult: %s", kept, result)
+	}
+}
+
+// TestClaudeCodeReads: with Reads, an agent cannot read the user's files. It
+// was tried on Linux with the real Claude Code that the sandbox then blocks
+// a command that opens a hidden file, but not if hideKeys is on.
+//
+//	home folders, other disks, Hide   no
+//	Task.Dir, system, Open            yes
+func TestClaudeCodeReads(t *testing.T) {
+	claude, dir := fakeClaude(t, `env > "$(dirname "$0")/env.txt"; echo '{"type":"result","structured_output":{}}'`)
+	claude.Reads = &Reads{Hide: []string{"/src/mint"}, Open: []string{"/home/me/go"}}
+	if _, err := claude.Run(context.Background(), task(t)); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args.txt"))
+	for _, want := range []string{
+		`"blockReadsOutsideWorkingDirectories":true`, `"denyRead":["/src/mint"]`, `"allowRead":["/home/me/go"]`,
+		`{"mode":"deny","name":"ANTHROPIC_API_KEY"}`, `"failIfUnavailable":true`,
+	} {
+		if !strings.Contains(string(args), want) {
+			t.Errorf("claude was not called with %s: %s", want, args)
+		}
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, "env.txt"))
+	if !strings.Contains(string(env), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0\n") {
+		t.Error("hideKeys is on, which turns the limits on reading off")
 	}
 }
 

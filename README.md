@@ -50,14 +50,27 @@ job summary.
 
 Evals that call a real model run on your own machine, with Claude Code
 signed in (ADR 0013). They cost money and take a while. After changing the
-default reviewer, author or fixer agent, run its evals and commit the
-results file they write:
+default reviewer, author or fixer agent, or the cases, run its evals and
+commit what they write: `work.json`, what the agent did, and `results.json`,
+its scores:
 
 ```
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/reviewer
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
 MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/fixer
 ```
+
+The agents in these evals cannot read your home folder or this checkout,
+which holds the expected results. Transcripts of what they did stay in
+`.git/mint/evals/`.
+
+CI computes the scores again from `work.json`. After a change to the scoring
+or to an expected result, no agent has to run: write the scores with
+`MINT_WRITE_SCORES=1 go test -run TestResults ./internal/eval/...`.
+
+Set `MINT_EVAL_CASES` to the full path of another folder to take the cases,
+and the project they are about, from there. `internal/eval/folder.go` shows
+its layout.
 
 ## Commands
 

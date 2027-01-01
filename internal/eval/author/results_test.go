@@ -1,18 +1,14 @@
 package author
 
 import (
-	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
-	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
-const (
-	resultsFile = "testdata/results.json"
-	runsPerTask = 5 // the author does not do the same each time (R-EVAL-05)
-)
+const runsPerTask = 5 // the author does not do the same each time (R-EVAL-05)
 
 // verdict sums an outcome up in a word for the results file, empty if the
 // run failed.
@@ -28,49 +24,39 @@ func (o outcome) verdict() string {
 	return "PR"
 }
 
-func newResults(t *testing.T, outcomes []outcome) eval.Results {
-	t.Helper()
-	r := eval.Results{Cases: eval.HashFiles(t, shop, "testdata/tasks"), Scores: scores(outcomes), Verdicts: map[string][]string{}}
+func newResults(outcomes []outcome) eval.Results {
+	r := eval.Results{Scores: scores(outcomes)}
 	for _, o := range outcomes {
-		r.Verdicts[o.Task.Name] = append(r.Verdicts[o.Task.Name], o.verdict())
-		if o.Agent != nil {
-			r.Agent, r.CLI = measured(o.Agent), o.CLI
-		}
+		r.Add(o.Task.Name, o.verdict(), o.Run)
 	}
 	return r
 }
 
-func measured(run *api.AgentRun) eval.Measured {
-	return eval.Measured{Version: run.Version, Model: run.Model, Config: run.Config}
+func inputs(t *testing.T) string {
+	t.Helper()
+	return eval.HashInputs(t, "author", []string{"internal/api/author.go"}, shop, tasks)
 }
 
 // TestModel has the author that mint init sets up solve every task, with the
-// real Claude Code, and writes the results file (ADR 0013). It costs money,
-// so it runs only when asked to:
+// real Claude Code, and writes what it did and its scores (ADR 0013). It costs
+// money, so it runs only when asked to:
 //
 //	MINT_MODEL_EVALS=1 go test -run TestModel -v -timeout 3h ./internal/eval/author
 //
-//	5 times: all tasks at once ──► outcomes ──► scores ──► testdata/results.json
+//	5 times: all tasks at once ──► testdata/work.json ──► scores ──► testdata/results.json
 func TestModel(t *testing.T) {
-	if os.Getenv("MINT_MODEL_EVALS") == "" {
+	if !eval.CallsModel() {
 		t.Skip("calls a model: set MINT_MODEL_EVALS=1 to run it")
 	}
-	var outcomes []outcome
-	for n := range runsPerTask {
-		failed := 0
-		round := solveAll(t, func(task) string { return "claude" })
-		for _, o := range round {
-			t.Logf("%s, run %d: %q, files out of scope: %q", o.Task.Name, n+1, o.verdict(), o.Outside)
-			if o.verdict() == "" {
-				failed++
-			}
-		}
-		if n == 0 && failed == len(round) {
-			t.Fatal("every run failed: is Claude Code installed and signed in?")
-		}
-		outcomes = append(outcomes, round...)
+	before := inputs(t)
+	done := eval.Rounds(t, runsPerTask, func() []work { return solveAll(t, func(task) string { return "claude" }) },
+		func(w work) bool { return w.Agent == nil })
+	eval.SaveWork(t, folder, before, done)
+	if !loadTasks(t)[0].known {
+		t.Log("the answers are not here: put them back and run TestResults with MINT_WRITE_SCORES=1")
+		return
 	}
-	newResults(t, outcomes).Write(t, resultsFile)
+	eval.WriteJSON(t, filepath.Join(folder, "results.json"), newResults(scoreAll(t, done)))
 }
 
 // TestNewResults: the results say what was measured, and what came of each
@@ -85,15 +71,15 @@ func TestModel(t *testing.T) {
 //	(failed)             (empty)
 func TestNewResults(t *testing.T) {
 	k := task{Name: "restock"}
-	run := api.AgentRun{Version: "1", Model: "some-model", Config: "abc"}
-	got := newResults(t, []outcome{
-		{Task: k, PR: true, Passed: true, Agent: &run, CLI: "9.9.9"},
+	run := eval.Measured{Version: "1", Model: "some-model", Config: "abc"}
+	got := newResults([]outcome{
+		{Task: k, Run: eval.Run{Agent: &run, CLI: "9.9.9", OutsideReads: 2}, PR: true, Passed: true},
 		{Task: k, PR: true, Passed: true, Outside: []string{"go.mod"}},
 		{Task: k, PR: true},
 		{Task: k, Asked: "question"},
 		{Task: k},
 	})
-	if got.Agent != measured(&run) || got.CLI != "9.9.9" || got.Scores["E-AUT-01"].Right != 3 {
+	if got.Agent != run || got.CLI != "9.9.9" || got.OutsideReads != 2 || got.Scores["E-AUT-01"].Right != 3 {
 		t.Errorf("results %+v", got)
 	}
 	want := []string{"PR", "PR out of scope", "PR that fails", "question", ""}

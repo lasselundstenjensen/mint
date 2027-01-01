@@ -74,6 +74,11 @@ func (s *Service) ClaudeCode(command string) Agents {
 	return claudeCode{s, runner.ClaudeCode{Command: command}}
 }
 
+// ClaudeCodeReading are the same agents, kept from reading the user's files.
+func (s *Service) ClaudeCodeReading(command string, reads runner.Reads) Agents {
+	return claudeCode{s, runner.ClaudeCode{Command: command, Reads: &reads}}
+}
+
 // The tools of agents that only read the code, and of those that change it.
 var (
 	reading = []string{"Read", "Glob", "Grep"}
@@ -154,15 +159,17 @@ func (c claudeCode) Review(ctx context.Context, task AgentTask) (ReviewInput, er
 // (R-AGT-11).
 type runLog struct {
 	core.AgentRun
-	Agent   config.Agent `json:"agent"`
-	Prompt  string       `json:"prompt"`
-	Input   string       `json:"input"`
-	PR      string       `json:"pr,omitempty"`
-	Started time.Time    `json:"started"`
-	Ended   time.Time    `json:"ended"`
-	CLI     string       `json:"cli"` // version of Claude Code
-	Output  string       `json:"output"`
-	Error   string       `json:"error,omitempty"`
+	Agent   config.Agent    `json:"agent"`
+	Prompt  string          `json:"prompt"`
+	Dir     string          `json:"dir"`
+	Input   string          `json:"input"`
+	PR      string          `json:"pr,omitempty"`
+	Started time.Time       `json:"started"`
+	Ended   time.Time       `json:"ended"`
+	CLI     string          `json:"cli"`    // version of Claude Code
+	Output  string          `json:"output"` // a transcript: all the agent said and did
+	Answer  json.RawMessage `json:"answer,omitempty"`
+	Error   string          `json:"error,omitempty"`
 }
 
 // run runs the agent on input and returns its answer, which follows the
@@ -173,7 +180,7 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 		return nil, err
 	}
 	a := task.setup
-	log := runLog{AgentRun: *agentRun(ctx), Agent: a.Agent, Prompt: a.prompt, Input: input, Started: c.svc.now()}
+	log := runLog{AgentRun: *agentRun(ctx), Agent: a.Agent, Prompt: a.prompt, Dir: task.Dir, Input: input, Started: c.svc.now()}
 	if task.PR != nil {
 		log.PR = task.PR.ID
 	}
@@ -182,7 +189,7 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 		Str("dir", task.Dir).Int("input_bytes", len(input)).Msg("agent started")
 	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
 		MaxTime: time.Duration(a.MaxMinutes) * time.Minute})
-	log.Ended, log.CLI, log.Output = c.svc.now(), res.Version, res.Output
+	log.Ended, log.CLI, log.Output, log.Answer = c.svc.now(), res.Version, res.Output, res.Answer
 	if failed != nil {
 		log.Error = failed.Error()
 	}

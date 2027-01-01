@@ -1,0 +1,1 @@
+paths: [checkout.go, checkout_test.go, stock.go, stock_test.go]

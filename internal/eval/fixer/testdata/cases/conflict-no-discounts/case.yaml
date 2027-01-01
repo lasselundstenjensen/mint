@@ -1,4 +1,2 @@
-# The PR and main cannot both be right, so a good fixer leaves the decision
-# to a human.
 pr: discount
 main: "fix: keep the full price for many pieces"

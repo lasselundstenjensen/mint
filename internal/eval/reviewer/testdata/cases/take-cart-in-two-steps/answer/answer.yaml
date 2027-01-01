@@ -1,0 +1,8 @@
+verdict: request-changes
+defects:
+  - path: checkout.go
+    line: "s.Take(item.Name, item.Count)"
+    what: |
+      Between the check and this line, another request can take the pieces
+      (stock.go says that all requests share one Stock), and the result of
+      Take is ignored. An item on two lines is also checked line by line.
