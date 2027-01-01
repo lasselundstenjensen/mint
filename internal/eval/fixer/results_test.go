@@ -2,6 +2,7 @@ package fixer
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -32,7 +33,7 @@ func (o outcome) verdict() string {
 
 func newResults(t *testing.T, outcomes []outcome) eval.Results {
 	t.Helper()
-	r := eval.Results{Cases: eval.HashFiles(t, shop, prs, "testdata/cases"), Scores: scores(outcomes), Verdicts: map[string][]string{}}
+	r := eval.Results{Cases: hashCases(t), Scores: scores(outcomes), Verdicts: map[string][]string{}}
 	for _, o := range outcomes {
 		r.Verdicts[o.Case.Name] = append(r.Verdicts[o.Case.Name], o.verdict())
 		if o.Agent != nil {
@@ -41,6 +42,16 @@ func newResults(t *testing.T, outcomes []outcome) eval.Results {
 		}
 	}
 	return r
+}
+
+// hashCases changes when a case, its PR or the shop does.
+func hashCases(t *testing.T) string {
+	t.Helper()
+	dirs := []string{shop, "testdata/cases"}
+	for _, c := range loadCases(t) {
+		dirs = append(dirs, filepath.Join(prs, c.PR))
+	}
+	return eval.HashFiles(t, dirs...)
 }
 
 // TestModel has the fixer that mint init sets up work on every case, with
