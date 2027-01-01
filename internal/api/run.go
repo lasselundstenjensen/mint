@@ -83,7 +83,7 @@ type RunResult struct {
 const (
 	// maxFixes is how often a run lets the fixer try on one issue before it
 	// asks a human, so that agents that disagree do not go on forever.
-	maxFixes = 3
+	maxFixes = 10
 	// runSyncTimeout is the longest a run waits for the remote per sync.
 	runSyncTimeout = 30 * time.Second
 	// runTarget is the branch that a run's PRs land on.

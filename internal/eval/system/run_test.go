@@ -113,7 +113,7 @@ func TestRun(t *testing.T) {
 				{"feat: hard", "author reviewer", "waiting", "human"},
 				{"feat: rough", "author reviewer fixer reviewer", "done", ""},
 				{"feat: stubborn", "author reviewer fixer", "waiting", "no commits"},
-				{"feat: endless", "author reviewer fixer reviewer fixer reviewer fixer reviewer", "waiting", "after 3 fixes"},
+				{"feat: endless", "author reviewer" + strings.Repeat(" fixer reviewer", 10), "waiting", "after 10 fixes"},
 				{"feat: last", "author reviewer", "done", ""},
 			}
 			var titles []string
