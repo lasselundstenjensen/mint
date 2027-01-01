@@ -71,6 +71,22 @@ mint review    # open the review UI in the browser, until Ctrl-C
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
 
+The agents of `mint run` reach their model through Claude Code, in one of two
+ways:
+
+- with a subscription: start `claude` once and sign in
+- with an API key: set it in the environment, and the endpoint too if it is
+  not Anthropic's own
+
+```sh
+export ANTHROPIC_API_KEY=...
+export ANTHROPIC_BASE_URL=https://llm-gateway.example.com  # optional
+mint run
+```
+
+If a key is set, Claude Code uses it even when you are signed in. mint itself
+never reads, stores or logs the key (ADR 0012).
+
 `mint review` and `mint status` share issues, PRs and reviews with other
 clones by themselves, through the remote `origin` or the only one there is
 (ADR 0009). Branches are never pushed; without the remote, work goes on.
