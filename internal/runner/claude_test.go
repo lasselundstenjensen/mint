@@ -69,6 +69,29 @@ func TestClaudeCode(t *testing.T) {
 	}
 }
 
+// TestClaudeCodeModelAccess: mint leaves it to Claude Code how to reach the
+// model, and has it keep the key from the agent's commands (R-AGT-10).
+//
+//	mint's environment: endpoint, key ──► claude ──► the agent's commands: no key
+func TestClaudeCodeModelAccess(t *testing.T) {
+	t.Setenv("ANTHROPIC_BASE_URL", "https://llm-gateway.example.com")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "gateway-key")
+	claude, dir := fakeClaude(t, `env > "$(dirname "$0")/env.txt"; echo '{"structured_output":{}}'`)
+	if _, err := claude.Run(context.Background(), task(t)); err != nil {
+		t.Fatal(err)
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, "env.txt"))
+	for _, want := range []string{"ANTHROPIC_BASE_URL=https://llm-gateway.example.com\n", "ANTHROPIC_AUTH_TOKEN=gateway-key\n", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1\n"} {
+		if !strings.Contains("\n"+string(env), "\n"+want) {
+			t.Errorf("claude did not get %q", want)
+		}
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args.txt"))
+	if !strings.Contains(string(args), `"deny":["Read(~/.claude/settings.json)"]`) {
+		t.Errorf("the agent can read the user's settings: %s", args)
+	}
+}
+
 // TestClaudeCodeFails: a run without an answer is an error that says why,
 // and what Claude Code wrote is kept for the log.
 func TestClaudeCodeFails(t *testing.T) {

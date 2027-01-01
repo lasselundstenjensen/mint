@@ -71,21 +71,31 @@ mint review    # open the review UI in the browser, until Ctrl-C
 Every command takes `--json` and `-C DIR`, and checks the `.mint/` layout
 first: run `mint init` to set it up or migrate it.
 
-The agents of `mint run` reach their model through Claude Code, in one of two
-ways:
+The agents of `mint run` reach their model through Claude Code. Any setup
+that works for `claude` on your machine works for mint, without an entry in
+`.mint/`:
 
-- with a subscription: start `claude` once and sign in
-- with an API key: set it in the environment, and the endpoint too if it is
-  not Anthropic's own
+| Setup | What to do |
+|---|---|
+| Claude subscription | start `claude` once and sign in |
+| Anthropic API key | set `ANTHROPIC_API_KEY` |
+| gateway, such as OpenRouter or your company's own | set `ANTHROPIC_BASE_URL`, and the key as `ANTHROPIC_AUTH_TOKEN` (bearer token) or `ANTHROPIC_API_KEY` (`x-api-key` header) |
 
-```sh
-export ANTHROPIC_API_KEY=...
-export ANTHROPIC_BASE_URL=https://llm-gateway.example.com  # optional
-mint run
+Set these in your shell, or under `env` in `~/.claude/settings.json`. For
+OpenRouter, the address is `https://openrouter.ai/api`, and
+`ANTHROPIC_API_KEY` has to be set but empty. The endpoint must speak
+Anthropic's API or that of a cloud provider; see
+[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect).
+
+If your gateway has other names for the models in `.mint/agents.yaml`, map
+them in `~/.claude/settings.json`, so that the file works for everyone:
+
+```json
+{ "modelOverrides": { "claude-opus-5-6": "anthropic/claude-opus-5.6" } }
 ```
 
-If a key is set, Claude Code uses it even when you are signed in. mint itself
-never reads, stores or logs the key (ADR 0012).
+mint itself never reads, stores or logs a key (ADR 0012), and the commands
+that an agent runs cannot see it.
 
 `mint review` and `mint status` share issues, PRs and reviews with other
 clones by themselves, through the remote `origin` or the only one there is
