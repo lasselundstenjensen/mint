@@ -61,7 +61,7 @@ func TestClaudeCode(t *testing.T) {
 		"--allowedTools\nBash,Edit(./**)\n",            // commands in the sandbox, files in Task.Dir
 		"--permission-mode\ndontAsk",                   // what is not allowed is denied, never asked
 		"--setting-sources\nuser\n--strict-mcp-config", // nothing the repository configures is loaded
-		"--safe-mode\n--disallowedTools\nmcp__*",        // nor what the user added for themselves
+		"--safe-mode\n--disallowedTools\nmcp__*",       // nor what the user added for themselves
 		`"failIfUnavailable":true`, `"allowUnsandboxedCommands":false`,
 	} {
 		if !strings.Contains(args, want) {
