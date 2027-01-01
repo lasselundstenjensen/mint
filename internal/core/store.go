@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -187,3 +188,7 @@ type SyncResult struct {
 
 // ErrConflict is wrapped when a sync finds records that cannot be merged.
 var ErrConflict = errors.New("conflict")
+
+// ErrNotApplicable is wrapped when a commit of a PR cannot be rebased onto
+// the target. It is an ErrConflict that someone has to resolve in the code.
+var ErrNotApplicable = fmt.Errorf("rebase %w", ErrConflict)
