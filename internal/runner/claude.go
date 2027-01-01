@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -39,8 +40,14 @@ type ClaudeCode struct {
 	Command string // "claude", or a path
 }
 
-// sandbox makes Claude Code run shell commands in its sandbox, or not start.
-const sandbox = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":true}}`
+// settings make Claude Code run shell commands in its sandbox, or not start,
+// and keep the user's settings, which can hold an API key, from the agent.
+const settings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":true},` +
+	`"permissions":{"deny":["Read(~/.claude/settings.json)"]}}`
+
+// hideKeys makes Claude Code keep API keys and tokens in its environment
+// from the commands it runs, so that an agent cannot commit them (R-AGT-10).
+const hideKeys = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1"
 
 // allowed is what the agent may do without asking, with the tools it has:
 //
@@ -71,10 +78,12 @@ func (c ClaudeCode) Run(ctx context.Context, task Task) (Result, error) {
 		"--permission-mode", "dontAsk", "--permission-prompts", "none",
 		// The repository's settings, hooks and MCP servers are not loaded.
 		"--setting-sources", "user", "--strict-mcp-config",
-		"--settings", sandbox,
+		"--settings", settings,
 		"--no-session-persistence",
 	)
 	cmd.Dir = task.Dir
+	// How to reach the model, such as ANTHROPIC_BASE_URL, is in the environment.
+	cmd.Env = append(os.Environ(), hideKeys)
 	cmd.Stdin = strings.NewReader(task.Input)
 	// SIGTERM lets Claude Code stop the commands it started.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }

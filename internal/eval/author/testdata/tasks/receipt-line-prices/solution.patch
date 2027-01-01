@@ -1,0 +1,24 @@
+diff --git a/receipt.go b/receipt.go
+--- a/receipt.go
++++ b/receipt.go
+@@ -10,7 +10,7 @@ import (
+ func SaveReceipt(dir string, n int, c Cart) error {
+ 	text := ""
+ 	for _, item := range c {
+-		text += fmt.Sprintf("%d x %s\n", item.Count, item.Name)
++		text += fmt.Sprintf("%d x %s: %d cents\n", item.Count, item.Name, item.Price*item.Count)
+ 	}
+ 	text += fmt.Sprintf("Total: %d cents\n", c.Total())
+ 	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.txt", n)), []byte(text), 0o600)
+diff --git a/receipt_test.go b/receipt_test.go
+--- a/receipt_test.go
++++ b/receipt_test.go
+@@ -12,7 +12,7 @@ func TestSaveReceipt(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	got, err := os.ReadFile(filepath.Join(dir, "7.txt"))
+-	if want := "2 x pen\nTotal: 300 cents\n"; err != nil || string(got) != want {
++	if want := "2 x pen: 300 cents\nTotal: 300 cents\n"; err != nil || string(got) != want {
+ 		t.Errorf("receipt %q (%v), want %q", got, err, want)
+ 	}
+ }

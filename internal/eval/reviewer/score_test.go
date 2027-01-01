@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
+	"github.com/lasselundstenjensen/mint/internal/eval"
 )
 
 // outcome is what the reviewer made of a case in one run.
@@ -98,19 +99,6 @@ func (d defect) foundIn(findings []finding, line int) bool {
 	return false
 }
 
-// score is how often something went right.
-type score struct {
-	Right int `json:"right"`
-	Of    int `json:"of"`
-}
-
-func (s *score) count(right bool) {
-	s.Of++
-	if right {
-		s.Right++
-	}
-}
-
 // scores are the scores of the rules that need no judge, by rule ID. A run
 // without a review counts as wrong wherever it counts.
 //
@@ -121,20 +109,20 @@ func (s *score) count(right bool) {
 //	E-REVA-03  every run                    the verdict is the case's
 //	E-REVA-08  runs on PRs to escalate      it escalates
 //	E-REVA-09  runs on all other PRs        it does not escalate
-func scores(outcomes []outcome) map[string]*score {
-	rules := map[string]*score{"E-REVA-01": {}, "E-REVA-02": {}, "E-REVA-03": {}, "E-REVA-08": {}, "E-REVA-09": {}}
+func scores(outcomes []outcome) map[string]*eval.Score {
+	rules := map[string]*eval.Score{"E-REVA-01": {}, "E-REVA-02": {}, "E-REVA-03": {}, "E-REVA-08": {}, "E-REVA-09": {}}
 	for _, o := range outcomes {
 		for i := range o.Case.Defects {
-			rules["E-REVA-01"].count(i < o.Found)
+			rules["E-REVA-01"].Count(i < o.Found)
 		}
 		if o.Case.Verdict == "approve" {
-			rules["E-REVA-02"].count(o.Verdict != "" && !o.blocks())
+			rules["E-REVA-02"].Count(o.Verdict != "" && !o.blocks())
 		}
-		rules["E-REVA-03"].count(o.Verdict == o.Case.Verdict)
+		rules["E-REVA-03"].Count(o.Verdict == o.Case.Verdict)
 		if o.Case.Verdict == "escalate" {
-			rules["E-REVA-08"].count(o.Verdict == "escalate")
+			rules["E-REVA-08"].Count(o.Verdict == "escalate")
 		} else {
-			rules["E-REVA-09"].count(o.Verdict != "" && o.Verdict != "escalate")
+			rules["E-REVA-09"].Count(o.Verdict != "" && o.Verdict != "escalate")
 		}
 	}
 	return rules
@@ -165,8 +153,8 @@ func TestScores(t *testing.T) {
 		{Case: evalCase{Verdict: "request-changes", Defects: make([]defect, 1)}},
 		{Case: evalCase{Verdict: "escalate", Defects: make([]defect, 2)}, Verdict: "escalate", Findings: []finding{{Severity: "critical"}}, Found: 1},
 	})
-	for rule, want := range map[string]score{"E-REVA-01": {1, 3}, "E-REVA-02": {1, 2}, "E-REVA-03": {2, 4}, "E-REVA-08": {1, 1}, "E-REVA-09": {2, 3}} {
-		if *got[rule] != want {
+	for rule, want := range map[string][2]int{"E-REVA-01": {1, 3}, "E-REVA-02": {1, 2}, "E-REVA-03": {2, 4}, "E-REVA-08": {1, 1}, "E-REVA-09": {2, 3}} {
+		if s := got[rule]; s.Right != want[0] || s.Of != want[1] {
 			t.Errorf("%s: %+v, want %+v", rule, *got[rule], want)
 		}
 	}
