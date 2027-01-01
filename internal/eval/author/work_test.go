@@ -15,10 +15,10 @@ import (
 // about how good that is: see task.score.
 type work struct {
 	eval.Run
-	Task  string // its name
-	Asked string // question or adr, if it asked for one
-	PR    bool   // it opened one
-	Patch string // what the PR changes
+	Task  string `json:"task"`  // its name
+	Asked string `json:"asked"` // question or adr, if it asked for one
+	PR    bool   `json:"pr"`    // it opened one
+	Patch string `json:"patch"` // what the PR changes
 }
 
 // onlyAuthor ends the run of an issue once its PR is open.

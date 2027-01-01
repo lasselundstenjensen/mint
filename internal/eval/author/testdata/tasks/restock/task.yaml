@@ -8,4 +8,3 @@ issue:
 
     It also has to work for items we never had before, and for a shop that
     opened with nothing at all, NewStock(nil).
-paths: [stock.go, stock_test.go]

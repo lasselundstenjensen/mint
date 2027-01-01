@@ -50,13 +50,13 @@ func scoreAll(t *testing.T, done []work) []outcome {
 	}
 	var outcomes []outcome
 	for _, c := range loadCases(t) {
-		if len(by[c.Name]) > 0 {
+		if c.known && len(by[c.Name]) > 0 {
 			outcomes = append(outcomes, c.score(t, by[c.Name])...)
 			delete(by, c.Name)
 		}
 	}
 	for name := range by {
-		t.Fatalf("there is no case %s", name)
+		t.Fatalf("there is no answer for case %s", name)
 	}
 	return outcomes
 }
@@ -117,12 +117,12 @@ func (o outcome) blocks() bool {
 //	wrong     (failed)   -          0 of 1   no         -    no   -    no
 //	critical  escalate   critical   1 of 2   yes, no    -    yes  yes  -
 func TestScores(t *testing.T) {
-	clean := evalCase{Verdict: "approve"}
+	clean := evalCase{answer: answer{Verdict: "approve"}}
 	got := scores([]outcome{
 		{Case: clean, work: work{Verdict: "approve", Findings: []finding{{Severity: "minor"}}}},
 		{Case: clean, work: work{Verdict: "request-changes", Findings: []finding{{Severity: "blocking"}}}},
-		{Case: evalCase{Verdict: "request-changes", Defects: make([]defect, 1)}},
-		{Case: evalCase{Verdict: "escalate", Defects: make([]defect, 2)}, work: work{Verdict: "escalate", Findings: []finding{{Severity: "critical"}}}, Found: 1},
+		{Case: evalCase{answer: answer{Verdict: "request-changes", Defects: make([]defect, 1)}}},
+		{Case: evalCase{answer: answer{Verdict: "escalate", Defects: make([]defect, 2)}}, work: work{Verdict: "escalate", Findings: []finding{{Severity: "critical"}}}, Found: 1},
 	})
 	for rule, want := range map[string][2]int{"E-REVA-01": {1, 3}, "E-REVA-02": {1, 2}, "E-REVA-03": {2, 4}, "E-REVA-08": {1, 1}, "E-REVA-09": {2, 3}} {
 		if s := got[rule]; s.Right != want[0] || s.Of != want[1] {

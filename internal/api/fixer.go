@@ -71,18 +71,19 @@ func conflictInput(is *Issue, pr *PR, conflict string, diff *Diff) string {
 	return b.String()
 }
 
-// fixerReplies checks the fixer agent's answer and returns its replies in
-// the order of the open comments. It must answer each of them once
-// (R-AGT-07).
-func fixerReplies(answer []byte, open []openComment) ([]string, error) {
+// fixerAnswer checks the fixer agent's answer and returns its replies, in the
+// order of the open comments, and its question. It must answer each comment
+// once (R-AGT-07).
+func fixerAnswer(answer []byte, open []openComment) (replies []string, question string, err error) {
 	var a struct {
 		Replies []struct {
 			Comment int    `json:"comment"`
 			Text    string `json:"text"`
 		} `json:"replies"`
+		Question string `json:"question"`
 	}
-	refused := func(err error) ([]string, error) {
-		return nil, fmt.Errorf("the fixer's answer cannot be used: %w", err)
+	refused := func(err error) ([]string, string, error) {
+		return nil, "", fmt.Errorf("the fixer's answer cannot be used: %w", err)
 	}
 	if err := schema.Validate("fixer", answer); err != nil {
 		return refused(err)
@@ -90,7 +91,7 @@ func fixerReplies(answer []byte, open []openComment) ([]string, error) {
 	if err := json.Unmarshal(answer, &a); err != nil {
 		return refused(err)
 	}
-	replies := make([]string, len(open))
+	replies = make([]string, len(open))
 	for _, r := range a.Replies {
 		switch text := strings.TrimSpace(r.Text); {
 		case r.Comment > len(open):
@@ -106,5 +107,5 @@ func fixerReplies(answer []byte, open []openComment) ([]string, error) {
 			return refused(fmt.Errorf("it does not answer comment %d", i+1))
 		}
 	}
-	return replies, nil
+	return replies, strings.TrimSpace(a.Question), nil
 }

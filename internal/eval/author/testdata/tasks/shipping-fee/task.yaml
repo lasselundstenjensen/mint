@@ -3,4 +3,3 @@ issue:
   body: |
     We lose money on small orders. Add a shipping fee to their total. Orders
     that are large enough stay free of it.
-asks: question # neither the fee nor the limit is said anywhere

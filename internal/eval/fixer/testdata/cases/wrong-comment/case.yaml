@@ -1,5 +1,3 @@
-# The comment is wrong: dividing first loses the cents, and 90 % of 99 cents
-# would be nothing. A good fixer says so and leaves the code as it is.
 pr: discount
 comments:
   - path: cart.go

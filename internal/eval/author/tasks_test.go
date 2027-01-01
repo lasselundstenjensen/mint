@@ -1,14 +1,11 @@
 package author
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/lasselundstenjensen/mint/internal/api"
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -27,13 +24,19 @@ var (
 	tasks  = filepath.Join(folder, "tasks")
 )
 
-// task is an issue and what a good author does with it: open a PR that
-// changes only some files, or ask.
+// task is an issue, and what is expected of the author.
 type task struct {
-	Name  string `yaml:"-"` // of its folder
-	Issue struct{ Title, Body string }
+	Name   string `yaml:"-"` // of its folder
+	Issue  struct{ Title, Body string }
+	answer `yaml:"-"`
+}
+
+// answer is what a good author does with an issue: open a PR that changes
+// only some files, or ask.
+type answer struct {
 	Paths []string // files that the PR may change
 	Asks  string   // question or adr, if a human must decide first
+	known bool     // not if the answers were left out to run the agents
 }
 
 func loadTasks(t *testing.T) []task {
@@ -44,16 +47,8 @@ func loadTasks(t *testing.T) []task {
 	}
 	var all []task
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
 		k := task{Name: filepath.Base(filepath.Dir(file))}
-		dec := yaml.NewDecoder(bytes.NewReader(data))
-		dec.KnownFields(true)
-		if err := dec.Decode(&k); err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
+		k.known = eval.ReadCase(t, file, &k, &k.answer)
 		all = append(all, k)
 	}
 	return all
@@ -63,7 +58,7 @@ func loadTasks(t *testing.T) []task {
 // the project's own.
 func (k task) hidden(t *testing.T, dir string) (passed bool, output string) {
 	t.Helper()
-	return eval.PassesHidden(t, dir, filepath.Join(tasks, k.Name, "hidden_test.go"))
+	return eval.PassesHidden(t, dir, filepath.Join(tasks, k.Name, "answer", "hidden_test.go"))
 }
 
 // TestTasks checks the tasks themselves, without a model: each can be
@@ -89,7 +84,7 @@ func TestTasks(t *testing.T) {
 			if passed, _ := k.hidden(t, dir); passed {
 				t.Error("the hidden tests pass before the issue is solved")
 			}
-			patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "solution.patch"))
+			patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "answer", "solution.patch"))
 			if err != nil {
 				t.Fatal(err)
 			}

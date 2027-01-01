@@ -12,16 +12,16 @@ import (
 // how good that is: see evalCase.score.
 type work struct {
 	eval.Run
-	Case     string // its name
-	Verdict  string // empty if the run gave no review
-	Findings []finding
+	Case     string    `json:"case"`    // its name
+	Verdict  string    `json:"verdict"` // empty if the run gave no review
+	Findings []finding `json:"findings"`
 }
 
 type finding struct {
-	Path      string
-	StartLine int `json:"start_line"`
-	EndLine   int `json:"end_line"`
-	Severity  string
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+	Severity  string `json:"severity"`
 }
 
 // review has mint run the reviewer on the case, once. It uses nothing of

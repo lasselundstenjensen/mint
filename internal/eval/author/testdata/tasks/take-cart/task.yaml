@@ -7,4 +7,3 @@ issue:
     returns false if it took nothing:
 
         func (s *Stock) TakeCart(c Cart) bool
-paths: [stock.go, stock_test.go, cart.go, cart_test.go]

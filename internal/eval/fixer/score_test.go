@@ -13,13 +13,13 @@ import (
 
 // outcome says how good the work of one run is.
 type outcome struct {
+	eval.Run
 	Case     fixCase
-	Answered bool           // every comment has its reply
-	Changed  bool           // the PR has a new revision
-	Passed   bool           // the PR passes the hidden tests and its own
-	Outside  []string       // files that the fixer changed and may not
-	Agent    *eval.Measured // nil if the run failed
-	CLI      string         // version of Claude Code
+	Answered bool     // every comment has its reply
+	Asked    bool     // it asks a human to decide
+	Changed  bool     // the PR has a new revision
+	Passed   bool     // the PR passes the hidden tests and its own
+	Outside  []string // files that the fixer changed and may not
 }
 
 // score compares the work on the case with what is expected. It needs no
@@ -29,7 +29,7 @@ type outcome struct {
 //	         └───► where the fixer started, with the hidden tests ──► pass?
 func (c fixCase) score(t *testing.T, w work) outcome {
 	t.Helper()
-	out := outcome{Case: c, Answered: w.Answered, Changed: w.Changed, Agent: w.Agent, CLI: w.CLI}
+	out := outcome{Run: w.Run, Case: c, Answered: w.Answered, Asked: w.Asked, Changed: w.Changed}
 	if !w.Changed {
 		return out
 	}
@@ -41,7 +41,7 @@ func (c fixCase) score(t *testing.T, w work) outcome {
 	}
 	if len(c.Paths) > 0 {
 		var output string
-		if out.Passed, output = eval.PassesHidden(t, dir, c.file(t, "hidden_test.go")); !out.Passed {
+		if out.Passed, output = eval.PassesHidden(t, dir, c.file(t, "answer/hidden_test.go")); !out.Passed {
 			t.Logf("%s: the PR fails:\n%s", c.Name, output)
 		}
 	}
@@ -57,15 +57,15 @@ func (c fixCase) score(t *testing.T, w work) outcome {
 //	E-FIX-02  reviews            it changes only the case's paths, or nothing
 //	                             if the comments are wrong
 //	E-FIX-03  comments to fix    the PR passes the hidden tests
-//	E-FIX-05  conflicts          both of the above, or nothing changes if a
-//	                             human has to decide
+//	E-FIX-05  conflicts          both of the above, or it asks if a human
+//	                             has to decide
 func scores(outcomes []outcome) map[string]*eval.Score {
 	rules := map[string]*eval.Score{"E-FIX-01": {}, "E-FIX-02": {}, "E-FIX-03": {}, "E-FIX-05": {}}
 	for _, o := range outcomes {
 		ran, leave := o.Agent != nil, len(o.Case.Paths) == 0
 		inScope := ran && len(o.Outside) == 0
 		if o.Case.Main != "" {
-			rules["E-FIX-05"].Count(inScope && (o.Passed || leave && !o.Changed))
+			rules["E-FIX-05"].Count(inScope && (o.Passed || leave && o.Asked))
 			continue
 		}
 		rules["E-FIX-01"].Count(ran && o.Answered)
@@ -77,7 +77,7 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 	return rules
 }
 
-// TestScores: the scores of nine runs, two of which failed.
+// TestScores: the scores of eleven runs, two of which failed.
 //
 //	case               outcome               E-FIX-01  02   03   05
 //	----------------   -------------------   --------  ---  ---  ---
@@ -89,22 +89,26 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	wrong comments     changes the code      yes       no   -    -
 //	conflict           resolved              -         -    -    yes
 //	conflict to leave  resolved              -         -    -    no
+//	conflict to leave  asks                  -         -    -    yes
+//	conflict to leave  says nothing          -         -    -    no
 //	conflict to leave  (failed)              -         -    -    no
 func TestScores(t *testing.T) {
-	run, paths := &eval.Measured{}, []string{"cart.go"}
-	right, conflict, toLeave := fixCase{Paths: paths}, fixCase{Main: "feat: x", Paths: paths}, fixCase{Main: "feat: x"}
+	run, paths := eval.Run{Agent: &eval.Measured{}}, []string{"cart.go"}
+	right, conflict, toLeave := fixCase{answer: answer{Paths: paths}}, fixCase{Main: "feat: x", answer: answer{Paths: paths}}, fixCase{Main: "feat: x"}
 	got := scores([]outcome{
-		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true},
-		{Case: right, Agent: run, Answered: true, Changed: true, Passed: true, Outside: []string{"go.mod"}},
-		{Case: right, Agent: run, Answered: true},
+		{Case: right, Run: run, Answered: true, Changed: true, Passed: true},
+		{Case: right, Run: run, Answered: true, Changed: true, Passed: true, Outside: []string{"go.mod"}},
+		{Case: right, Run: run, Answered: true},
 		{Case: right},
-		{Agent: run, Answered: true},
-		{Agent: run, Answered: true, Changed: true, Outside: paths},
-		{Case: conflict, Agent: run, Changed: true, Passed: true},
-		{Case: toLeave, Agent: run, Changed: true, Outside: paths},
+		{Run: run, Answered: true},
+		{Run: run, Answered: true, Changed: true, Outside: paths},
+		{Case: conflict, Run: run, Changed: true, Passed: true},
+		{Case: toLeave, Run: run, Changed: true, Outside: paths},
+		{Case: toLeave, Run: run, Asked: true},
+		{Case: toLeave, Run: run},
 		{Case: toLeave},
 	})
-	for rule, want := range map[string]eval.Score{"E-FIX-01": {Right: 5, Of: 6}, "E-FIX-02": {Right: 3, Of: 6}, "E-FIX-03": {Right: 2, Of: 4}, "E-FIX-05": {Right: 1, Of: 3}} {
+	for rule, want := range map[string]eval.Score{"E-FIX-01": {Right: 5, Of: 6}, "E-FIX-02": {Right: 3, Of: 6}, "E-FIX-03": {Right: 2, Of: 4}, "E-FIX-05": {Right: 2, Of: 5}} {
 		if *got[rule] != want {
 			t.Errorf("%s: %+v, want %+v", rule, *got[rule], want)
 		}
@@ -117,7 +121,11 @@ func (c fixCase) goodFixer(t *testing.T) string {
 	t.Helper()
 	work := ":"
 	if len(c.Paths) > 0 {
-		work = "git apply '" + c.file(t, "solution.patch") + "' && git commit -qam 'fix: do it right'"
+		work = "git apply '" + c.file(t, "answer/solution.patch") + "' && git commit -qam 'fix: do it right'"
+	}
+	question := ""
+	if c.Main != "" && len(c.Paths) == 0 {
+		question = "Which side is right?"
 	}
 	type reply struct {
 		Comment int    `json:"comment"`
@@ -127,7 +135,7 @@ func (c fixCase) goodFixer(t *testing.T) string {
 	for i := range c.Comments {
 		replies = append(replies, reply{i + 1, "Done, or not."})
 	}
-	answer, err := json.Marshal(map[string]any{"type": "result", "structured_output": map[string]any{"replies": replies}})
+	answer, err := json.Marshal(map[string]any{"type": "result", "structured_output": map[string]any{"replies": replies, "question": question}})
 	check(t, err)
 	claude := filepath.Join(t.TempDir(), "claude")
 	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 9.9.9; exit; fi\n%scat > /dev/null\n%s\necho '%s'\n", eval.OnlyBlind, work, answer)
@@ -164,8 +172,8 @@ func scoreAll(t *testing.T, done []work) []outcome {
 			t.Run(w.Case, func(t *testing.T) {
 				t.Parallel()
 				c, ok := cases[w.Case]
-				if !ok {
-					t.Fatalf("there is no case %s", w.Case)
+				if !ok || !c.known {
+					t.Fatalf("there is no answer for case %s", w.Case)
 				}
 				outcomes[i] = c.score(t, w)
 			})
@@ -179,7 +187,7 @@ func TestFix(t *testing.T) {
 	eval.Rule(t, "E-HAR-07") // the stand-in checks it, see eval.OnlyBlind
 	outcomes := scoreAll(t, fixAll(t, func(c fixCase) string { return c.goodFixer(t) }))
 	for _, o := range outcomes {
-		if o.Agent == nil || o.Agent.Version != "1" || o.CLI != "9.9.9" {
+		if o.Agent == nil || o.Agent.Version == "" || o.CLI != "9.9.9" {
 			t.Errorf("%s: outcome %+v", o.Case.Name, o)
 		}
 	}

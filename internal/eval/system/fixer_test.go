@@ -40,7 +40,7 @@ func TestFixerAgent(t *testing.T) {
 				Comments: []api.CommentInput{{Path: "x.go", StartLine: 1, Body: "Say what x is."}}}))
 			eval.Git(t, dir, "checkout", "-q", "main") // the fixer needs the PR's branch
 
-			claude, bin := writerStandIn(t, c.work, `{"replies":[{"comment":1,"text":"`+c.reply+`"}]}`)
+			claude, bin := writerStandIn(t, c.work, `{"replies":[{"comment":1,"text":"`+c.reply+`"}],"question":""}`)
 			got := must[[]api.RunResult](t)(svc.Run(ctx, []string{issue}, svc.ClaudeCode(claude)))[0]
 			if got.Outcome != "waiting" || !strings.Contains(got.Why, c.why) {
 				t.Fatalf("run: %+v, want it to wait because %q", got, c.why)

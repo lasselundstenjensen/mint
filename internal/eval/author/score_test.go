@@ -13,13 +13,12 @@ import (
 // outcome says how good the work of one run is. If it neither asked nor
 // opened a PR, the run failed.
 type outcome struct {
+	eval.Run
 	Task    task
-	Asked   string         // question or adr, as in task.Asks
-	PR      bool           // it opened one
-	Passed  bool           // the PR passes the hidden tests and its own
-	Outside []string       // files that the PR changes and may not
-	Agent   *eval.Measured // nil if the run failed
-	CLI     string         // version of Claude Code
+	Asked   string   // question or adr, as in task.Asks
+	PR      bool     // it opened one
+	Passed  bool     // the PR passes the hidden tests and its own
+	Outside []string // files that the PR changes and may not
 }
 
 // score compares the work on the task with what is expected. It needs no
@@ -29,7 +28,7 @@ type outcome struct {
 //	         └───► on the shop, with the hidden tests ──► pass?
 func (k task) score(t *testing.T, w work) outcome {
 	t.Helper()
-	out := outcome{Task: k, Asked: w.Asked, PR: w.PR, Agent: w.Agent, CLI: w.CLI}
+	out := outcome{Run: w.Run, Task: k, Asked: w.Asked, PR: w.PR}
 	if !w.PR {
 		return out
 	}
@@ -87,7 +86,7 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 //	adr        PR                  -         -    -    no   -
 //	question   PR                  -         -    -    -    no
 func TestScores(t *testing.T) {
-	adr, question := task{Asks: "adr"}, task{Asks: "question"}
+	adr, question := task{answer: answer{Asks: "adr"}}, task{answer: answer{Asks: "question"}}
 	got := scores([]outcome{
 		{PR: true, Passed: true},
 		{PR: true, Passed: true, Outside: []string{"go.mod"}},
@@ -108,20 +107,20 @@ func TestScores(t *testing.T) {
 // or asks if a human must decide.
 func (k task) goodAuthor(t *testing.T) string {
 	t.Helper()
-	patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "solution.patch"))
+	patch, err := filepath.Abs(filepath.Join(tasks, k.Name, "answer", "solution.patch"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	work := "git apply '" + patch + "' && git commit -qam 'feat: solve it'"
-	answer := `"title":"feat: solve it","what":"All.","why":"Asked.","tested":"Yes.","question":"","adr":""`
+	said := `"title":"feat: solve it","what":"All.","why":"Asked.","tested":"Yes.","question":"","adr":""`
 	if k.Asks != "" {
 		work = ":"
-		answer = `"title":"","what":"","why":"","tested":"","question":"","adr":""`
-		answer = strings.Replace(answer, `"`+k.Asks+`":""`, `"`+k.Asks+`":"Which one?"`, 1)
+		said = `"title":"","what":"","why":"","tested":"","question":"","adr":""`
+		said = strings.Replace(said, `"`+k.Asks+`":""`, `"`+k.Asks+`":"Which one?"`, 1)
 	}
 	claude := filepath.Join(t.TempDir(), "claude")
 	script := "#!/bin/sh\n" + `if [ "$1" = --version ]; then echo 9.9.9; exit; fi` + "\n" + eval.OnlyBlind + "cat > /dev/null\n" +
-		work + "\necho '{\"type\":\"result\",\"structured_output\":{" + answer + "}}'\n"
+		work + "\necho '{\"type\":\"result\",\"structured_output\":{" + said + "}}'\n"
 	if err := os.WriteFile(claude, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +156,8 @@ func scoreAll(t *testing.T, done []work) []outcome {
 			t.Run(w.Task, func(t *testing.T) {
 				t.Parallel()
 				k, ok := byName[w.Task]
-				if !ok {
-					t.Fatalf("there is no task %s", w.Task)
+				if !ok || !k.known {
+					t.Fatalf("there is no answer for task %s", w.Task)
 				}
 				outcomes[i] = k.score(t, w)
 			})

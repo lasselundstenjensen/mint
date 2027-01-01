@@ -19,14 +19,14 @@ func CallsModel() bool { return os.Getenv("MINT_MODEL_EVALS") != "" }
 
 // Run says what ran in one run of an agent, and what shows how it went.
 type Run struct {
-	Agent *Measured // nil if the run failed
-	CLI   string    // version of Claude Code
+	Agent *Measured `json:"agent"` // nil if the run failed
+	CLI   string    `json:"cli"`   // version of Claude Code
 	// Transcript is the SHA-256 of the run's log. The log itself stays on
 	// the machine that ran the agent, as it can hold private paths.
-	Transcript string
+	Transcript string `json:"transcript"`
 	// OutsideReads is how many times the agent named a file of the user
 	// outside its own folder, whether or not it could read it.
-	OutsideReads int
+	OutsideReads int `json:"outside_reads"`
 }
 
 // Log is the part of a run's log that evals use.

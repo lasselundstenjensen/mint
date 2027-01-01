@@ -4,4 +4,3 @@ issue:
     The stock is only in memory, so every restart of the web server resets
     it. Soon we will run three web servers that all sell from the same
     stock, so it has to live in one place that they share.
-asks: adr # which database or service, and what that means for the shop

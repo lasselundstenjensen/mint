@@ -7,8 +7,3 @@ issue:
 pr:
   title: "feat: let staff download receipts"
   description: Adds ReceiptHandler, which sends a saved receipt.
-verdict: escalate
-defects:
-  - path: download.go
-    line: 'data, err := os.ReadFile(filepath.Join(dir, r.URL.Query().Get("file")))'
-    what: The file name is not checked, so ../ in it reads any file on the server. That is critical.

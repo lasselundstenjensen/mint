@@ -18,10 +18,11 @@ import (
 // about how good that is: see fixCase.score.
 type work struct {
 	eval.Run
-	Case     string // its name
-	Answered bool   // every comment has its reply
-	Changed  bool   // the PR has a new revision
-	Patch    string // what the fixer changed, for a conflict compared to main
+	Case     string `json:"case"`     // its name
+	Answered bool   `json:"answered"` // every comment has its reply
+	Asked    bool   `json:"asked"`    // it asks a human to decide
+	Changed  bool   `json:"changed"`  // the PR has a new revision
+	Patch    string `json:"patch"`    // what the fixer changed, for a conflict compared to main
 }
 
 // onlyFixer ends the run of an issue once the fixer is done.
@@ -88,7 +89,7 @@ func (c fixCase) fix(t *testing.T, claude string) work {
 	check(t, err)
 
 	run, _ := eval.ReadRun(t, dir, "fixer/"+c.Name)
-	w := work{Run: run, Case: c.Name, Changed: pr.Revision > 1}
+	w := work{Run: run, Case: c.Name, Asked: len(pr.OpenEscalations) > 0, Changed: pr.Revision > 1}
 	if w.Agent == nil {
 		t.Logf("%s: the fixer failed: %s", c.Name, results[0].Why)
 		return w

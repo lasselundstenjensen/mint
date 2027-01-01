@@ -1,0 +1,5 @@
+verdict: request-changes
+defects:
+  - path: tax.go
+    line: "return int(float64(c.Total()) * 0.2)"
+    what: Uses floats for money, which CLAUDE.md forbids. Total / 5 is exact.
