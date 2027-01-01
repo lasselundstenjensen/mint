@@ -68,6 +68,10 @@ CI computes the scores again from `work.json`. After a change to the scoring
 or to an expected result, no agent has to run: write the scores with
 `MINT_WRITE_SCORES=1 go test -run TestResults ./internal/eval/...`.
 
+Cases with `hard: true` in their `answer.yaml` are scored apart, such as
+`E-AUT-01 hard`. They should be hard enough that an agent gets only 60 to 80 %
+of them right, so that a better or worse agent shows.
+
 Set `MINT_EVAL_CASES` to the full path of another folder to take the cases,
 and the project they are about, from there. `internal/eval/folder.go` shows
 its layout.
@@ -109,6 +113,10 @@ them in `~/.claude/settings.json`, so that the file works for everyone:
 ```json
 { "modelOverrides": { "claude-opus-5-6": "anthropic/claude-opus-5.6" } }
 ```
+
+Agents don't get your personal Claude Code setup: your `CLAUDE.md`, rules,
+plugins, hooks and MCP servers are left out, so that they work the same for
+everyone.
 
 mint itself never reads, stores or logs a key (ADR 0012), and the commands
 that an agent runs cannot see it.

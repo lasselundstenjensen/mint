@@ -1,0 +1,7 @@
+comments:
+  - path: holds.go
+    line: "if _, ok := h.open[number]; !ok {"
+    body: Is a hold that ran out always gone when we get here?
+  - path: holds.go
+    line: "held, ok := h.open[number]"
+    body: What happens if a customer presses Cancel twice, or if somebody asks for pieces at the same moment?

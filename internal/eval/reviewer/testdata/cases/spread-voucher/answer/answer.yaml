@@ -1,0 +1,8 @@
+hard: true
+verdict: request-changes
+defects:
+  - path: voucher.go
+    line: "parts[i]++"
+    what: |
+      The cents that are left go to the first lines, whatever they cost. A
+      free sample at the start of the cart gets a cent, more than it costs.

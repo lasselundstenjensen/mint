@@ -1,0 +1,2 @@
+hard: true
+paths: [voucher.go, voucher_test.go]

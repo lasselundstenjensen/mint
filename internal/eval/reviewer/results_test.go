@@ -10,7 +10,7 @@ import (
 const runsPerCase = 5 // the reviewer does not say the same each time (R-EVAL-05)
 
 func newResults(outcomes []outcome) eval.Results {
-	r := eval.Results{Scores: scores(outcomes)}
+	r := eval.Results{Scores: eval.Tiers(outcomes, func(o outcome) bool { return o.Case.Hard }, scores)}
 	for _, o := range outcomes {
 		r.Add(o.Case.Name, o.work.Verdict, o.Run)
 	}

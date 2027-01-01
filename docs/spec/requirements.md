@@ -328,7 +328,7 @@ Agents are participants that act through the service API, like any front-end.
 | R-AGT-08 | Agents MUST NOT approve their own PRs, merge, change policy or config, or rewrite history. | yes |
 | R-AGT-09 | Agents MUST NOT disable, skip or weaken tests or checks to make a PR pass. | yes |
 | R-AGT-10 | Agents MUST NOT write secrets or credentials into commits, issues, PRs or reviews. | yes |
-| R-AGT-11 | Agent runs MUST be reproducible enough to evaluate: inputs, config and outputs, with a transcript of what the agent did, are logged, in `.git/mint/runs/` on the machine that ran the agent. | yes |
+| R-AGT-11 | Agent runs MUST be reproducible enough to evaluate: inputs, config and outputs, with a transcript of what the agent did, are logged, in `.git/mint/runs/` on the machine that ran the agent. An agent MUST NOT get the personal instructions, plugins, hooks or tools of the user who runs mint. | yes |
 | R-AGT-12 | Each agent MUST have a versioned eval suite (see §16) and a recorded baseline score; an agent change that regresses below baseline MUST NOT merge. | yes |
 | R-AGT-13 | Agents MUST behave the same in local and GitHub mode; the backend is invisible to them. | yes |
 | R-AGT-14 | The agents mint runs MUST be listed in a committed `.mint/agents.yaml`: name, role (R-AGT-01), version, model ID, prompt file in `.mint/`, and a time limit per run. Names are unique, and `mint` is reserved. Without the file there are no agents (ADR 0012). | yes |

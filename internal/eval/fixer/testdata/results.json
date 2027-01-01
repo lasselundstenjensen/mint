@@ -10,11 +10,23 @@
       "right": 15,
       "of": 15
     },
+    "E-FIX-01 hard": {
+      "right": 10,
+      "of": 10
+    },
     "E-FIX-02": {
       "right": 15,
       "of": 15
     },
+    "E-FIX-02 hard": {
+      "right": 10,
+      "of": 10
+    },
     "E-FIX-03": {
+      "right": 10,
+      "of": 10
+    },
+    "E-FIX-03 hard": {
       "right": 10,
       "of": 10
     },
@@ -23,7 +35,7 @@
       "of": 10
     }
   },
-  "outside_reads": 22,
+  "outside_reads": 0,
   "verdicts": {
     "conflict-deposit": [
       "change",
@@ -40,6 +52,20 @@
       "question"
     ],
     "discount-off-by-one": [
+      "change",
+      "change",
+      "change",
+      "change",
+      "change"
+    ],
+    "hold-while-paying": [
+      "change",
+      "change",
+      "change",
+      "change",
+      "change"
+    ],
+    "monthly-report": [
       "change",
       "change",
       "change",

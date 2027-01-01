@@ -1,0 +1,14 @@
+issue:
+  title: Let friends split a payment
+  body: |
+    Two to four friends can pay one cart together. Split the total into equal
+    parts. If it does not come out even, the first ones pay one cent more.
+
+    The form only offers 2, 3 and 4, and the server already refuses any other
+    number before it gets here, so this does not need to check it again. An
+    empty cart never gets to the payment.
+pr:
+  title: "feat: split a payment between friends"
+  description: |
+    Adds Cart.Split. It takes the parts off one after the other, each from
+    what is still open, so that they always add up.

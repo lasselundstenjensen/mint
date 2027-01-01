@@ -1,0 +1,19 @@
+issue:
+  title: Hold the pieces while a customer pays
+  body: |
+    Customers lose their items while they type in their card number. Hold the
+    pieces for 15 minutes:
+
+    - Hold takes pieces from the stock and gives the hold a number.
+    - Confirm turns a hold into a sale. It returns false if there is no such
+      hold, or if its 15 minutes are over.
+    - Cancel gives the pieces back at once.
+    - The pieces of a hold that ran out go back to the stock by themselves:
+      Available counts them, and others can hold them.
+    - No piece may go back to the stock twice.
+pr:
+  title: "feat: hold the pieces while a customer pays"
+  description: |
+    Adds Holds, which takes pieces from a Stock for 15 minutes. Holds that ran
+    out are swept whenever somebody asks for pieces, so there is no background
+    job. The time is a parameter, to keep the tests fast.

@@ -1,0 +1,18 @@
+hard: true
+verdict: request-changes
+defects:
+  - path: report.go
+    line: "if order.Cancelled || !order.PaidAt.After(start) || !order.PaidAt.Before(end) {"
+    what: |
+      An order paid at midnight exactly, when the month begins, is in no month:
+      After leaves it out here, and Before in the month that ends.
+  - path: report.go
+    line: "line.Share = (line.Revenue*100 + total/2) / total // rounded"
+    what: |
+      Each share is rounded for itself, so together they are not always 100.
+      Three items with the same revenue have 33 % each, 99 in all.
+  - path: report.go
+    line: "sort.Slice(report, func(i, j int) bool { return report[i].Revenue > report[j].Revenue })"
+    what: |
+      sort.Slice does not keep the order of equal elements, so the order by
+      name is lost for more than a few items. It needs to compare names too.

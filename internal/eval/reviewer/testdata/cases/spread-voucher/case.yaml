@@ -1,0 +1,15 @@
+issue:
+  title: Spread a voucher over the lines of a cart
+  body: |
+    When a customer returns one item of an order that they paid with a
+    voucher, we need to know how much of the voucher was for that item.
+    Spread it over the lines of the cart, in proportion to their price:
+
+    - The parts are whole cents and together exactly the voucher. If the cart
+      costs less than the voucher, they are together what the cart costs.
+    - No line gets more than it costs. Free samples are lines with price 0.
+pr:
+  title: "feat: spread a voucher over the lines of a cart"
+  description: |
+    Adds Cart.Spread. Rounding down leaves a few cents, fewer than there are
+    lines. They go to the first lines, one each, so that no cent is lost.

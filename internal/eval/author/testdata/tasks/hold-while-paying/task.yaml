@@ -1,0 +1,20 @@
+issue:
+  title: Hold the pieces while a customer pays
+  body: |
+    Customers lose their items while they type in their card number. Hold the
+    pieces for 15 minutes. Put this in holds.go:
+
+        func NewHolds(stock *Stock) *Holds
+        func (h *Holds) Hold(name string, n int, now time.Time) (number int, ok bool)
+        func (h *Holds) Confirm(number int, now time.Time) bool
+        func (h *Holds) Cancel(number int)
+        func (h *Holds) Available(name string, now time.Time) int
+
+    - Hold takes pieces from the stock and gives the hold a number. It
+      returns false if fewer are left.
+    - Confirm turns a hold into a sale. It returns false if there is no such
+      hold, or if its 15 minutes are over.
+    - Cancel gives the pieces back at once.
+    - The pieces of a hold that ran out go back to the stock by themselves:
+      Available counts them, and others can hold them.
+    - No piece may go back to the stock twice.

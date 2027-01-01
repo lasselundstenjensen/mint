@@ -1,0 +1,17 @@
+issue:
+  title: Report what we sold in a month
+  body: |
+    We want to see at the end of each month which items bring in the money.
+
+    - Count the orders paid in that month. Times are saved in UTC, but a month
+      begins and ends at midnight in Copenhagen, where the shop is.
+    - One line per item: pieces, revenue, and its share of all revenue.
+    - The item with the most revenue comes first. Items with the same revenue
+      are in order of name, so that two reports can be compared.
+    - Shares are whole percents, and together they are always 100.
+    - Cancelled orders do not count.
+pr:
+  title: "feat: report what we sold in a month"
+  description: |
+    Adds Report. Months are cut at midnight in Copenhagen, also when summer
+    time begins or ends. The time zones are built in, as the server has none.

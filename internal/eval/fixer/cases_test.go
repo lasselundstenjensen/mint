@@ -38,6 +38,7 @@ type fixCase struct {
 // answer is what a good fixer does with a case.
 type answer struct {
 	Paths []string // files that it may change, none if it has to leave all as it is
+	Hard  bool     // scored apart, see eval.Tiers
 	known bool     // not if the answers were left out to run the agents
 }
 

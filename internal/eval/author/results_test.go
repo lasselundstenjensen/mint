@@ -25,7 +25,7 @@ func (o outcome) verdict() string {
 }
 
 func newResults(outcomes []outcome) eval.Results {
-	r := eval.Results{Scores: scores(outcomes)}
+	r := eval.Results{Scores: eval.Tiers(outcomes, func(o outcome) bool { return o.Task.Hard }, scores)}
 	for _, o := range outcomes {
 		r.Add(o.Task.Name, o.verdict(), o.Run)
 	}
