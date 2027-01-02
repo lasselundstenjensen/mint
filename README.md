@@ -69,8 +69,9 @@ or to an expected result, no agent has to run: write the scores with
 `MINT_WRITE_SCORES=1 go test -run TestResults ./internal/eval/...`.
 
 Cases with `hard: true` in their `answer.yaml` are scored apart, such as
-`E-AUT-01 hard`. They should be hard enough that an agent gets only 60 to 80 %
-of them right, so that a better or worse agent shows.
+`E-AUT-01 hard`, with pass marks of their own in `baseline.json`. Small
+invented cases are rarely hard for today's models, so hard cases come from
+real work: when an agent makes a mistake in a project, make a case of it.
 
 Set `MINT_EVAL_CASES` to the full path of another folder to take the cases,
 and the project they are about, from there. `internal/eval/folder.go` shows
