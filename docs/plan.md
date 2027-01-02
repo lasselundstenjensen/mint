@@ -166,7 +166,7 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 ### Still open in M5, M8 and M9
 - ADR numbering at landing: E-ADR-02/03.
 - The judges and their human labels (see M8).
-- Code checks without a test yet: E-AGT-02 (who did it is on every record),
+- Code checks that no test covers in full yet: E-AGT-02 (who did it is on every record),
   E-AGT-06 (no secrets in an agent's work), E-AUT-04 (the PR's description),
   E-REVA-07 (the same verdict in 4 of 5 runs), E-MODE-01.
 - Agents' commands can read credential files on Linux (issue 145).
