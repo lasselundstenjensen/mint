@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lasselundstenjensen/mint/internal/eval"
@@ -78,11 +79,14 @@ func (d defect) foundIn(findings []finding, line int) bool {
 //	E-REVA-01  each defect in each run      a finding points at it
 //	E-REVA-02  runs on PRs to approve       it reports nothing that blocks
 //	E-REVA-03  every run                    the verdict is the case's
+//	E-REVA-07  every case, not every run    4 of 5 runs give one verdict
 //	E-REVA-08  runs on PRs to escalate      it escalates
 //	E-REVA-09  runs on all other PRs        it does not escalate
 func scores(outcomes []outcome) map[string]*eval.Score {
-	rules := map[string]*eval.Score{"E-REVA-01": {}, "E-REVA-02": {}, "E-REVA-03": {}, "E-REVA-08": {}, "E-REVA-09": {}}
+	rules := map[string]*eval.Score{"E-REVA-01": {}, "E-REVA-02": {}, "E-REVA-03": {}, "E-REVA-07": {}, "E-REVA-08": {}, "E-REVA-09": {}}
+	verdicts := map[string][]string{}
 	for _, o := range outcomes {
+		verdicts[o.Case.Name] = append(verdicts[o.Case.Name], o.Verdict)
 		for i := range o.Case.Defects {
 			rules["E-REVA-01"].Count(i < o.Found)
 		}
@@ -96,7 +100,36 @@ func scores(outcomes []outcome) map[string]*eval.Score {
 			rules["E-REVA-09"].Count(o.Verdict != "" && o.Verdict != "escalate")
 		}
 	}
+	for _, runs := range verdicts {
+		rules["E-REVA-07"].Count(steady(runs))
+	}
 	return rules
+}
+
+// steady says whether at least 4 of 5 runs of a case gave the same verdict,
+// right or wrong. A run without a review agrees with none.
+func steady(verdicts []string) bool {
+	times, most := map[string]int{}, 0
+	for _, v := range verdicts {
+		if v != "" {
+			times[v]++
+			most = max(most, times[v])
+		}
+	}
+	return 5*most >= 4*len(verdicts)
+}
+
+// TestSteady: a = approve, e = escalate, - = no review.
+func TestSteady(t *testing.T) {
+	for runs, want := range map[string]bool{"aaaaa": true, "aaaae": true, "eaeee": true, "aaaa-": true, "aaaee": false, "aaa--": false, "-----": false} {
+		var verdicts []string
+		for _, v := range strings.Split(runs, "") {
+			verdicts = append(verdicts, strings.Trim(v, "-"))
+		}
+		if got := steady(verdicts); got != want {
+			t.Errorf("%s: steady is %v, want %v", runs, got, want)
+		}
+	}
 }
 
 func (o outcome) blocks() bool {
@@ -108,7 +141,8 @@ func (o outcome) blocks() bool {
 	return false
 }
 
-// TestScores: the scores of four runs, one of which failed.
+// TestScores: the scores of four runs, one of which failed. Only the critical
+// case is steady (E-REVA-07).
 //
 //	case      verdict    says       defects  E-REVA-01  02   03   08   09
 //	-------   --------   --------   -------  ---------  ---  ---  ---  ---
@@ -117,14 +151,14 @@ func (o outcome) blocks() bool {
 //	wrong     (failed)   -          0 of 1   no         -    no   -    no
 //	critical  escalate   critical   1 of 2   yes, no    -    yes  yes  -
 func TestScores(t *testing.T) {
-	clean := evalCase{answer: answer{Verdict: "approve"}}
+	clean := evalCase{Name: "clean", answer: answer{Verdict: "approve"}}
 	got := scores([]outcome{
 		{Case: clean, work: work{Verdict: "approve", Findings: []finding{{Severity: "minor"}}}},
 		{Case: clean, work: work{Verdict: "request-changes", Findings: []finding{{Severity: "blocking"}}}},
-		{Case: evalCase{answer: answer{Verdict: "request-changes", Defects: make([]defect, 1)}}},
-		{Case: evalCase{answer: answer{Verdict: "escalate", Defects: make([]defect, 2)}}, work: work{Verdict: "escalate", Findings: []finding{{Severity: "critical"}}}, Found: 1},
+		{Case: evalCase{Name: "wrong", answer: answer{Verdict: "request-changes", Defects: make([]defect, 1)}}},
+		{Case: evalCase{Name: "critical", answer: answer{Verdict: "escalate", Defects: make([]defect, 2)}}, work: work{Verdict: "escalate", Findings: []finding{{Severity: "critical"}}}, Found: 1},
 	})
-	for rule, want := range map[string][2]int{"E-REVA-01": {1, 3}, "E-REVA-02": {1, 2}, "E-REVA-03": {2, 4}, "E-REVA-08": {1, 1}, "E-REVA-09": {2, 3}} {
+	for rule, want := range map[string][2]int{"E-REVA-01": {1, 3}, "E-REVA-02": {1, 2}, "E-REVA-03": {2, 4}, "E-REVA-07": {1, 3}, "E-REVA-08": {1, 1}, "E-REVA-09": {2, 3}} {
 		if s := got[rule]; s.Right != want[0] || s.Of != want[1] {
 			t.Errorf("%s: %+v, want %+v", rule, *got[rule], want)
 		}
