@@ -117,9 +117,11 @@ func TestReviewerAgent(t *testing.T) {
 // was, and the run says why and where its log is.
 func TestReviewerAgentFails(t *testing.T) {
 	t.Parallel()
+	eval.Rule(t, "E-AGT-06")
 	for name, c := range map[string]struct{ out, why string }{
 		"agent fails":           {`{"type":"result","is_error":true,"result":"Not logged in"}`, "Not logged in"},
 		"line outside the diff": {answered(`{"path":"x.go","start_line":7,"end_line":7,"severity":"minor","text":"Hm."}`), "x.go"},
+		"secret in a finding":   {answered(`{"path":"x.go","start_line":1,"end_line":1,"severity":"minor","text":"Drop AKIA` + strings.Repeat("A", 16) + `."}`), "the agent's answer holds an AWS access key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

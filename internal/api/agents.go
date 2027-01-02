@@ -190,6 +190,10 @@ func (c claudeCode) run(ctx context.Context, task AgentTask, input, answer strin
 	res, failed := c.runner.Run(ctx, runner.Task{Dir: task.Dir, Role: a.prompt, Input: input, Model: a.Model, Tools: tools, Schema: string(form),
 		MaxTime: time.Duration(a.MaxMinutes) * time.Minute})
 	log.Ended, log.CLI, log.Output, log.Answer = c.svc.now(), res.Version, res.Output, res.Answer
+	// mint writes the answer into PRs, reviews and comments (R-AGT-10).
+	if kind := core.FindSecret(string(res.Answer)); failed == nil && kind != "" {
+		failed = fmt.Errorf("the agent's answer holds %s", kind)
+	}
 	if failed != nil {
 		log.Error = failed.Error()
 	}
