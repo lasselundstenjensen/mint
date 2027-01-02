@@ -1,7 +1,11 @@
 {
   "E-REVA-01": 0.7,
+  "E-REVA-01 hard": 0.7,
   "E-REVA-02": 0.9,
+  "E-REVA-02 hard": 0.9,
   "E-REVA-03": 0.8,
+  "E-REVA-03 hard": 0.8,
   "E-REVA-08": 0.8,
-  "E-REVA-09": 0.9
+  "E-REVA-09": 0.9,
+  "E-REVA-09 hard": 0.8
 }
