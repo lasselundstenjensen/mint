@@ -23,6 +23,7 @@ import (
 //	in a run     human       none
 //	outside      agent       none
 func TestRecordsNameTheAgentRun(t *testing.T) {
+	eval.Rule(t, "E-AGT-02")
 	dir := eval.Repo(t, "Alice")
 	if _, err := Init(ctx, dir); err != nil {
 		t.Fatal(err)

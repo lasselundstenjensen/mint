@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -11,17 +12,34 @@ type Trailers struct {
 	PR         string   // Mint-PR: the PR ID
 	Revision   string   // Mint-Revision: head of the approved revision
 	ReviewedBy []string // Reviewed-by: "Name <email>", one per approver
-	Agent      string   // Mint-Agent: name@version, when an agent authored the commit
+	Agent      string   // Mint-Agent: name@version (see agentWith), when an agent authored the commit
 }
 
 // TrailersFor returns the trailers for a commit of p landing from its
-// current revision. agent is "" unless an agent authored the commit.
-func TrailersFor(p *PR, agent string) Trailers {
-	t := Trailers{PR: p.ID, Revision: p.Current().Head, Agent: agent}
+// current revision, written by the author with the given email.
+func TrailersFor(p *PR, author string) Trailers {
+	t := Trailers{PR: p.ID, Revision: p.Current().Head, Agent: p.agentWith(author)}
 	for _, a := range p.Approvers() {
 		t.ReviewedBy = append(t.ReviewedBy, fmt.Sprintf("%s <%s>", a.Name, a.Email))
 	}
 	return t
+}
+
+// agentWith names the agent with an email as name@version, the version being
+// that of its latest run on the PR. It is the bare name when mint did not
+// start the agent, and "" when no agent with that email worked on the PR.
+func (p *PR) agentWith(email string) string {
+	name := ""
+	for _, r := range slices.Backward(p.Records) {
+		if r.Actor.Kind != Agent || r.Actor.Email != email {
+			continue
+		}
+		if r.Run != nil {
+			return r.Actor.Name + "@" + r.Run.Version
+		}
+		name = r.Actor.Name
+	}
+	return name
 }
 
 // Approvers returns who approves the current revision, in the order they

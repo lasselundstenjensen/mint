@@ -94,7 +94,7 @@ func (s *Store) recommit(ctx context.Context, orig, tree, parent string, r core.
 		"GIT_AUTHOR_NAME=" + author[0], "GIT_AUTHOR_EMAIL=" + author[1], "GIT_AUTHOR_DATE=" + author[2],
 		"GIT_COMMITTER_NAME=" + r.Committer.Name, "GIT_COMMITTER_EMAIL=" + r.Committer.Email,
 	}
-	return s.git.RunEnv(ctx, env, r.Message(strings.TrimRight(msg, "\n")+"\n"), "commit-tree", tree, "-p", parent)
+	return s.git.RunEnv(ctx, env, r.Message(strings.TrimRight(msg, "\n")+"\n", author[1]), "commit-tree", tree, "-p", parent)
 }
 
 // UpdateBranch implements core.Repo with a compare-and-swap update-ref, or
