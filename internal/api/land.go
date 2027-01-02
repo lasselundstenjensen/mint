@@ -160,10 +160,9 @@ func (s *Service) cutShort(ctx context.Context, p *core.PR, tip string) (*core.L
 // checks that the result carries the reviewed patch (R-MRG-02, R-MRG-06).
 func (s *Service) rebuild(ctx context.Context, p *core.PR, tip string, strategy core.Strategy) ([]string, error) {
 	cur := p.Current()
-	tr := core.TrailersFor(p, "")
 	if strategy == core.StrategySquash {
 		c, err := s.repo.Squash(ctx, core.Squash{Base: cur.Base, Head: cur.Head, Onto: tip, Author: p.Author,
-			Committer: mintCommitter, Message: tr.AddTo(p.Title + "\n\n" + p.Description)})
+			Committer: mintCommitter, Message: core.TrailersFor(p, p.Author.Email).AddTo(p.Title + "\n\n" + p.Description)})
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +179,8 @@ func (s *Service) rebuild(ctx context.Context, p *core.PR, tip string, strategy 
 		}
 		return []string{c}, nil
 	}
-	commits, err := s.repo.Rebase(ctx, core.Rebase{Base: cur.Base, Head: cur.Head, Onto: tip, Committer: mintCommitter, Message: tr.AddTo})
+	commits, err := s.repo.Rebase(ctx, core.Rebase{Base: cur.Base, Head: cur.Head, Onto: tip, Committer: mintCommitter,
+		Message: func(m, author string) string { return core.TrailersFor(p, author).AddTo(m) }})
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +212,7 @@ var errPatchChanged = errors.New("patch changed")
 func (s *Service) reviseRebased(ctx context.Context, p *core.PR, tip string, who core.Actor) error {
 	cur := p.Current()
 	commits, err := s.repo.Rebase(ctx, core.Rebase{Base: cur.Base, Head: cur.Head, Onto: tip, Committer: mintCommitter,
-		Message: func(m string) string { return m }})
+		Message: func(m, _ string) string { return m }})
 	if err != nil {
 		return err
 	}

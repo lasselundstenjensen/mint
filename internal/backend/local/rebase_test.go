@@ -47,7 +47,7 @@ func TestRebase(t *testing.T) {
 	write("scratch.txt", "untracked\n")
 
 	got, err := s.Rebase(ctx, core.Rebase{Base: base, Head: head, Onto: onto, Committer: mint,
-		Message: func(msg string) string { return msg + "\nMint-PR: P1\n" }})
+		Message: func(msg, _ string) string { return msg + "\nMint-PR: P1\n" }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestRebaseConflict(t *testing.T) {
 	run("commit", "-qm", "feat: m1")
 
 	_, err := s.Rebase(ctx, core.Rebase{Base: base, Head: head, Onto: run("rev-parse", "main"), Committer: mint,
-		Message: func(msg string) string { return msg }})
+		Message: func(msg, _ string) string { return msg }})
 	if !errors.Is(err, core.ErrConflict) || !strings.Contains(err.Error(), "a.txt") {
 		t.Fatalf("err = %v, want a conflict in a.txt", err)
 	}

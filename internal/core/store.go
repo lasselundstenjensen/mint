@@ -126,9 +126,9 @@ type Rebase struct {
 	Base, Head string // the reviewed revision
 	Onto       string // the target tip
 	Committer  Actor  // mint; each commit keeps its author (R-MRG-09)
-	// Message builds each new commit message from the original, for
-	// example by adding trailers.
-	Message func(original string) string
+	// Message builds each new commit message from the original and the
+	// email of its author, for example by adding trailers.
+	Message func(original, author string) string
 }
 
 // FileChange is one changed file in a diff.

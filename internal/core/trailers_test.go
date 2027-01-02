@@ -87,3 +87,20 @@ func TestApprovers(t *testing.T) {
 		t.Errorf("trailers: %+v", tr)
 	}
 }
+
+// TestTrailersNameTheAgent: the author's email leads to the agent's records
+// in the PR, and its latest run there to the version (R-MRG-02).
+//
+//	records: fixer ran as 1, then as 2; helper worked outside a run
+func TestTrailersNameTheAgent(t *testing.T) {
+	eval.Rule(t, "E-MRG-02")
+	fixer, helper := Actor{Name: "fixer", Email: "fixer@x", Kind: Agent}, Actor{Name: "helper", Email: "helper@x", Kind: Agent}
+	p := replay(t, openPR(t))
+	p.Records = append(p.Records, Record{Actor: fixer, Run: &AgentRun{Version: "1"}}, Record{Actor: fixer, Run: &AgentRun{Version: "2"}},
+		Record{Actor: fixer}, Record{Actor: helper})
+	for email, want := range map[string]string{"fixer@x": "fixer@2", "helper@x": "helper", p.Author.Email: "", "other@x": ""} {
+		if got := TrailersFor(p, email).Agent; got != want {
+			t.Errorf("a commit by %s names %q, want %q", email, got, want)
+		}
+	}
+}

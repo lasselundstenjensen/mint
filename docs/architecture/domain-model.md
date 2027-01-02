@@ -212,8 +212,9 @@ classDiagram
   `merged` is reached only by landing (M5).
 - **Trailers** (`core.Trailers`, used by landing in M5): `Mint-PR`,
   `Mint-Revision` (the approved revision's head), one `Reviewed-by` per
-  approver of the current revision, and `Mint-Agent` for agent-authored
-  commits, appended to the message's trailer block (R-MRG-02).
+  approver of the current revision, and `Mint-Agent` (name and version of
+  its latest run on the PR) for agent-authored commits, appended to the
+  message's trailer block (R-MRG-02).
 - **Patch equivalence** (`core.PatchEquivalent`, used by landing in M5):
   rebased commits must keep each reviewed commit's stable `git patch-id`,
   in order; squash-rebase compares the combined diff's patch-id
