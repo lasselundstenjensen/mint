@@ -6,8 +6,7 @@ mint's GitHub CI and the domain model diagram updated. Milestones marked
 **ADR** add architecture and need an ADR that the maintainer proposes and approves
 (R-ADR-15).
 
-Status (2026-12-30): M1 to M8 are built, except ADR numbering at landing
-(M5) and the judges (M8, moved to after M9). M9 has started.
+Status (2027-01-02): M1 to M9 are built, except what "Still open" lists.
 
 A milestone may land as several small PRs; it is done when all of them
 have merged and its eval rules are green. Once M11 is done, mint
@@ -158,6 +157,20 @@ M2 runs alongside M3 to M5. M6 runs alongside M7 to M10.
 - **Closes:** R-AGT-04/05/07 · E-AUT-01..08, E-FIX-01..05.
 - **Needs:** task fixtures with hidden acceptance tests. Rules that only a
   judge can score wait for the judges (see M8).
+- **Decided** (2027-01-01): agents in evals cannot read the expected results.
+  A second set of cases is kept outside this repository, away from those who
+  write the agents' prompts.
+- **Decided** (2027-01-02): hard cases come from mistakes that agents make in
+  real work. Small invented ones are too easy for today's models.
+
+### Still open in M5, M8 and M9
+- ADR numbering at landing: E-ADR-02/03.
+- The judges and their human labels (see M8).
+- Code checks without a test yet: E-AGT-02 (who did it is on every record),
+  E-AGT-06 (no secrets in an agent's work), E-AUT-04 (the PR's description),
+  E-REVA-07 (the same verdict in 4 of 5 runs), E-MODE-01.
+- Agents' commands can read credential files on Linux (issue 145).
+- How CI learns the scores of the cases outside this repository.
 
 ### M10. Orchestration and architect agents
 - **Delivers:** orchestration agent driving `mint run` and proposing ADRs;
